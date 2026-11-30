@@ -514,7 +514,7 @@ services:
 
   # UmlautadaptarrEX - https://github.com/xpsony/UmlautAdaptarrEX
   umlautadaptarrex:
-    image: lexfi/umlautadaptarrex:1.5.1
+    image: lexfi/umlautadaptarrex:1.5.2
     container_name: umlautadaptarrex
 
     environment:
