@@ -294,7 +294,7 @@ services:
 
   # Qbit Torrent WebUI - Automation
   qui:
-    image: ghcr.io/autobrr/qui:v1.36.1
+    image: ghcr.io/autobrr/qui:v1.37.0
     container_name: qui
     labels:
       - "autoheal=true"
@@ -514,7 +514,7 @@ services:
 
   # UmlautadaptarrEX - https://github.com/xpsony/UmlautAdaptarrEX
   umlautadaptarrex:
-    image: lexfi/umlautadaptarrex:1.5.1
+    image: lexfi/umlautadaptarrex:1.5.2
     container_name: umlautadaptarrex
 
     environment:
@@ -541,7 +541,7 @@ services:
 
   # Episeerr - https://github.com/vansmak/episeerr
   episeerr:
-    image: vansmak/episeerr:4.0.12
+    image: vansmak/episeerr:4.1.2
     container_name: episeerr
     depends_on:
       - "sonarr"
