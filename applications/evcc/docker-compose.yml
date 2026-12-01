@@ -3,9 +3,6 @@ services:
   nginx:
     image: nginx:1.31.9-alpine
     container_name: nginx
-    env_file:
-      - /opt/docker/secrets.env
-      - /opt/docker/.env
     depends_on:
       evcc:
         condition: service_healthy
@@ -63,9 +60,6 @@ services:
   evcc:
     image: evcc/evcc:0.319.1
     container_name: evcc
-    env_file:
-      - /opt/docker/secrets.env
-      - /opt/docker/.env
     volumes:
       - /opt/docker/evcc/.evcc:/root/.evcc
     expose:

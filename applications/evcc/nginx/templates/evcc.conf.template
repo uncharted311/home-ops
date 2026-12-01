@@ -13,7 +13,7 @@ server {
     error_log /dev/stderr;
 
     location / {
-        set $upstream_backend http://evcc:7070/;
+        set $upstream_backend http://evcc:7070;
         proxy_pass $upstream_backend;
         include /etc/nginx/includes/default_proxy_params.conf;
     }

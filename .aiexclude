@@ -1,0 +1,42 @@
+$ignoreContent = @'
+# Unverschlüsselte Umgebungsdateien (Beispiele & Jinja2-Templates bleiben erlaubt)
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.template
+!**/*.env.j2
+
+# SOPS-Konfiguration und verschlüsselte Dateien
+**/.sops.yaml
+**/.sops.yml
+**/*.sops.*
+**/secrets.*
+!**/*.example.*
+
+# Private Schlüssel, Zertifikate und Token-Dateien
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
+**/*.agekey
+**/age.key
+**/id_rsa*
+**/id_ed25519*
+**/credentials.yml
+**/credentials.json
+
+# Infrastructure-State & Kubeconfigs (falls vorhanden)
+**/*.tfstate
+**/*.tfstate.*
+**/*.tfvars
+!**/*.tfvars.example
+**/kubeconfig*
+**/*.kubeconfig
+
+# Lokale Umgebungen & Caches (spart Kontext-Tokens)
+.venv/
+__pycache__/
+.terraform/
+'@
+
+Set-Content -Path .aiexclude -Value $ignoreContent -Encoding utf8

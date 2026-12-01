@@ -43,6 +43,18 @@
             "strings": true
         }
     },
+  "terminal.integrated.defaultProfile.windows": "Ubuntu (WSL)",
+  "files.watcherExclude": {
+    "**/.git/objects/**": true,
+    "**/.git/subtree-cache/**": true,
+    "**/.venv/**": true,
+    "**/__pycache__/**": true
+  },
+  "search.exclude": {
+    "**/.venv": true,
+    "**/__pycache__": true
+  }
+
 
     /* Linter-Integration */
     "ansible.validation.lint.enabled": false,
