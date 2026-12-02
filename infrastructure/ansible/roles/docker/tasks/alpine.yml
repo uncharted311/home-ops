@@ -34,6 +34,36 @@
     - bootstrap_nfs_enabled | default(false) | bool
     - ansible_facts['virtualization_type'] != "lxc"
 
+- name: Boot-Skript für shared Mount-Propagation auf Alpine anlegen
+  ansible.builtin.copy:
+    dest: /etc/local.d/mount-rshared.start
+    content: |
+      #!/bin/sh
+      mount --make-rshared /
+    owner: root
+    group: root
+    mode: "0755"
+  register: docker_alpine_rshared_script
+  when: ansible_facts['virtualization_type'] != "lxc"
+
+- name: OpenRC local-Dienst für Boot-Skripte aktivieren
+  ansible.builtin.service:
+    name: local
+    enabled: true
+    state: started
+  when:
+    - ansible_facts['virtualization_type'] != "lxc"
+    - not ansible_check_mode
+
+- name: Root-Mount auf Alpine sofort auf rshared umstellen
+  ansible.builtin.command:
+    cmd: mount --make-rshared /
+  changed_when: true
+  when:
+    - ansible_facts['virtualization_type'] != "lxc"
+    - docker_alpine_rshared_script.changed | default(false)
+    - not ansible_check_mode
+
 - name: Docker-Dienst in OpenRC aktivieren und starten
   ansible.builtin.service:
     name: docker
