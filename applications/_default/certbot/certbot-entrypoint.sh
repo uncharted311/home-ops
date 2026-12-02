@@ -13,7 +13,7 @@ set -e
 # ------------------------------------------------------------------------------------------------
 
 CERT_NAME="${CERT_NAME:-${SECRET_CERT_NAME:-${SECRET_DOMAIN:-}}}"
-DOMAINS_LIST="${SECRET_CERT_DOMAINS:-${SECRET_DOMAIN:-$CERT_NAME}}"
+DOMAINS_LIST="${SECRET_CERT_DOMAINS:-$CERT_NAME}"
 
 EMAIL="${SECRET_ADMIN_EMAIL:-}"
 TOKEN="${CF_API_TOKEN:-${SECRET_CLOUDFLARE_API_TOKEN:-}}"

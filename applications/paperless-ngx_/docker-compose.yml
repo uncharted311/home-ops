@@ -41,10 +41,10 @@ services:
     container_name: certbot
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     environment:
-      - CERT_NAME=${SECRET_CERT_NAME}
       - SECRET_DOMAIN=${SECRET_DOMAIN}
+      - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
       - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL}
-      - CF_API_TOKEN=${SECRET_CLOUDFLARE_API_TOKEN}
+      - SECRET_CLOUDFLARE_API_TOKEN=${SECRET_CLOUDFLARE_API_TOKEN}
     volumes:
       - /opt/docker/certbot/certs:/etc/letsencrypt
       - /opt/docker/certbot/certbot-entrypoint.sh:/entrypoint.sh:ro
@@ -52,7 +52,7 @@ services:
       - patchmon-internal
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "openssl x509 -checkend 604800 -noout -in /etc/letsencrypt/live/${SECRET_CERT_NAME}/fullchain.pem || exit 1"]
+      test: ["CMD-SHELL", "openssl x509 -checkend 604800 -noout -in /etc/letsencrypt/live/${SECRET_CERT_NAME:-${SECRET_DOMAIN}}/fullchain.pem || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 10
