@@ -2,26 +2,14 @@
 set -e
 #
 # -------------------------------------------- README --------------------------------------------
-# SECRET_DOMAIN=> (Main-Domain for Certbot-Path /live/ if SECRET_CERT_NAME is not set)
-# optional SECRET_CERT_NAME=> Custom Certbot-Path /live/<SECRET_CERT_NAME>
-# optional SECRET_CERT_DOMAINS=> Commaseparated list for multiple Domains "example.com,*.example.com"
-# SECRET_ADMIN_EMAIL=> Admin E-Mail
+# Standard-Variablen (für einfache Single-Domain-Stacks ausreichend):
+#   SECRET_DOMAIN                => Hauptdomain (Fallback, falls SECRET_CERT_NAME nicht gesetzt ist)
+#   SECRET_CERT_NAME (optional)  => Zertifikats-Domain/Subdomain und /live/<SECRET_CERT_NAME> Pfad
+#   SECRET_ADMIN_EMAIL           => Admin E-Mail
+#   SECRET_CLOUDFLARE_API_TOKEN  => Cloudflare DNS API Token
 #
-# 1. Example for Wildcards
-#
-#   Docker-environment:
-#      - SECRET_DOMAIN=example.com
-#      - SECRET_CERT_NAME=srv.example.com
-#      - SECRET_CERT_DOMAINS=srv.example.com,*.srv.example.com
-#      - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL}
-#
-# 2. Example for Single Domains:
-#
-#    Docker-environment:
-#      - SECRET_DOMAIN=example.com
-#      - SECRET_CERT_NAME=auth.example.com
-#      - SECRET_CERT_DOMAINS=auth.example.com,ldap.example.com
-#      - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL}
+# Optional (nur für Multi-Domain-/Wildcard-Zertifikate):
+#   SECRET_CERT_DOMAINS          => Kommagetrennte Liste, z. B. "srv.example.com,*.srv.example.com"
 # ------------------------------------------------------------------------------------------------
 
 CERT_NAME="${CERT_NAME:-${SECRET_CERT_NAME:-${SECRET_DOMAIN:-}}}"
@@ -55,11 +43,33 @@ for d in $DOMAINS_LIST; do
 done
 IFS="$OLD_IFS"
 
-if [ ! -f "/etc/letsencrypt/live/${CERT_NAME}/fullchain.pem" ]; then
-  echo "Erstelle Zertifikat '${CERT_NAME}' für Domains: ${DOMAINS_LIST}"
+CERT_FILE="/etc/letsencrypt/live/${CERT_NAME}/fullchain.pem"
+NEEDS_CERT=0
+
+if [ ! -f "$CERT_FILE" ]; then
+  NEEDS_CERT=1
+else
+  EXISTING_SANS=$(openssl x509 -in "$CERT_FILE" -noout -ext subjectAltName 2>/dev/null \
+    | tr ',' '\n' \
+    | sed -n 's/^[[:space:]]*DNS:\([^[:space:]]*\).*$/\1/p')
+  for req_domain in "$@"; do
+    if [ "$req_domain" = "-d" ]; then
+      continue
+    fi
+    if ! printf '%s\n' "$EXISTING_SANS" | grep -Fxq "$req_domain"; then
+      echo "Domain '${req_domain}' fehlt im Zertifikat '${CERT_NAME}' -> fordere erweitertes Zertifikat an."
+      NEEDS_CERT=1
+      break
+    fi
+  done
+fi
+
+if [ "$NEEDS_CERT" -eq 1 ]; then
+  echo "Erstelle/Erweitere Zertifikat '${CERT_NAME}' für Domains: ${DOMAINS_LIST}"
   certbot certonly \
     --non-interactive \
     --agree-tos \
+    --expand \
     --email "$EMAIL" \
     --dns-cloudflare \
     --dns-cloudflare-credentials "$CF_INI" \
