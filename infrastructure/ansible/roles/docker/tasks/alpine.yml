@@ -57,7 +57,7 @@
 
 - name: Root-Mount auf Alpine sofort auf rshared umstellen
   ansible.builtin.command:
-    cmd: mount --make-rshared /
+    cmd: /etc/local.d/mount-rshared.start
   changed_when: true
   when:
     - ansible_facts['virtualization_type'] != "lxc"
