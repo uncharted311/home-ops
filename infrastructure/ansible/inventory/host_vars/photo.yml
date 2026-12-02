@@ -1,7 +1,7 @@
 ---
 # NFS-Konfiguration für photo
-nfs_enabled: true
-nfs_mounts:
+bootstrap_nfs_enabled: true
+bootstrap_nfs_mounts:
   - src: "172.16.10.5:/mnt/hddstore/photo"
     path: "/mnt/data"
     fstype: "nfs"

@@ -49,7 +49,7 @@
     owner: root
     group: root
     mode: "0755"
-  when: nfs_enabled | default(false) | bool
+  when: bootstrap_nfs_enabled | default(false) | bool
 
 - name: Sicherstellen dass Docker auf Debian/Ubuntu nach remote-fs.target startet
   ansible.builtin.copy:
@@ -62,13 +62,13 @@
     group: root
     mode: "0644"
   register: docker_debian_nfs_dropin
-  when: nfs_enabled | default(false) | bool
+  when: bootstrap_nfs_enabled | default(false) | bool
 
 - name: Systemd Daemon nach Docker Drop-in neu laden
   ansible.builtin.systemd:
     daemon_reload: true
   when:
-    - nfs_enabled | default(false) | bool
+    - bootstrap_nfs_enabled | default(false) | bool
     - docker_debian_nfs_dropin.changed | default(false)
     - not ansible_check_mode
 

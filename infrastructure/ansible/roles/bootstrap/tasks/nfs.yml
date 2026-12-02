@@ -26,7 +26,7 @@
 - name: Prüfen ob lokale Mountpoint-Verzeichnisse bereits existieren
   ansible.builtin.stat:
     path: "{{ item.path }}"
-  loop: "{{ nfs_mounts }}"
+  loop: "{{ bootstrap_nfs_mounts }}"
   loop_control:
     label: "{{ item.path }}"
   register: bootstrap_nfs_mountpoint_stats
@@ -51,11 +51,11 @@
     src: "{{ item.src }}"
     path: "{{ item.path }}"
     fstype: "{{ item.fstype | default('nfs') }}"
-    opts: "{{ item.opts | default(nfs_default_opts) }}"
+    opts: "{{ item.opts | default(bootstrap_nfs_default_opts) }}"
     dump: "{{ item.dump | default('0') }}"
     passno: "{{ item.passno | default('0') }}"
     state: "{{ item.state | default('mounted') }}"
-  loop: "{{ nfs_mounts }}"
+  loop: "{{ bootstrap_nfs_mounts }}"
   loop_control:
     label: "{{ item.src }} -> {{ item.path }}"
 

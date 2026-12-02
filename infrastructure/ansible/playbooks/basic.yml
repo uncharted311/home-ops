@@ -49,13 +49,13 @@
             | map(attribute='inventory_hostname')
             | list
           }}
-      run_once: true
+      when: inventory_hostname == ansible_play_hosts[0]
 
     - name: Ausstehende Reboots im Check-Mode anzeigen
       ansible.builtin.debug:
         msg: "Folgende Server benötigen einen Reboot (Check-Mode, kein Neustart): {{ bootstrap_reboot_candidates }}"
-      run_once: true
       when:
+        - inventory_hostname == ansible_play_hosts[0]
         - ansible_check_mode
         - (bootstrap_reboot_candidates | default([])) | length > 0
 
@@ -65,8 +65,8 @@
           {% for h in bootstrap_reboot_candidates %}
           [{{ loop.index }}] {{ h }} ({{ hostvars[h].ansible_host | default(h) }})
           {% endfor %}
-      run_once: true
       when:
+        - inventory_hostname == ansible_play_hosts[0]
         - not ansible_check_mode
         - (bootstrap_reboot_candidates | default([])) | length > 0
 
@@ -83,20 +83,18 @@
             Enter/N  = Keinen Server rebooten
           Auswahl
       register: bootstrap_reboot_choice
-      run_once: true
       when:
+        - inventory_hostname == ansible_play_hosts[0]
         - not ansible_check_mode
         - (bootstrap_reboot_candidates | default([])) | length > 0
 
     - name: Ausgewählte Server für Reboot auflösen
       ansible.builtin.set_fact:
         bootstrap_reboot_selected: >-
-          {%- set raw = (bootstrap_reboot_choice.user_input | default('') | trim | lower) -%}
+          {%- set raw = bootstrap_reboot_choice.user_input | default('') | trim | lower -%}
           {%- if raw in ['a', 'all', 'alle'] -%}
             {{ bootstrap_reboot_candidates | join(',') }}
-          {%- elif raw in ['', 'n', 'no', 'nein', '0'] -%}
-            {{ '' }}
-          {%- else -%}
+          {%- elif raw not in ['', 'n', 'no', 'nein', '0'] -%}
             {%- set selected = [] -%}
             {%- for token in raw.split(',') -%}
               {%- set t = token | trim -%}
@@ -112,8 +110,8 @@
             {%- endfor -%}
             {{ selected | join(',') }}
           {%- endif -%}
-      run_once: true
       when:
+        - inventory_hostname == ansible_play_hosts[0]
         - not ansible_check_mode
         - (bootstrap_reboot_candidates | default([])) | length > 0
 

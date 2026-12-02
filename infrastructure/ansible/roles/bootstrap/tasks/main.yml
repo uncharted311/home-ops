@@ -49,9 +49,9 @@
   register: bootstrap_github_ssh_keys
   delegate_to: localhost
   become: false
-  run_once: true
   failed_when: false
   check_mode: false
+  when: inventory_hostname == ansible_play_hosts[0]
 
 - name: Abgerufene GitHub SSH-Keys für alle Hosts bereitstellen
   ansible.builtin.set_fact:
@@ -64,11 +64,12 @@
       (Status: {{ bootstrap_github_ssh_keys_result.status | default('unbekannt') }} -
       {{ bootstrap_github_ssh_keys_result.msg | default('keine gültigen SSH-Keys erhalten') }}).
       Bestehende SSH-Keys auf den Servern bleiben unverändert erhalten.
-  run_once: true
-  when: >-
-    (bootstrap_github_ssh_keys_result.status | default(0)) != 200
-    or (bootstrap_github_ssh_keys_result.content | default('') | trim) | length == 0
-    or not (bootstrap_github_ssh_keys_result.content | default('') is search('(ssh-|ecdsa-|sk-)'))
+  when:
+    - inventory_hostname == ansible_play_hosts[0]
+    - >-
+      (bootstrap_github_ssh_keys_result.status | default(0)) != 200
+      or (bootstrap_github_ssh_keys_result.content | default('') | trim) | length == 0
+      or not (bootstrap_github_ssh_keys_result.content | default('') is search('(ssh-|ecdsa-|sk-)'))
 
 - name: SSH Authorized Keys für heinrich-adm synchronisieren
   ansible.posix.authorized_key:
@@ -111,7 +112,7 @@
 
 - name: NFS-Mounts einrichten (falls für Host aktiviert)
   ansible.builtin.include_tasks: nfs.yml
-  when: nfs_enabled | bool
+  when: bootstrap_nfs_enabled | bool
   tags:
     - nfs
 

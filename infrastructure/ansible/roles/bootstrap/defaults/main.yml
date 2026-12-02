@@ -8,6 +8,6 @@ bootstrap_auto_reboot_discord_webhook_url: "{{ discord_reboot_webhook_url | defa
 bootstrap_reboot_required: false
 
 # NFS-Client & Host-Mounts (pro Host über host_vars/<host>.yml aktivierbar)
-nfs_enabled: false
-nfs_default_opts: "rw,noatime,_netdev,nofail,hard,nfsvers=4.2,nconnect=8,timeo=150,retrans=3"
-nfs_mounts: []
+bootstrap_nfs_enabled: false
+bootstrap_nfs_default_opts: "rw,noatime,_netdev,nofail,hard,nfsvers=4.2,nconnect=8,timeo=150,retrans=3"
+bootstrap_nfs_mounts: []
