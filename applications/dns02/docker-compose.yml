@@ -72,7 +72,7 @@ services:
     logging: *default-logging
 
   technitium-dns:
-    image: docker.io/technitium/dns-server:v2.19.3
+    image: docker.io/technitium/dns-server:15.6.2
     container_name: technitium-dns
     depends_on:
       certbot:
