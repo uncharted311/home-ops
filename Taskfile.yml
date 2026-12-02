@@ -62,9 +62,9 @@ tasks:
   ansible:secrets:all:
     desc: Bearbeitet globale Ansible SOPS-Secrets
     cmds:
-      - sops {{.ANSIBLE_DIR}}/group_vars/all.sops.yml
+      - sops {{.ANSIBLE_DIR}}/inventory/group_vars/all.sops.yml
 
   ansible:secrets:public:
     desc: Bearbeitet SOPS-Secrets für Public-Hosts
     cmds:
-      - sops {{.ANSIBLE_DIR}}/group_vars/public.sops.yml
+      - sops {{.ANSIBLE_DIR}}/inventory/group_vars/public.sops.yml
