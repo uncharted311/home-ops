@@ -15,6 +15,14 @@
     state: present
     update_cache: true
 
+- name: Installierte Fastfetch-Version prüfen (Debian/Ubuntu)
+  ansible.builtin.command:
+    cmd: dpkg-query -W -f='${Version}' fastfetch
+  register: bootstrap_fastfetch_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
 - name: Fastfetch-Architektur bestimmen (amd64 / aarch64)
   ansible.builtin.set_fact:
     bootstrap_fastfetch_arch: "{{ 'aarch64' if ansible_facts['architecture'] == 'aarch64' else 'amd64' }}"
@@ -23,6 +31,7 @@
   ansible.builtin.apt:
     deb: "https://github.com/fastfetch-cli/fastfetch/releases/download/{{ fastfetch_version }}/fastfetch-linux-{{ bootstrap_fastfetch_arch }}.deb"
     state: present
+  when: (bootstrap_fastfetch_installed.stdout | default('')) != fastfetch_version
 
 - name: NTP-Zeitsynchronisation (systemd-timesyncd) aktivieren
   ansible.builtin.systemd:
@@ -31,8 +40,26 @@
     state: started
   when: ansible_facts['virtualization_type'] != "lxc"
 
+- name: QEMU Guest Agent aktivieren und starten (Debian/Ubuntu VM)
+  ansible.builtin.systemd:
+    name: qemu-guest-agent
+    enabled: true
+    state: started
+  when:
+    - ansible_facts['virtualization_type'] != "lxc"
+    - not ansible_check_mode
+
 - name: Prometheus Node Exporter aktivieren und starten
   ansible.builtin.systemd:
     name: prometheus-node-exporter
     enabled: true
     state: started
+
+- name: Sysctl Kernel-Härtung auf Debian/Ubuntu anwenden
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_set: true
+    state: present
+    reload: true
+  loop: "{{ custom_sysctl_settings | dict2items }}"

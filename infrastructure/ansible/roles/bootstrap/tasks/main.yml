@@ -1,14 +1,16 @@
 ---
 - name: Python3 & Basis-Tools auf Alpine vorab bereitstellen (Raw-Bootstrap)
   ansible.builtin.raw: |
-    if [ -f /etc/alpine-release ]; then
+    if [ -f /etc/alpine-release ] && ( ! command -v python3 >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1 || ! command -v bash >/dev/null 2>&1 ); then
       apk update && apk add --no-cache python3 sudo curl bash ca-certificates
     fi
-  changed_when: false
-  check_mode: false
+  register: bootstrap_raw_apk
+  changed_when: "'OK:' in (bootstrap_raw_apk.stdout | default(''))"
 
 - name: System-Facts einsammeln
   ansible.builtin.setup:
+  tags:
+    - always
 
 - name: OS-spezifische Pakete & Dienste (Debian/Ubuntu) einrichten
   ansible.builtin.include_tasks: debian.yml
@@ -40,16 +42,44 @@
   ansible.builtin.uri:
     url: "{{ admin_github_keys_url }}"
     return_content: true
+    timeout: 10
+    http_agent: "curl/8.11.0"
+    headers:
+      Accept: "text/plain"
   register: bootstrap_github_ssh_keys
+  delegate_to: localhost
+  become: false
+  run_once: true
+  failed_when: false
   check_mode: false
+
+- name: Abgerufene GitHub SSH-Keys für alle Hosts bereitstellen
+  ansible.builtin.set_fact:
+    bootstrap_github_ssh_keys_result: "{{ hostvars[ansible_play_hosts[0]]['bootstrap_github_ssh_keys'] | default({}) }}"
+
+- name: Warnung ausgeben falls GitHub SSH-Keys nicht abgerufen werden konnten
+  ansible.builtin.debug:
+    msg: >-
+      WARNUNG: GitHub SSH-Keys konnten nicht von {{ admin_github_keys_url }} abgerufen werden
+      (Status: {{ bootstrap_github_ssh_keys_result.status | default('unbekannt') }} -
+      {{ bootstrap_github_ssh_keys_result.msg | default('keine gültigen SSH-Keys erhalten') }}).
+      Bestehende SSH-Keys auf den Servern bleiben unverändert erhalten.
+  run_once: true
+  when: >-
+    (bootstrap_github_ssh_keys_result.status | default(0)) != 200
+    or (bootstrap_github_ssh_keys_result.content | default('') | trim) | length == 0
+    or not (bootstrap_github_ssh_keys_result.content | default('') is search('(ssh-|ecdsa-|sk-)'))
 
 - name: SSH Authorized Keys für heinrich-adm synchronisieren
   ansible.posix.authorized_key:
     user: "{{ admin_user }}"
     state: present
     exclusive: true
-    key: "{{ bootstrap_github_ssh_keys.content }}"
-  when: bootstrap_github_ssh_keys.content is defined
+    key: "{{ bootstrap_github_ssh_keys_result.content }}"
+  when:
+    - (bootstrap_github_ssh_keys_result.status | default(0)) == 200
+    - (bootstrap_github_ssh_keys_result.content | default('') | trim) | length > 0
+    - bootstrap_github_ssh_keys_result.content | default('') is search('(ssh-|ecdsa-|sk-)')
 
 - name: "Zeitzone setzen auf {{ timezone }}"
   community.general.timezone:
@@ -78,6 +108,12 @@
           fi
           ;;
       esac
+
+- name: NFS-Mounts einrichten (falls für Host aktiviert)
+  ansible.builtin.include_tasks: nfs.yml
+  when: nfs_enabled | bool
+  tags:
+    - nfs
 
 - name: Automatischen Wartungs-Neustart einrichten
   ansible.builtin.include_tasks: auto_reboot.yml

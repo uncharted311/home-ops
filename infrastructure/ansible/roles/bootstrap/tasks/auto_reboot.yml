@@ -24,6 +24,17 @@
     cache_valid_time: 3600
   when: ansible_facts['os_family'] == 'Debian'
 
+- name: Needrestart auf List-Only stellen (keine automatischen Service-Restarts bei apt)
+  ansible.builtin.copy:
+    dest: /etc/needrestart/conf.d/99-ansible-list-only.conf
+    content: "$nrconf{restart} = 'l';\n"
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - ansible_facts['os_family'] == 'Debian'
+    - not ansible_check_mode
+
 - name: Paket update-notifier-common auf Ubuntu installieren
   ansible.builtin.apt:
     name: update-notifier-common
@@ -44,6 +55,7 @@
     owner: root
     group: root
     mode: "0600"
+  no_log: true
 
 - name: Zielverzeichnis /usr/local/sbin sicherstellen
   ansible.builtin.file:

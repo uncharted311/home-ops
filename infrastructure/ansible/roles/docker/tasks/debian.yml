@@ -1,4 +1,14 @@
 ---
+- name: Voraussetzungen für Docker APT-Repository sicherstellen
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - gnupg
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
 - name: Docker GPG-Key Verzeichnis anlegen
   ansible.builtin.file:
     path: /etc/apt/keyrings
@@ -31,6 +41,36 @@
       - docker-compose-plugin
     state: present
     update_cache: true
+
+- name: Systemd Drop-in-Verzeichnis für Docker anlegen (NFS-Startreihenfolge)
+  ansible.builtin.file:
+    path: /etc/systemd/system/docker.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: nfs_enabled | default(false) | bool
+
+- name: Sicherstellen dass Docker auf Debian/Ubuntu nach remote-fs.target startet
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/docker.service.d/10-remote-fs.conf
+    content: |
+      [Unit]
+      After=remote-fs.target
+      Wants=remote-fs.target
+    owner: root
+    group: root
+    mode: "0644"
+  register: docker_debian_nfs_dropin
+  when: nfs_enabled | default(false) | bool
+
+- name: Systemd Daemon nach Docker Drop-in neu laden
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when:
+    - nfs_enabled | default(false) | bool
+    - docker_debian_nfs_dropin.changed | default(false)
+    - not ansible_check_mode
 
 - name: Docker-Dienst aktivieren und starten
   ansible.builtin.systemd:

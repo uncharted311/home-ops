@@ -16,9 +16,23 @@
       - btop
       - chrony
       - prometheus-node-exporter
-      - qemu-guest-agent
     state: present
     update_cache: true
+
+- name: QEMU Guest Agent auf Alpine VM installieren
+  community.general.apk:
+    name: qemu-guest-agent
+    state: present
+  when: ansible_facts['virtualization_type'] != "lxc"
+
+- name: QEMU Guest Agent auf Alpine VM aktivieren und starten
+  ansible.builtin.service:
+    name: qemu-guest-agent
+    enabled: true
+    state: started
+  when:
+    - ansible_facts['virtualization_type'] != "lxc"
+    - not ansible_check_mode
 
 - name: NTP-Zeitsynchronisation (chronyd) auf Alpine aktivieren
   ansible.builtin.service:
@@ -56,8 +70,11 @@
   ansible.builtin.stat:
     path: "/lib/modules/{{ ansible_facts['kernel'] }}"
   register: bootstrap_kernel_modules_dir
+  when: ansible_facts['virtualization_type'] != "lxc"
 
-- name: VM nach Kernel-Upgrade neu starten
-  ansible.builtin.reboot:
-    reboot_timeout: 120
-  when: not bootstrap_kernel_modules_dir.stat.exists
+- name: Reboot-Bedarf nach Kernel-Upgrade vormerken (Alpine)
+  ansible.builtin.set_fact:
+    bootstrap_reboot_required: true
+  when:
+    - ansible_facts['virtualization_type'] != "lxc"
+    - not (bootstrap_kernel_modules_dir.stat.exists | default(true))

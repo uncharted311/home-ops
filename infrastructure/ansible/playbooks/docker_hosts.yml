@@ -3,11 +3,17 @@
   hosts: docker_hosts
   become: true
   roles:
-    - docker
-    - komodo_periphery
+    - role: docker
+      tags:
+        - docker
+    - role: komodo_periphery
+      tags:
+        - komodo_periphery
 
 - name: Komodo Core Stack ausrollen und aktuell halten
   hosts: komodo_core
   become: true
   roles:
-    - komodo_core
+    - role: komodo_core
+      tags:
+        - komodo_core

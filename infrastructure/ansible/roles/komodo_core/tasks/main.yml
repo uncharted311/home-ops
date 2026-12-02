@@ -64,7 +64,9 @@
     chdir: "{{ komodo_core_base_dir }}"
   register: komodo_core_compose_up
   changed_when: >-
-    'Recreated' in komodo_core_compose_up.stderr or
-    'Created' in komodo_core_compose_up.stderr or
-    'Pulling' in komodo_core_compose_up.stderr
+    'Recreated' in (komodo_core_compose_up.stdout ~ komodo_core_compose_up.stderr) or
+    'Created' in (komodo_core_compose_up.stdout ~ komodo_core_compose_up.stderr) or
+    'Started' in (komodo_core_compose_up.stdout ~ komodo_core_compose_up.stderr) or
+    'Pulling' in (komodo_core_compose_up.stdout ~ komodo_core_compose_up.stderr) or
+    'Pulled' in (komodo_core_compose_up.stdout ~ komodo_core_compose_up.stderr)
   when: not ansible_check_mode

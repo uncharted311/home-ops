@@ -15,6 +15,7 @@
   register: patchmon_agent_binary_magic
   changed_when: false
   failed_when: false
+  check_mode: false
   when: patchmon_agent_enabled | bool
 
 - name: Prüfen ob /etc/patchmon/config.yml durch offiziellen Installer erzeugt wurde
@@ -23,6 +24,7 @@
   register: patchmon_agent_config_check
   changed_when: false
   failed_when: false
+  check_mode: false
   when: patchmon_agent_enabled | bool
 
 - name: Installationsbedarf für PatchMon-Agent bewerten
@@ -40,6 +42,7 @@
   when:
     - patchmon_agent_enabled | bool
     - patchmon_agent_needs_install | bool
+    - not ansible_check_mode
     - (patchmon_agent_resolved_api_id | default('')) | length > 0
     - (patchmon_agent_resolved_api_key | default('')) | length > 0
   block:
@@ -93,17 +96,22 @@
   when:
     - patchmon_agent_enabled | bool
     - patchmon_agent_config_stat.stat.exists | default(false)
+    - (patchmon_agent_install_result.changed | default(false)) or (patchmon_agent_manage_integrations | bool)
   block:
     - name: Bestehende PatchMon-Konfiguration einlesen
       ansible.builtin.slurp:
         src: /etc/patchmon/config.yml
       register: patchmon_agent_config_raw
 
+    - name: Bestehende PatchMon-Konfiguration parsen
+      ansible.builtin.set_fact:
+        patchmon_agent_current_config: "{{ patchmon_agent_config_raw.content | b64decode | from_yaml }}"
+
     - name: Integrationen mit bestehender Konfiguration zusammenführen
       ansible.builtin.set_fact:
         patchmon_agent_merged_config: >-
           {{
-            (patchmon_agent_config_raw.content | b64decode | from_yaml)
+            patchmon_agent_current_config
             | combine({
                 'integrations': {
                   'docker': (patchmon_agent_integration_docker | bool),
@@ -125,23 +133,18 @@
         mode: "0640"
       register: patchmon_agent_config_write
       notify: PatchMon-Agent neu starten
+      when: patchmon_agent_current_config != patchmon_agent_merged_config
 
 - name: Logrotate-Regel für PatchMon-Agent-Logs einrichten
-  ansible.builtin.copy:
+  ansible.builtin.template:
+    src: patchmon-agent.logrotate.j2
     dest: /etc/logrotate.d/patchmon-agent
     owner: root
     group: root
     mode: "0644"
-    content: |
-      /etc/patchmon/logs/*.log {
-          weekly
-          rotate 4
-          compress
-          missingok
-          notifempty
-          copytruncate
-      }
-  when: patchmon_agent_enabled | bool
+  when:
+    - patchmon_agent_enabled | bool
+    - not ansible_check_mode
 
 - name: PatchMon-Agent-Dienst sicherstellen
   ansible.builtin.service:
@@ -150,6 +153,7 @@
     enabled: true
   when:
     - patchmon_agent_enabled | bool
+    - not ansible_check_mode
     - (patchmon_agent_resolved_api_id | default('')) | length > 0
     - (patchmon_agent_resolved_api_key | default('')) | length > 0
 

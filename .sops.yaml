@@ -30,6 +30,30 @@ creation_rules:
       age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
       age1dxpwsf76nnvurd8yxzar5nszmfm03y2vdvksmv5mermrcm700gfsyvgt24
 
+  - path_regex: ^applications/dns02/secrets\.sops\.env$
+    input_type: dotenv
+    age: >-
+      age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
+      age10pn7azp70tsek4ps7e5x47w4mdqx47vqzvvtaej52nwdt0e72yaqfzpv5a
+
+  - path_regex: ^applications/cloud/secrets\.sops\.env$
+    input_type: dotenv
+    age: >-
+      age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
+      age1830zqxu4at68n4c6zmklcxncpmk6m880se9zur25kwtx53lfkexqqucfdc
+
+  - path_regex: ^applications/photo/secrets\.sops\.env$
+    input_type: dotenv
+    age: >-
+      age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
+      age1w25srdae299qw3fn7hz0y68avx5jdqpt09yu4cecjgekxtgk04wscg7t37
+
+  - path_regex: ^applications/monitoring/secrets\.sops\.env$
+    input_type: dotenv
+    age: >-
+      age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
+      age16l23agsuaqdpetc2flpqxc6p8vw6zusutd4y9demxgnnhzwd0vfsje4wnw
+
   # Fallback für alle übrigen .env-Secrets (nur Root-Key)
   - path_regex: .*[/\\]?.*(secrets\.env|sops\.env)$
     input_type: dotenv

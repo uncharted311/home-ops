@@ -20,8 +20,9 @@ patchmon_agent_enroll_secret: "{{ patchmon_auto_enroll_secret | default('') }}"
 patchmon_agent_api_id: ""
 patchmon_agent_api_key: ""
 
-# Standardmäßig aktivierte Agent-Integrationen (PatchMon 2.1.8 Schema)
-patchmon_agent_integration_docker: true
+# Standardmäßig aktivierte Agent-Integrationen (PatchMon 2.1.8 Schema, werden bei Erstinstallation gesetzt)
+patchmon_agent_manage_integrations: false
+patchmon_agent_integration_docker: "{{ 'docker_hosts' in group_names }}"
 patchmon_agent_integration_compliance: "on-demand"
 patchmon_agent_integration_docker_bench: false
-patchmon_agent_integration_openscap: true
+patchmon_agent_integration_openscap: "{{ ansible_facts['os_family'] | default('') != 'Alpine' }}"

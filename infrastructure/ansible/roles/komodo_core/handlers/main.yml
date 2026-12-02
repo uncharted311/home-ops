@@ -1,7 +1,9 @@
 ---
 - name: Reload Komodo Nginx
-  ansible.builtin.command:
-    cmd: docker exec komodo-nginx nginx -s reload
+  ansible.builtin.shell: |
+    if [ "$(docker inspect -f '{{ '{{' }}.State.Running{{ '}}' }}' komodo-nginx 2>/dev/null)" = "true" ]; then
+      docker exec komodo-nginx nginx -s reload
+    fi
   changed_when: true
 
 - name: Restart Komodo Certbot

@@ -13,6 +13,12 @@ tasks:
     cmds:
       - task --list
 
+
+  application:sync-secrets:
+    desc: Synchronisiert SOPS-Secrets aus den Anwendungen in die Ansible-Inventory
+    cmds:
+      - wsl bash -c "sops updatekeys -y applications/*/secrets.sops.env"
+
   ansible:deps:
     desc: Installiert alle gepinnten Ansible Collections
     cmds:
@@ -50,6 +56,7 @@ tasks:
   ansible:base:
     desc: Default-Setup & Hardening für alle Linux-Hosts ausrollen
     deps: [ansible:check-ssh]
+    interactive: true
     cmds:
       - '{{.RUN_PREFIX}}ansible-playbook infrastructure/ansible/playbooks/basic.yml {{.CLI_ARGS}}'
 

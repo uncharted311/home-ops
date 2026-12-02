@@ -40,6 +40,7 @@
 - name: Host über Direct Auto-Enrollment Token registrieren
   when:
     - patchmon_agent_auto_enroll | bool
+    - not ansible_check_mode
     - (patchmon_agent_resolved_api_id | default('')) | length == 0
     - (patchmon_agent_resolved_api_key | default('')) | length == 0
     - patchmon_agent_enroll_key | length > 0

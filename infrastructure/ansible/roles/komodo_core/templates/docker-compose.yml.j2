@@ -127,11 +127,8 @@ services:
     restart: unless-stopped
     command: tunnel --no-autoupdate run --no-tls-verify
     environment:
-      - TUNNEL_TOKEN={{ cloudflare_cloudflared_komodo_token }}
+      - TUNNEL_TOKEN=${CLOUDFLARED_TUNNEL_TOKEN}
     logging: *default-logging
-
-volumes:
-  komodo-repos:
 
 networks:
     localhost:

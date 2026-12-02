@@ -1,4 +1,10 @@
 ---
+- name: Sicherstellen dass public_firewall nur auf Debian/Ubuntu ausgeführt wird
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == "Debian"
+    fail_msg: "Die Rolle public_firewall unterstützt aktuell nur Debian/Ubuntu (apt + systemd)."
+
 - name: Abhängigkeiten für DynDNS-Firewall installieren (jq, curl, iptables)
   ansible.builtin.apt:
     name:
@@ -23,7 +29,7 @@
     owner: root
     group: root
     mode: "0750"
-  notify: Run Management Firewall Update
+  no_log: true
 
 - name: Systemd-Service für DynDNS-Firewall ausrollen
   ansible.builtin.template:
@@ -57,3 +63,4 @@
     cmd: /usr/local/bin/update-iptables-management.sh
   register: public_firewall_run_result
   changed_when: "'Verarbeite' in public_firewall_run_result.stdout or 'Repariere' in public_firewall_run_result.stdout"
+  when: not ansible_check_mode

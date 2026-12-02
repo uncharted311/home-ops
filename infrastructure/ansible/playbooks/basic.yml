@@ -14,6 +14,7 @@
 - name: OS- & SSH-Hardening sowie Public-Firewall anwenden
   hosts: linux
   become: true
+  gather_facts: false
   tasks:
     - name: OS Hardening auf Debian/Ubuntu ausführen
       ansible.builtin.include_role:
@@ -28,3 +29,97 @@
       ansible.builtin.include_role:
         name: public_firewall
       when: "'public' in group_names"
+
+- name: Ausstehende Server-Reboots interaktiv bestätigen und ausführen
+  hosts: linux
+  become: true
+  gather_facts: false
+  tags:
+    - bootstrap
+    - reboot
+  tasks:
+    - name: Betroffene Hosts mit Reboot-Bedarf ermitteln
+      ansible.builtin.set_fact:
+        bootstrap_reboot_candidates: >-
+          {{
+            ansible_play_hosts
+            | map('extract', hostvars)
+            | selectattr('bootstrap_reboot_required', 'defined')
+            | selectattr('bootstrap_reboot_required', 'equalto', true)
+            | map(attribute='inventory_hostname')
+            | list
+          }}
+      run_once: true
+
+    - name: Ausstehende Reboots im Check-Mode anzeigen
+      ansible.builtin.debug:
+        msg: "Folgende Server benötigen einen Reboot (Check-Mode, kein Neustart): {{ bootstrap_reboot_candidates }}"
+      run_once: true
+      when:
+        - ansible_check_mode
+        - (bootstrap_reboot_candidates | default([])) | length > 0
+
+    - name: Nummerierte Liste der Reboot-Kandidaten erstellen
+      ansible.builtin.set_fact:
+        bootstrap_reboot_prompt_list: >-
+          {% for h in bootstrap_reboot_candidates %}
+          [{{ loop.index }}] {{ h }} ({{ hostvars[h].ansible_host | default(h) }})
+          {% endfor %}
+      run_once: true
+      when:
+        - not ansible_check_mode
+        - (bootstrap_reboot_candidates | default([])) | length > 0
+
+    - name: Reboot-Bestätigung durch Anwender abfragen
+      ansible.builtin.pause:
+        prompt: |
+
+          ============================================================
+          Folgende Server benötigen einen Reboot (Kernel-Upgrade):
+          {{ bootstrap_reboot_prompt_list }}
+          Auswahl eingeben:
+            A / all  = Alle oben gelisteten Server rebooten
+            1,2,...  = Nur ausgewählte Server (kommagetrennt) rebooten
+            Enter/N  = Keinen Server rebooten
+          Auswahl
+      register: bootstrap_reboot_choice
+      run_once: true
+      when:
+        - not ansible_check_mode
+        - (bootstrap_reboot_candidates | default([])) | length > 0
+
+    - name: Ausgewählte Server für Reboot auflösen
+      ansible.builtin.set_fact:
+        bootstrap_reboot_selected: >-
+          {%- set raw = (bootstrap_reboot_choice.user_input | default('') | trim | lower) -%}
+          {%- if raw in ['a', 'all', 'alle'] -%}
+            {{ bootstrap_reboot_candidates | join(',') }}
+          {%- elif raw in ['', 'n', 'no', 'nein', '0'] -%}
+            {{ '' }}
+          {%- else -%}
+            {%- set selected = [] -%}
+            {%- for token in raw.split(',') -%}
+              {%- set t = token | trim -%}
+              {%- if t.isdigit() -%}
+                {%- set idx = t | int -%}
+                {%- if 1 <= idx <= (bootstrap_reboot_candidates | length) -%}
+                  {%- set h = bootstrap_reboot_candidates[idx - 1] -%}
+                  {%- if h not in selected -%}
+                    {%- set _ = selected.append(h) -%}
+                  {%- endif -%}
+                {%- endif -%}
+              {%- endif -%}
+            {%- endfor -%}
+            {{ selected | join(',') }}
+          {%- endif -%}
+      run_once: true
+      when:
+        - not ansible_check_mode
+        - (bootstrap_reboot_candidates | default([])) | length > 0
+
+    - name: Bestätigte Server neu starten
+      ansible.builtin.reboot:
+        reboot_timeout: 120
+      when:
+        - not ansible_check_mode
+        - inventory_hostname in ((hostvars[ansible_play_hosts[0]]['bootstrap_reboot_selected'] | default('')) | string).split(',')

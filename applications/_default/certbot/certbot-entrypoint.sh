@@ -10,6 +10,10 @@ set -e
 #
 # Optional (nur für Multi-Domain-/Wildcard-Zertifikate):
 #   SECRET_CERT_DOMAINS          => Kommagetrennte Liste, z. B. "srv.example.com,*.srv.example.com"
+#
+# Optional (PKCS#12 / .pfx Export, z. B. für Technitium DNS):
+#   CERT_EXPORT_PFX              => "true" aktiviert den automatischen .pfx-Export (Default: "false")
+#   CERT_PFX_PASSWORD / SECRET_PFX_PASSWORD => Optionales Passwort für fullchain.pfx
 # ------------------------------------------------------------------------------------------------
 
 CERT_NAME="${CERT_NAME:-${SECRET_CERT_NAME:-${SECRET_DOMAIN:-}}}"
@@ -17,6 +21,13 @@ DOMAINS_LIST="${SECRET_CERT_DOMAINS:-$CERT_NAME}"
 
 EMAIL="${SECRET_ADMIN_EMAIL:-}"
 TOKEN="${CF_API_TOKEN:-${SECRET_CLOUDFLARE_API_TOKEN:-}}"
+EXPORT_PFX="${CERT_EXPORT_PFX:-false}"
+PFX_PASSWORD="${CERT_PFX_PASSWORD:-${SECRET_PFX_PASSWORD:-}}"
+
+case "$EXPORT_PFX" in
+  true|TRUE|1|yes|YES) EXPORT_PFX="true" ;;
+  *) EXPORT_PFX="false" ;;
+esac
 
 if [ -z "$CERT_NAME" ] || [ -z "$DOMAINS_LIST" ] || [ -z "$EMAIL" ]; then
   echo "FEHLER: SECRET_CERT_NAME (oder SECRET_DOMAIN) und SECRET_ADMIN_EMAIL müssen gesetzt sein!" >&2
@@ -44,7 +55,26 @@ done
 IFS="$OLD_IFS"
 
 CERT_FILE="/etc/letsencrypt/live/${CERT_NAME}/fullchain.pem"
+PFX_FILE="/etc/letsencrypt/live/${CERT_NAME}/fullchain.pfx"
+PFX_HOOK="/tmp/export-pfx.sh"
 NEEDS_CERT=0
+
+if [ "$EXPORT_PFX" = "true" ]; then
+  export CERT_NAME CERT_FILE PFX_FILE PFX_PASSWORD
+  cat << 'EOF' > "$PFX_HOOK"
+#!/bin/sh
+set -e
+echo "Erzeuge PKCS#12 (.pfx) Zertifikat unter '${PFX_FILE}'..."
+openssl pkcs12 -export \
+  -out "${PFX_FILE}.tmp" \
+  -inkey "/etc/letsencrypt/live/${CERT_NAME}/privkey.pem" \
+  -in "$CERT_FILE" \
+  -passout "pass:${PFX_PASSWORD}"
+chmod 600 "${PFX_FILE}.tmp"
+mv "${PFX_FILE}.tmp" "$PFX_FILE"
+EOF
+  chmod 700 "$PFX_HOOK"
+fi
 
 if [ ! -f "$CERT_FILE" ]; then
   NEEDS_CERT=1
@@ -78,11 +108,26 @@ if [ "$NEEDS_CERT" -eq 1 ]; then
     "$@"
 fi
 
+if [ "$EXPORT_PFX" = "true" ] && [ -f "$CERT_FILE" ]; then
+  if [ "$NEEDS_CERT" -eq 1 ] || [ ! -f "$PFX_FILE" ]; then
+    "$PFX_HOOK"
+  fi
+fi
+
 while true; do
-  certbot renew \
-    --non-interactive \
-    --dns-cloudflare \
-    --dns-cloudflare-credentials "$CF_INI" \
-    --dns-cloudflare-propagation-seconds 30
+  if [ "$EXPORT_PFX" = "true" ]; then
+    certbot renew \
+      --non-interactive \
+      --dns-cloudflare \
+      --dns-cloudflare-credentials "$CF_INI" \
+      --dns-cloudflare-propagation-seconds 30 \
+      --deploy-hook "$PFX_HOOK"
+  else
+    certbot renew \
+      --non-interactive \
+      --dns-cloudflare \
+      --dns-cloudflare-credentials "$CF_INI" \
+      --dns-cloudflare-propagation-seconds 30
+  fi
   sleep 12h
 done

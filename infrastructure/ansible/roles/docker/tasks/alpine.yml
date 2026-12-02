@@ -12,6 +12,7 @@
       - docker-cli-compose
       - nftables
     state: present
+    update_cache: true
 
 - name: Benötigte Kernel-Module für Docker laden
   community.general.modprobe:
@@ -22,6 +23,16 @@
     - overlay
     - br_netfilter
     - nf_tables
+  when: ansible_facts['virtualization_type'] != "lxc"
+
+- name: Sicherstellen dass Docker auf Alpine nach nfsmount startet
+  ansible.builtin.lineinfile:
+    path: /etc/conf.d/docker
+    regexp: '^rc_after='
+    line: 'rc_after="nfsmount"'
+  when:
+    - nfs_enabled | default(false) | bool
+    - ansible_facts['virtualization_type'] != "lxc"
 
 - name: Docker-Dienst in OpenRC aktivieren und starten
   ansible.builtin.service:

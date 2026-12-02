@@ -72,7 +72,7 @@ services:
       - PGID=3007
       - UMASK=002
     volumes:
-      - /mnt/data:/data
+      - /mnt/data:/data:rslave
       - /etc/localtime:/etc/localtime:ro
     expose:
       - 2283/tcp # Webserver

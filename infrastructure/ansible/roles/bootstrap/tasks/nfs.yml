@@ -1,0 +1,115 @@
+---
+- name: NFS-Client-Paket auf Alpine installieren
+  community.general.apk:
+    name: nfs-utils
+    state: present
+    update_cache: true
+  when: ansible_facts['os_family'] == "Alpine"
+
+- name: NFS-Client-Dienst (nfsmount) auf Alpine aktivieren und starten
+  ansible.builtin.service:
+    name: nfsmount
+    enabled: true
+    state: started
+  when:
+    - ansible_facts['os_family'] == "Alpine"
+    - not ansible_check_mode
+
+- name: NFS-Client-Paket auf Debian/Ubuntu installieren
+  ansible.builtin.apt:
+    name: nfs-common
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when: ansible_facts['os_family'] == "Debian"
+
+- name: Prüfen ob lokale Mountpoint-Verzeichnisse bereits existieren
+  ansible.builtin.stat:
+    path: "{{ item.path }}"
+  loop: "{{ nfs_mounts }}"
+  loop_control:
+    label: "{{ item.path }}"
+  register: bootstrap_nfs_mountpoint_stats
+  when: (item.state | default('mounted')) in ['mounted', 'present']
+
+- name: Fehlende lokale Mountpoint-Verzeichnisse anlegen
+  ansible.builtin.file:
+    path: "{{ item.item.path }}"
+    state: directory
+    owner: "{{ item.item.owner | default('root') }}"
+    group: "{{ item.item.group | default('root') }}"
+    mode: "{{ item.item.mode | default('0755') }}"
+  loop: "{{ bootstrap_nfs_mountpoint_stats.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item.path }}"
+  when:
+    - not (item.skipped | default(false))
+    - not (item.stat.exists | default(false))
+
+- name: NFS-Mounts in /etc/fstab verwalten und einhängen
+  ansible.posix.mount:
+    src: "{{ item.src }}"
+    path: "{{ item.path }}"
+    fstype: "{{ item.fstype | default('nfs') }}"
+    opts: "{{ item.opts | default(nfs_default_opts) }}"
+    dump: "{{ item.dump | default('0') }}"
+    passno: "{{ item.passno | default('0') }}"
+    state: "{{ item.state | default('mounted') }}"
+  loop: "{{ nfs_mounts }}"
+  loop_control:
+    label: "{{ item.src }} -> {{ item.path }}"
+
+- name: Prüfen ob OpenRC Docker-Konfiguration vorhanden ist
+  ansible.builtin.stat:
+    path: /etc/conf.d/docker
+  register: bootstrap_nfs_docker_conf
+  when: ansible_facts['os_family'] == "Alpine"
+
+- name: Sicherstellen dass Docker auf Alpine nach nfsmount startet
+  ansible.builtin.lineinfile:
+    path: /etc/conf.d/docker
+    regexp: '^rc_after='
+    line: 'rc_after="nfsmount"'
+  when:
+    - ansible_facts['os_family'] == "Alpine"
+    - bootstrap_nfs_docker_conf.stat.exists | default(false)
+
+- name: Prüfen ob Docker Systemd-Service auf Debian/Ubuntu vorhanden ist
+  ansible.builtin.stat:
+    path: /lib/systemd/system/docker.service
+  register: bootstrap_nfs_docker_systemd
+  when: ansible_facts['os_family'] == "Debian"
+
+- name: Systemd Drop-in-Verzeichnis für Docker anlegen (Debian/Ubuntu)
+  ansible.builtin.file:
+    path: /etc/systemd/system/docker.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when:
+    - ansible_facts['os_family'] == "Debian"
+    - bootstrap_nfs_docker_systemd.stat.exists | default(false)
+
+- name: Sicherstellen dass Docker auf Debian/Ubuntu nach remote-fs.target startet
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/docker.service.d/10-remote-fs.conf
+    content: |
+      [Unit]
+      After=remote-fs.target
+      Wants=remote-fs.target
+    owner: root
+    group: root
+    mode: "0644"
+  register: bootstrap_nfs_docker_dropin
+  when:
+    - ansible_facts['os_family'] == "Debian"
+    - bootstrap_nfs_docker_systemd.stat.exists | default(false)
+
+- name: Systemd Daemon nach Docker Drop-in neu laden (Debian/Ubuntu)
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when:
+    - ansible_facts['os_family'] == "Debian"
+    - bootstrap_nfs_docker_dropin.changed | default(false)
+    - not ansible_check_mode

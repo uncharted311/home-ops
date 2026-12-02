@@ -25,13 +25,17 @@ send_discord_notification() {
 # --- 2. IP-ADRESSEN ERMITTELN (NO-CACHE) ---
 TS=$(date +%s%N)
 
-# IPv4 Auflösung (A-Record)
-RESOLVED_IPv4=$(curl -s -H "accept: application/dns-json" -H "cache-control: no-cache" \
-    "https://1.1.1.1/dns-query?name=$ONPREM_IP&type=A&random=$TS" | jq -r '.Answer[0].data // empty' 2>/dev/null | grep -E '^[0-9.]+$')
+# IPv4 Auflösung (A-Record, inkl. CNAME-Ketten)
+RESOLVED_IPv4=$(curl -fsS -m 10 -H "accept: application/dns-json" -H "cache-control: no-cache" \
+    "https://1.1.1.1/dns-query?name=$ONPREM_IP&type=A&random=$TS" 2>/dev/null \
+    | jq -r '.Answer[]? | select(.type == 1) | .data' 2>/dev/null \
+    | grep -E '^[0-9.]+$' | head -n1 || true)
 
-# IPv6 Auflösung (AAAA-Record)
-RESOLVED_IPv6=$(curl -s -H "accept: application/dns-json" -H "cache-control: no-cache" \
-    "https://1.1.1.1/dns-query?name=$ONPREM_IPv6&type=AAAA&random=$TS" | jq -r '.Answer[0].data // empty' 2>/dev/null | grep -E '^[0-9a-fA-F:]+$')
+# IPv6 Auflösung (AAAA-Record, inkl. CNAME-Ketten)
+RESOLVED_IPv6=$(curl -fsS -m 10 -H "accept: application/dns-json" -H "cache-control: no-cache" \
+    "https://1.1.1.1/dns-query?name=$ONPREM_IPv6&type=AAAA&random=$TS" 2>/dev/null \
+    | jq -r '.Answer[]? | select(.type == 28) | .data' 2>/dev/null \
+    | grep -E '^[0-9a-fA-F:]+$' | head -n1 || true)
 
 # --- 3. FUNKTION FÜR DAS FIREWALL UPDATE ---
 update_firewall() {
@@ -50,35 +54,55 @@ update_firewall() {
         return
     fi
 
-    # --- OPTIMIERUNG: Prüfung gegen tatsächliche Firewall-Regeln ---
-    local RULES_EXIST=false
-    if $BINARY -L INPUT -n | grep -q "$IP"; then
-        RULES_EXIST=true
-    fi
-
-    # Prüfen, ob Update nötig ist (Nur wenn IP gleich UND Regeln existieren)
-    if [ "$IP" == "$OLD_IP" ] && [ "$RULES_EXIST" = true ]; then
-        echo "[INFO] $PROTO ($IP) unverändert und in Firewall aktiv. Keine Aktion."
-        return
-    fi
-
-    if [ "$IP" == "$OLD_IP" ] && [ "$RULES_EXIST" = false ]; then
-        echo "[WARN] $PROTO ($IP) im Cache, aber Regeln fehlen in Firewall. Repariere..."
-    else
-        echo "--- Verarbeite $PROTO Update: $OLD_IP -> $IP ---"
-    fi
-
     # Chains ermitteln
     local TARGET_CHAINS=("INPUT")
     if $BINARY -L DOCKER-USER -n >/dev/null 2>&1; then
         TARGET_CHAINS+=("DOCKER-USER")
     fi
 
+    # --- OPTIMIERUNG: Prüfung gegen tatsächliche Firewall-Regeln (alle Chains & Ports) ---
+    local RULES_EXIST=true
+    for CHAIN in "${TARGET_CHAINS[@]}"; do
+        if [ -n "$OLD_COMMENT" ] && $BINARY -S "$CHAIN" 2>/dev/null | grep -Fq "$OLD_COMMENT"; then
+            RULES_EXIST=false
+            break
+        fi
+        local BLOCK_TARGET="DROP"
+        [ "$CHAIN" == "INPUT" ] && BLOCK_TARGET="REJECT"
+        for PORT in "${PORTS[@]}"; do
+            if ! $BINARY -C "$CHAIN" -p tcp -s "$IP" --dport "$PORT" -m comment --comment "$COMMENT" -j ACCEPT 2>/dev/null \
+               || ! $BINARY -C "$CHAIN" -p tcp --dport "$PORT" -m comment --comment "$COMMENT" -j "$BLOCK_TARGET" 2>/dev/null; then
+                RULES_EXIST=false
+                break 2
+            fi
+        done
+        local RULE_COUNT
+        RULE_COUNT=$($BINARY -S "$CHAIN" 2>/dev/null | grep -Fc "$COMMENT" || true)
+        if [ "$RULE_COUNT" -ne $(( ${#PORTS[@]} * 2 )) ]; then
+            RULES_EXIST=false
+            break
+        fi
+    done
+
+    # Prüfen, ob Update nötig ist (Nur wenn IP gleich UND alle Regeln aktiv)
+    if [ "$IP" == "$OLD_IP" ] && [ "$RULES_EXIST" = true ]; then
+        echo "[INFO] $PROTO ($IP) unverändert und in Firewall aktiv. Keine Aktion."
+        return
+    fi
+
+    if [ "$IP" == "$OLD_IP" ] && [ "$RULES_EXIST" = false ]; then
+        echo "[WARN] $PROTO ($IP) im Cache, aber Regeln fehlen oder sind unvollständig. Repariere..."
+    else
+        echo "--- Verarbeite $PROTO Update: $OLD_IP -> $IP ---"
+    fi
+
     # A. Cleanup: Alle dynamischen Regeln entfernen (alte IP und alte Kommentare)
     for CHAIN in "${TARGET_CHAINS[@]}"; do
-        $BINARY -S "$CHAIN" 2>/dev/null | grep -E "($COMMENT|$OLD_COMMENT)" | sed "s/-A/-D/" | while read line; do
-            $BINARY $line
-        done
+        if [ -n "$OLD_COMMENT" ]; then
+            $BINARY -S "$CHAIN" 2>/dev/null | grep -F -e "$COMMENT" -e "$OLD_COMMENT" | sed 's/^-A/-D/' | xargs -r -L 1 "$BINARY"
+        else
+            $BINARY -S "$CHAIN" 2>/dev/null | grep -F -e "$COMMENT" | sed 's/^-A/-D/' | xargs -r -L 1 "$BINARY"
+        fi
     done
 
     # B. Neue Regeln setzen (Ports werden einzeln behandelt für bessere Übersicht)
