@@ -117,8 +117,6 @@ services:
       - /tmp
     security_opt:
       - no-new-privileges:true
-    cap_drop:
-      - ALL
     healthcheck:
       test: ["CMD", "/vmagent-prod", "-help"]
       interval: 10s
@@ -163,8 +161,6 @@ services:
       - /tmp
     security_opt:
       - no-new-privileges:true
-    cap_drop:
-      - ALL
     healthcheck:
       test: ["CMD", "/victoria-metrics-prod", "-metricsAuthKey=", "-httpListenAddr=:8428", "-help"]
       interval: 10s
@@ -207,8 +203,6 @@ services:
       - /tmp
     security_opt:
       - no-new-privileges:true
-    cap_drop:
-      - ALL
     healthcheck:
       test: ["CMD", "/vmalert-prod", "-help"]
       interval: 10s
@@ -239,8 +233,6 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
-    cap_drop:
-      - ALL
     healthcheck:
       test: ["CMD-SHELL", "nc -z localhost 9093 || exit 1"]
       interval: 10s
@@ -268,8 +260,6 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
-    cap_drop:
-      - ALL
     healthcheck:
       test: ["CMD-SHELL", "nc -z localhost 9221 || exit 1"]
       interval: 10s
@@ -297,8 +287,6 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
-    cap_drop:
-      - ALL
     healthcheck:
       test: ["CMD-SHELL", "nc -z localhost 9116 || exit 1"]
       interval: 10s
@@ -327,8 +315,6 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
-    cap_drop:
-      - ALL
     logging: *default-logging
     deploy:
       resources:
@@ -350,8 +336,6 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
-    cap_drop:
-      - ALL
     healthcheck:
       test: ["CMD", "pgrep", "-f", "mktxp"]
       interval: 10s
@@ -383,8 +367,6 @@ services:
       - /tmp
     security_opt:
       - no-new-privileges:true
-    cap_drop:
-      - ALL
     cap_add:
       - NET_RAW
     logging: *default-logging
