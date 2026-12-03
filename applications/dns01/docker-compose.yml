@@ -70,7 +70,7 @@ services:
     restart: unless-stopped
     read_only: true
     tmpfs:
-      - /tmp
+      - /tmp:rw,nosuid,nodev,exec
       - /var/log/letsencrypt
       - /var/lib/letsencrypt
     security_opt:

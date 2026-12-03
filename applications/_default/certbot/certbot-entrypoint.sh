@@ -73,7 +73,7 @@ openssl pkcs12 -export \
 chmod 600 "${PFX_FILE}.tmp"
 mv "${PFX_FILE}.tmp" "$PFX_FILE"
 EOF
-  chmod 700 "$PFX_HOOK"
+  chmod 600 "$PFX_HOOK"
 fi
 
 if [ ! -f "$CERT_FILE" ]; then
@@ -110,7 +110,7 @@ fi
 
 if [ "$EXPORT_PFX" = "true" ] && [ -f "$CERT_FILE" ]; then
   if [ "$NEEDS_CERT" -eq 1 ] || [ ! -f "$PFX_FILE" ]; then
-    "$PFX_HOOK"
+    /bin/sh "$PFX_HOOK"
   fi
 fi
 
@@ -121,7 +121,7 @@ while true; do
       --dns-cloudflare \
       --dns-cloudflare-credentials "$CF_INI" \
       --dns-cloudflare-propagation-seconds 30 \
-      --deploy-hook "$PFX_HOOK"
+      --deploy-hook "/bin/sh $PFX_HOOK"
   else
     certbot renew \
       --non-interactive \
