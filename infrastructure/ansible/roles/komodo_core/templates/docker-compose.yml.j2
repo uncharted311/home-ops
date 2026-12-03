@@ -3,6 +3,8 @@ services:
   nginx:
     image: nginx:1.31.9-alpine
     container_name: komodo-nginx
+    environment:
+      - TZ={{ timezone | default('Europe/Berlin') }}
     depends_on:
       certbot:
         condition: service_healthy
@@ -13,6 +15,20 @@ services:
       - "80:80"
       - "443:443"
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+      - /var/run
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - CHOWN
+      - SETUID
+      - SETGID
     networks:
       - localhost
     healthcheck:
@@ -32,6 +48,7 @@ services:
     container_name: komodo-certbot
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     environment:
+      - TZ={{ timezone | default('Europe/Berlin') }}
       - SECRET_CERT_NAME={{ komodo_core_hostname }}
       - SECRET_ADMIN_EMAIL={{ admin_email }}
     volumes:
@@ -41,6 +58,15 @@ services:
     networks:
       - localhost
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/log/letsencrypt
+      - /var/lib/letsencrypt
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD-SHELL", "openssl x509 -checkend 604800 -noout -in /etc/letsencrypt/live/{{ komodo_core_hostname }}/fullchain.pem || exit 1"]
       interval: 30s
@@ -61,6 +87,7 @@ services:
       - -c
       - max_connections=50
     environment:
+      TZ: "{{ timezone | default('Europe/Berlin') }}"
       POSTGRES_USER: komodo
       POSTGRES_PASSWORD: ${KOMODO_DB_PASSWORD}
       POSTGRES_DB: postgres
@@ -68,6 +95,16 @@ services:
       - {{ komodo_core_base_dir }}/postgres:/var/lib/postgresql/data
     networks:
       - localhost
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U komodo -d postgres"]
       interval: 10s
@@ -83,9 +120,17 @@ services:
       postgres:
         condition: service_healthy
     environment:
+      TZ: "{{ timezone | default('Europe/Berlin') }}"
       FERRETDB_POSTGRESQL_URL: postgres://komodo:${KOMODO_DB_PASSWORD}@postgres:5432/postgres
     networks:
       - localhost
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     logging: *default-logging
 
   core:
@@ -119,6 +164,13 @@ services:
       - {{ komodo_core_base_dir }}/komodo-repos:/etc/komodo/repos
     networks:
       - localhost
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     logging: *default-logging
 
   cloudflared:
@@ -126,7 +178,15 @@ services:
     container_name: cloudflared
     restart: unless-stopped
     command: tunnel --no-autoupdate run --no-tls-verify
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     environment:
+      - TZ={{ timezone | default('Europe/Berlin') }}
       - TUNNEL_TOKEN=${CLOUDFLARED_TUNNEL_TOKEN}
     logging: *default-logging
 

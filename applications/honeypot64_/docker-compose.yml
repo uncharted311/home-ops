@@ -8,7 +8,16 @@ services:
       - .env
       - /opt/docker/secrets.env
     read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
     environment:
+      TZ: ${TZ:-Europe/Berlin}
       NODE64_MODE: honeypot
       NODE64_HONEYPOT_PROFILE: standard   # oder: minimal, full
       NODE64_IPV64_KEY: ${NODE64_IPV64_KEY}    # optional: Meldung an ipv64 einschalten

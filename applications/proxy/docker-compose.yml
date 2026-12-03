@@ -5,10 +5,14 @@ services:
     image: alpine:3.24
     container_name: traefik-config-generator
     restart: always
+    security_opt:
+      - no-new-privileges:true
     labels:
       - "autoheal=true"
     env_file:
       - /opt/docker/secrets.env
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
     volumes:
       - /opt/docker/traefik/config/dynamic/:/mnt/config/
     command: >
@@ -45,9 +49,17 @@ services:
       traefik-config-generator:
         condition: service_healthy
     network_mode: service:gerbil
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
 
     command:
       - --configFile=/etc/traefik/traefik_config.yml
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
     volumes:
       - /opt/docker/traefik/config/traefik_config.yml:/etc/traefik/traefik_config.yml
       - /opt/docker/traefik/config/dynamic:/etc/traefik/dynamic
@@ -67,9 +79,21 @@ services:
     image: docker.io/valkey/valkey:9.2.1-alpine
     container_name: redis-cache
     restart: unless-stopped
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
     labels:
       - "autoheal=true"
     command: valkey-server --requirepass ${REDIS_PASSWORD} --save 60 1 --loglevel warning --maxmemory 256mb --maxmemory-policy allkeys-lru
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     healthcheck:
       test: ["CMD", "valkey-cli", "-a", "${REDIS_PASSWORD}", "ping"]
       interval: 10s
@@ -86,7 +110,15 @@ services:
       - proxy-net
     # --no-tls-verify erlaubt cloudflared, dem selbstsignierten HTTPS-Zertifikat von Traefik zu vertrauen
     command: tunnel --no-autoupdate run --no-tls-verify
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     environment:
+      - TZ=${TZ:-Europe/Berlin}
       - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN}
     logging: *default-logging
 
@@ -94,10 +126,13 @@ services:
     image: crowdsecurity/crowdsec:v1.8.2
     container_name: crowdsec
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     labels:
       - "autoheal=true"
 
     environment:
+      TZ: ${TZ:-Europe/Berlin}
       DISABLE_LOCAL_API: true
       LOCAL_API_URL: ${CROWDSEC_LAPI_URL}                   # Crowdsec Central LAPI URL https://example.com:8443
       AGENT_USERNAME: ${CROWDSEC_LAPI_USERNAME}             # Crowdsec Maschine Username
@@ -121,7 +156,15 @@ services:
     image: willfarrell/autoheal:1.2.0
     container_name: auto-heal
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     environment:
+      TZ: ${TZ:-Europe/Berlin}
       AUTOHEAL_CONTAINER_LABEL: autoheal
       AUTOHEAL_INTERVAL: 60
       AUTOHEAL_START_PERIOD: 300

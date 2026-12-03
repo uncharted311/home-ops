@@ -30,6 +30,12 @@ creation_rules:
       age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
       age1dxpwsf76nnvurd8yxzar5nszmfm03y2vdvksmv5mermrcm700gfsyvgt24
 
+  - path_regex: ^applications/dns01/secrets\.sops\.env$
+    input_type: dotenv
+    age: >-
+      age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
+      age18ls6f43059g5cl4vkvzr3uzvp57j22ypgwr5jw6mszvdw0afd39sja9mpj
+
   - path_regex: ^applications/dns02/secrets\.sops\.env$
     input_type: dotenv
     age: >-

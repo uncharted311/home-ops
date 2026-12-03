@@ -22,6 +22,8 @@ services:
       PERIPHERY_LOGGING_LEVEL: "info"
     ports:
       - "{{ komodo_periphery_port }}:{{ komodo_periphery_port }}"
+    security_opt:
+      - no-new-privileges:true
     tmpfs:
       - "{{ komodo_repo_dir }}:rw,nosuid,nodev,size=256m"
     volumes:

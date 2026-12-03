@@ -9,6 +9,7 @@ services:
       evcc:
         condition: service_healthy
     environment:
+      - TZ=${TZ:-Europe/Berlin}
       - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME
       - SECRET_DOMAIN=${SECRET_DOMAIN}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME}
@@ -23,8 +24,23 @@ services:
     networks:
       - evcc-internal
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+      - /var/run
+      - /etc/nginx/conf.d
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - CHOWN
+      - SETUID
+      - SETGID
     healthcheck:
-      test: ["CMD-SHELL", "curl -so /dev/null http://localhost/ || exit 1"]
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/healthz || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 5
@@ -41,6 +57,7 @@ services:
     container_name: certbot
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     environment:
+      - TZ=${TZ:-Europe/Berlin}
       - SECRET_DOMAIN=${SECRET_DOMAIN}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
       - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL}
@@ -51,6 +68,15 @@ services:
     networks:
       - evcc-internal
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/log/letsencrypt
+      - /var/lib/letsencrypt
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD-SHELL", "openssl x509 -checkend 604800 -noout -in /etc/letsencrypt/live/${SECRET_CERT_NAME:-${SECRET_DOMAIN}}/fullchain.pem || exit 1"]
       interval: 30s
@@ -62,6 +88,8 @@ services:
   evcc:
     image: evcc/evcc:0.320.0
     container_name: evcc
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
     volumes:
       - /opt/docker/evcc/.evcc:/root/.evcc
     expose:
@@ -77,6 +105,13 @@ services:
     networks:
       - evcc-internal
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     #healthcheck:
     #  test: ["CMD-SHELL", "openssl x509 -checkend 604800 -noout -in /etc/letsencrypt/live/${SECRET_CERT_NAME}/fullchain.pem || exit 1"]
     #  interval: 30s

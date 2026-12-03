@@ -5,6 +5,7 @@ services:
     container_name: nginx
 
     environment:
+      - TZ=${TZ:-Europe/Berlin}
       - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME
       - SECRET_DOMAIN=${SECRET_DOMAIN}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME}
@@ -19,8 +20,23 @@ services:
     networks:
       - nextcloud-net
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+      - /var/run
+      - /etc/nginx/conf.d
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - CHOWN
+      - SETUID
+      - SETGID
     healthcheck:
-      test: ["CMD-SHELL", "curl -so /dev/null http://localhost/ || exit 1"]
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/healthz || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 5
@@ -37,6 +53,7 @@ services:
     container_name: certbot
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     environment:
+      - TZ=${TZ:-Europe/Berlin}
       - SECRET_DOMAIN=${SECRET_DOMAIN}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
       - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL}
@@ -47,6 +64,15 @@ services:
     networks:
       - nextcloud-net
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/log/letsencrypt
+      - /var/lib/letsencrypt
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD-SHELL", "openssl x509 -checkend 604800 -noout -in /etc/letsencrypt/live/${SECRET_CERT_NAME:-${SECRET_DOMAIN}}/fullchain.pem || exit 1"]
       interval: 30s
@@ -63,6 +89,7 @@ services:
     restart: unless-stopped
 
     environment:
+      TZ: ${TZ:-Europe/Berlin}
       POSTGRES_HOST: postgres
       POSTGRES_DB: nextcloud
       POSTGRES_USER: nextcloud
@@ -91,6 +118,17 @@ services:
     dns:
       - 172.16.10.254
       - 172.16.10.253
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost/status.php"]
       interval: 30s
@@ -102,6 +140,8 @@ services:
     image: nextcloud:35.0.3-apache
     container_name: nextcloud-cron
     restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
     entrypoint: /cron.sh
     depends_on:
       - postgres
@@ -111,12 +151,24 @@ services:
       - /opt/docker/nextcloud/data:/var/www/html/data
     networks:
       - nextcloud-net
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     logging: *default-logging
 
   redis:
     container_name: redis
     image: docker.io/valkey/valkey:9.2.1-alpine
     restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
     command: >
       sh -c "
       mkdir -p /redis &&
@@ -133,6 +185,16 @@ services:
       - nextcloud.redis-data:/redis
     networks:
       - nextcloud-net
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     healthcheck:
       test: ["CMD", "valkey-cli", "ping"]
       interval: 10s
@@ -148,12 +210,23 @@ services:
       - nextcloud.db-data:/var/lib/postgresql
 
     environment:
+      TZ: ${TZ:-Europe/Berlin}
       POSTGRES_DB: nextcloud
       POSTGRES_USER: nextcloud
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     networks:
       - nextcloud-net
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U nextcloud -d nextcloud"]
       interval: 10s
@@ -168,6 +241,7 @@ services:
     restart: unless-stopped
 
     environment:
+      TZ: ${TZ:-Europe/Berlin}
       ENROLL_TAGS: docker
       GID: "1000"
       DISABLE_LOCAL_API: true
@@ -183,6 +257,8 @@ services:
       - /opt/docker/nextcloud/log:/var/log/nextcloud:ro
     networks:
       - nextcloud-net
+    security_opt:
+      - no-new-privileges:true
     logging: *default-logging
 
 volumes:

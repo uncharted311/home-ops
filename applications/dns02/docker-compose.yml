@@ -9,6 +9,7 @@ services:
       certbot:
         condition: service_healthy
     environment:
+      - TZ=${TZ:-Europe/Berlin}
       - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME
       - SECRET_DOMAIN=${SECRET_DOMAIN}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME}
@@ -28,6 +29,8 @@ services:
       - /var/cache/nginx
       - /var/run
       - /etc/nginx/conf.d
+    security_opt:
+      - no-new-privileges:true
     cap_drop:
       - ALL
     cap_add:
@@ -52,6 +55,7 @@ services:
     container_name: certbot
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     environment:
+      - TZ=${TZ:-Europe/Berlin}
       - SECRET_DOMAIN=${SECRET_DOMAIN}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
       - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL}
@@ -64,6 +68,15 @@ services:
     networks:
       - dns-net
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/log/letsencrypt
+      - /var/lib/letsencrypt
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD-SHELL", "openssl x509 -checkend 604800 -noout -in /etc/letsencrypt/live/${SECRET_CERT_NAME:-${SECRET_DOMAIN}}/fullchain.pem && test -f /etc/letsencrypt/live/${SECRET_CERT_NAME:-${SECRET_DOMAIN}}/fullchain.pfx || exit 1"]
       interval: 30s
@@ -79,6 +92,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
     environment:
+      - TZ=${TZ:-Europe/Berlin}
       - DNS_SERVER_DOMAIN=dns02.seifert.internal
       - DNS_SERVER_ADMIN_PASSWORD=${TECHNITIUM_ADMIN_PASSWORD} #DNS web console admin user password.
       # - DNS_SERVER_ADMIN_PASSWORD_FILE=password.txt #The path to a file that contains a plain text password for the DNS web console admin user.
@@ -117,6 +131,12 @@ services:
       - "53443:53443/tcp" # Technitium Cluster / Web HTTPS Port (DANE)
     networks:
       - dns-net
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
     volumes:
       - "/opt/docker/technitium-dns/data:/etc/dns"
       - "/var/log/technitium/dns:/var/log/technitium/dns"

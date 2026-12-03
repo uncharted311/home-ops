@@ -32,6 +32,7 @@
 
 - name: Ausstehende Server-Reboots interaktiv bestätigen und ausführen
   hosts: linux
+  strategy: linear
   become: true
   gather_facts: false
   tags:
@@ -49,13 +50,13 @@
             | map(attribute='inventory_hostname')
             | list
           }}
-      when: inventory_hostname == ansible_play_hosts[0]
+      run_once: true
 
     - name: Ausstehende Reboots im Check-Mode anzeigen
       ansible.builtin.debug:
         msg: "Folgende Server benötigen einen Reboot (Check-Mode, kein Neustart): {{ bootstrap_reboot_candidates }}"
+      run_once: true
       when:
-        - inventory_hostname == ansible_play_hosts[0]
         - ansible_check_mode
         - (bootstrap_reboot_candidates | default([])) | length > 0
 
@@ -65,8 +66,8 @@
           {% for h in bootstrap_reboot_candidates %}
           [{{ loop.index }}] {{ h }} ({{ hostvars[h].ansible_host | default(h) }})
           {% endfor %}
+      run_once: true
       when:
-        - inventory_hostname == ansible_play_hosts[0]
         - not ansible_check_mode
         - (bootstrap_reboot_candidates | default([])) | length > 0
 
@@ -83,8 +84,8 @@
             Enter/N  = Keinen Server rebooten
           Auswahl
       register: bootstrap_reboot_choice
+      run_once: true
       when:
-        - inventory_hostname == ansible_play_hosts[0]
         - not ansible_check_mode
         - (bootstrap_reboot_candidates | default([])) | length > 0
 
@@ -110,8 +111,21 @@
             {%- endfor -%}
             {{ selected | join(',') }}
           {%- endif -%}
+      run_once: true
       when:
-        - inventory_hostname == ansible_play_hosts[0]
+        - not ansible_check_mode
+        - (bootstrap_reboot_candidates | default([])) | length > 0
+
+    - name: Auswahl für Reboot bestätigen
+      ansible.builtin.debug:
+        msg: >-
+          {{
+            'Ausgewählte Server für Reboot: ' ~ (bootstrap_reboot_selected | default(''))
+            if (bootstrap_reboot_selected | default('') | length) > 0
+            else 'Kein Server für Reboot ausgewählt.'
+          }}
+      run_once: true
+      when:
         - not ansible_check_mode
         - (bootstrap_reboot_candidates | default([])) | length > 0
 
@@ -120,4 +134,4 @@
         reboot_timeout: 120
       when:
         - not ansible_check_mode
-        - inventory_hostname in ((hostvars[ansible_play_hosts[0]]['bootstrap_reboot_selected'] | default('')) | string).split(',')
+        - inventory_hostname in ((bootstrap_reboot_selected | default('')) | string).split(',')

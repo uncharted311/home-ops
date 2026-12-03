@@ -7,6 +7,7 @@ services:
       certbot:
         condition: service_healthy
     environment:
+      - TZ=${TZ:-Europe/Berlin}
       - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME
       - SECRET_DOMAIN=${SECRET_DOMAIN}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME}
@@ -22,6 +23,21 @@ services:
     networks:
       - localhost
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+      - /var/run
+      - /etc/nginx/conf.d
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - CHOWN
+      - SETUID
+      - SETGID
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/healthz || exit 1"]
       interval: 30s
@@ -44,6 +60,7 @@ services:
     container_name: certbot
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     environment:
+      - TZ=${TZ:-Europe/Berlin}
       - SECRET_DOMAIN=${SECRET_DOMAIN}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
       - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL}
@@ -54,6 +71,15 @@ services:
     networks:
       - localhost
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/log/letsencrypt
+      - /var/lib/letsencrypt
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD-SHELL", "openssl x509 -checkend 604800 -noout -in /etc/letsencrypt/live/${SECRET_CERT_NAME:-${SECRET_DOMAIN}}/fullchain.pem || exit 1"]
       interval: 30s
@@ -71,6 +97,8 @@ services:
   vmagent:
     image: victoriametrics/vmagent:v1.157.0
     container_name: vmagent
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
     depends_on:
       - "victoriametrics"
     volumes:
@@ -84,6 +112,13 @@ services:
     networks:
       - localhost
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD", "/vmagent-prod", "-help"]
       interval: 10s
@@ -100,6 +135,8 @@ services:
   victoriametrics:
     image: victoriametrics/victoria-metrics:v1.157.0
     container_name: victoriametrics
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
     volumes:
       - /opt/docker/victoria/vmdata:/storage
     command:
@@ -121,6 +158,13 @@ services:
     networks:
       - localhost
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD", "/victoria-metrics-prod", "-metricsAuthKey=", "-httpListenAddr=:8428", "-help"]
       interval: 10s
@@ -137,6 +181,8 @@ services:
   vmalert:
     image: victoriametrics/vmalert:v1.157.0
     container_name: vmalert
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
     depends_on:
       - "victoriametrics"
       - "alertmanager"
@@ -156,6 +202,13 @@ services:
     networks:
       - localhost
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD", "/vmalert-prod", "-help"]
       interval: 10s
@@ -173,6 +226,8 @@ services:
   alertmanager:
     image: prom/alertmanager:v0.35.1
     container_name: alertmanager
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
     volumes:
       - /opt/docker/prom-alertmanager:/config
     command:
@@ -182,6 +237,10 @@ services:
     networks:
       - localhost
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD-SHELL", "nc -z localhost 9093 || exit 1"]
       interval: 10s
@@ -198,6 +257,8 @@ services:
   pve-prometheus-exporter:
     image: prompve/prometheus-pve-exporter:3.12.0
     container_name: prometheus-pve-exporter
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
     volumes:
       - /opt/docker/exporter/pve-exporter/pve.yml:/etc/prometheus/pve.yml
     expose:
@@ -205,6 +266,10 @@ services:
     networks:
       - localhost
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD-SHELL", "nc -z localhost 9221 || exit 1"]
       interval: 10s
@@ -221,6 +286,8 @@ services:
   snmp-prometheus-exporter:
     image: prom/snmp-exporter:v0.31.0
     container_name: prometheus-snmp-exporter
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
     #expose:
     #  - 9116
     ports:
@@ -228,6 +295,10 @@ services:
     networks:
       - localhost
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD-SHELL", "nc -z localhost 9116 || exit 1"]
       interval: 10s
@@ -245,6 +316,7 @@ services:
     image: sfudeus/isg_exporter:1.5.37
     container_name: isg-exporter
     environment:
+      - TZ=${TZ:-Europe/Berlin}
       - ISG_URL=http://172.16.20.245
       - ISG_USER=admin
       - SKIP_CIRCUIT_2=true
@@ -253,6 +325,10 @@ services:
     networks:
       - localhost
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     logging: *default-logging
     deploy:
       resources:
@@ -263,6 +339,8 @@ services:
   mikrotik-mktxp:
     image: ghcr.io/akpw/mktxp:1.2.20
     container_name: mikrotik-mktxp
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
     volumes:
       - /opt/docker/exporter/mktxp:/home/mktxp/mktxp/
     expose:
@@ -270,6 +348,10 @@ services:
     networks:
       - localhost
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD", "pgrep", "-f", "mktxp"]
       interval: 10s
@@ -285,6 +367,8 @@ services:
   blackbox-exporter:
     image: prom/blackbox-exporter:v0.29.1
     container_name: blackbox-exporter
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
     command:
       - '--config.file=/etc/blackbox/blackbox.yml'
     volumes:
@@ -294,6 +378,15 @@ services:
     networks:
       - localhost
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_RAW
     logging: *default-logging
     deploy:
       resources:

@@ -9,6 +9,7 @@ services:
       immich:
         condition: service_healthy
     environment:
+      - TZ=${TZ:-Europe/Berlin}
       - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME
       - SECRET_DOMAIN=${SECRET_DOMAIN}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME}
@@ -23,8 +24,23 @@ services:
     networks:
       - immich-internal
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+      - /var/run
+      - /etc/nginx/conf.d
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - CHOWN
+      - SETUID
+      - SETGID
     healthcheck:
-      test: ["CMD-SHELL", "curl -so /dev/null http://localhost/ || exit 1"]
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/healthz || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 5
@@ -41,6 +57,7 @@ services:
     container_name: certbot
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     environment:
+      - TZ=${TZ:-Europe/Berlin}
       - SECRET_DOMAIN=${SECRET_DOMAIN}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
       - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL}
@@ -51,6 +68,15 @@ services:
     networks:
       - immich-internal
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/log/letsencrypt
+      - /var/lib/letsencrypt
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD-SHELL", "openssl x509 -checkend 604800 -noout -in /etc/letsencrypt/live/${SECRET_CERT_NAME:-${SECRET_DOMAIN}}/fullchain.pem || exit 1"]
       interval: 30s
@@ -68,9 +94,13 @@ services:
       database:
         condition: service_healthy
     environment:
+      - TZ=${TZ:-Europe/Berlin}
       - PUID=3007
       - PGID=3007
       - UMASK=002
+      - DB_PASSWORD=${DATABASE_PASSWORD}
+      - DB_USERNAME=${DATABASE_USERNAME}
+      - DB_DATABASE_NAME=${DATABASE_NAME}
     volumes:
       - /mnt/data:/data:rslave
       - /etc/localtime:/etc/localtime:ro
@@ -79,6 +109,10 @@ services:
     networks:
       - immich-internal
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       disable: false
     #healthcheck:
@@ -93,6 +127,7 @@ services:
     image: ghcr.io/immich-app/immich-machine-learning:v3.4.2
     container_name: immich-machine-learning
     environment:
+      - TZ=${TZ:-Europe/Berlin}
       - MACHINE_LEARNING_MODEL_REVISION=v2
       - MACHINE_LEARNING_MODEL_TTL=30
       - MACHINE_LEARNING_WORKERS=1
@@ -101,6 +136,10 @@ services:
     networks:
       - immich-internal
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       disable: false
     #healthcheck:
@@ -117,12 +156,24 @@ services:
 
   redis:
     image: docker.io/valkey/valkey:9.2.1-alpine
-    container_name: immich_redis
+    container_name: redis
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
     env_file:
       - /opt/docker/.env
     networks:
       - immich-internal
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     healthcheck:
       test: ["CMD-SHELL", "redis-cli ping | grep -q PONG || exit 1"]
       interval: 30s
@@ -133,18 +184,29 @@ services:
   # Immich - https://github.com/immich-app/immich
   database:
     image: ghcr.io/immich-app/postgres:18-vectorchord1.1.1-pgvector0.8.7
-    container_name: immich_postgres
+    container_name: database
     environment:
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_USER: ${DB_USERNAME}
-      POSTGRES_DB: ${DB_DATABASE_NAME}
+      TZ: ${TZ:-Europe/Berlin}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+      POSTGRES_USER: ${DATABASE_USERNAME}
+      POSTGRES_DB: ${DATABASE_NAME}
       POSTGRES_INITDB_ARGS: '--data-checksums'
     shm_size: 128mb
     volumes:
-      - immich-db-data:/var/lib/postgresql/data
+      - /opt/docker/postgres:/var/lib/postgresql/data
     networks:
       - immich-internal
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     healthcheck:
       disable: false
     #healthcheck:
