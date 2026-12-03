@@ -392,7 +392,7 @@ services:
     command:
       - '--config.file=/etc/blackbox/blackbox.yml'
     volumes:
-      - ./blackbox/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+      - ./blackbox:/etc/blackbox:ro
     expose:
       - 9115
     networks:

@@ -1,7 +1,6 @@
 global:
   scrape_interval: 30s
   scrape_timeout: 10s
-  evaluation_interval: 30s
 
 scrape_configs:
   # VictoriaMetrics & Monitoring-Stack Eigenueberwachung
