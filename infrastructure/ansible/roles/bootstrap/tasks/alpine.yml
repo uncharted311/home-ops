@@ -19,20 +19,29 @@
     state: present
     update_cache: true
 
-- name: QEMU Guest Agent auf Alpine VM installieren
+- name: QEMU Guest Agent auf Alpine VM installieren (Proxmox-VM)
   community.general.apk:
     name: qemu-guest-agent
     state: present
-  when: ansible_facts['virtualization_type'] != "lxc"
+  when:
+    - proxmox_guest | default(false) | bool
+    - ansible_facts['virtualization_type'] != "lxc"
 
-- name: QEMU Guest Agent auf Alpine VM aktivieren und starten
+- name: QEMU Guest Agent auf Alpine VM aktivieren und starten (Proxmox-VM)
   ansible.builtin.service:
     name: qemu-guest-agent
     enabled: true
     state: started
   when:
+    - proxmox_guest | default(false) | bool
     - ansible_facts['virtualization_type'] != "lxc"
     - not ansible_check_mode
+
+- name: QEMU Guest Agent auf Nicht-Proxmox-Hosts entfernen (Alpine)
+  community.general.apk:
+    name: qemu-guest-agent
+    state: absent
+  when: not (proxmox_guest | default(false) | bool)
 
 - name: NTP-Zeitsynchronisation (chronyd) auf Alpine aktivieren
   ansible.builtin.service:

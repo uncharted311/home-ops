@@ -10,10 +10,24 @@
       - btop
       - prometheus-node-exporter
       - systemd-timesyncd
-      - qemu-guest-agent
       - unattended-upgrades
     state: present
     update_cache: true
+
+- name: QEMU Guest Agent installieren (Debian/Ubuntu Proxmox-VM)
+  ansible.builtin.apt:
+    name: qemu-guest-agent
+    state: present
+  when:
+    - proxmox_guest | default(false) | bool
+    - ansible_facts['virtualization_type'] != "lxc"
+
+- name: QEMU Guest Agent auf Nicht-Proxmox-Hosts entfernen (Debian/Ubuntu)
+  ansible.builtin.apt:
+    name: qemu-guest-agent
+    state: absent
+    purge: true
+  when: not (proxmox_guest | default(false) | bool)
 
 - name: Installierte Fastfetch-Version prüfen (Debian/Ubuntu)
   ansible.builtin.command:
@@ -40,12 +54,13 @@
     state: started
   when: ansible_facts['virtualization_type'] != "lxc"
 
-- name: QEMU Guest Agent aktivieren und starten (Debian/Ubuntu VM)
+- name: QEMU Guest Agent aktivieren und starten (Debian/Ubuntu Proxmox-VM)
   ansible.builtin.systemd:
     name: qemu-guest-agent
     enabled: true
     state: started
   when:
+    - proxmox_guest | default(false) | bool
     - ansible_facts['virtualization_type'] != "lxc"
     - not ansible_check_mode
 

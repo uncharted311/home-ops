@@ -1,3 +1,6 @@
+# Proxmox-VM/CT-Schalter (steuert z.B. qemu-guest-agent; in hosts.yml pro Host setzen)
+proxmox_guest: false
+
 # Automatischer Wartungs-Neustart (Mo & Do 05:00 Uhr + Zufalls-Delay)
 bootstrap_auto_reboot_enabled: true
 bootstrap_auto_reboot_cron_minute: "0"
@@ -11,3 +14,12 @@ bootstrap_reboot_required: false
 bootstrap_nfs_enabled: false
 bootstrap_nfs_default_opts: "rw,noatime,_netdev,nofail,hard,nfsvers=4.2,nconnect=8,timeo=150,retrans=3"
 bootstrap_nfs_mounts: []
+
+# Optionale statische IPv4/IPv6-Netzwerkkonfiguration (pro Host über host_vars/<host>.yml aktivierbar)
+bootstrap_network_enabled: false
+bootstrap_network_interface: ""
+bootstrap_network_ipv4_address: ""
+bootstrap_network_ipv4_gateway: ""
+bootstrap_network_ipv6_token: ""
+bootstrap_network_ipv6_ula: ""
+bootstrap_network_ipv6_accept_ra: 2

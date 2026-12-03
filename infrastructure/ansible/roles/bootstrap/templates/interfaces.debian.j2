@@ -1,0 +1,16 @@
+source /etc/network/interfaces.d/*
+
+# The loopback network interface
+auto lo
+iface lo inet loopback
+
+# The primary network interface
+allow-hotplug {{ bootstrap_resolved_interface }}
+iface {{ bootstrap_resolved_interface }} inet static
+        address {{ bootstrap_network_ipv4_address }}
+        gateway {{ bootstrap_network_ipv4_gateway }}
+
+iface {{ bootstrap_resolved_interface }} inet6 auto
+        pre-up ip token set {{ bootstrap_network_ipv6_token }} dev {{ bootstrap_resolved_interface }}
+        accept_ra {{ bootstrap_network_ipv6_accept_ra }}
+        post-up ip addr add {{ bootstrap_network_ipv6_ula }} dev {{ bootstrap_resolved_interface }} preferred_lft forever

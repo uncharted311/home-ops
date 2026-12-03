@@ -1,0 +1,16 @@
+# The loopback network interface
+auto lo
+iface lo inet loopback
+
+# The primary network interface
+auto {{ bootstrap_resolved_interface }}
+iface {{ bootstrap_resolved_interface }} inet static
+        address {{ bootstrap_network_ipv4_address }}
+        gateway {{ bootstrap_network_ipv4_gateway }}
+
+iface {{ bootstrap_resolved_interface }} inet6 manual
+        pre-up ip token set {{ bootstrap_network_ipv6_token }} dev {{ bootstrap_resolved_interface }}
+        pre-up echo {{ bootstrap_network_ipv6_accept_ra }} > /proc/sys/net/ipv6/conf/$IFACE/accept_ra
+        pre-up echo 1 > /proc/sys/net/ipv6/conf/$IFACE/autoconf
+        up ip link set dev $IFACE up
+        post-up ip addr replace {{ bootstrap_network_ipv6_ula }} dev {{ bootstrap_resolved_interface }} preferred_lft forever

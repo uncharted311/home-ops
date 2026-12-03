@@ -1,0 +1,81 @@
+---
+- name: Primäres Netzwerk-Interface bestimmen
+  ansible.builtin.set_fact:
+    bootstrap_resolved_interface: >-
+      {{
+        bootstrap_network_interface
+        if (bootstrap_network_interface | default('') | length > 0)
+        else (ansible_facts['default_ipv4']['interface'] | default('enp1s0'))
+      }}
+
+- name: Iproute2 für IPv6-Token auf Alpine installieren
+  community.general.apk:
+    name: iproute2
+    state: present
+  when: ansible_facts['os_family'] == "Alpine"
+
+- name: Kernel-IPv6-RA und Autoconf trotz IP-Forwarding aktivieren
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_set: true
+    state: present
+    reload: true
+  loop: "{{ bootstrap_ipv6_sysctl_map | dict2items }}"
+  vars:
+    bootstrap_ipv6_sysctl_map: >-
+      {{
+        {
+          'net.ipv6.conf.all.accept_ra': bootstrap_network_ipv6_accept_ra | string,
+          'net.ipv6.conf.default.accept_ra': bootstrap_network_ipv6_accept_ra | string,
+          'net.ipv6.conf.' ~ bootstrap_resolved_interface ~ '.accept_ra': bootstrap_network_ipv6_accept_ra | string,
+          'net.ipv6.conf.all.autoconf': '1',
+          'net.ipv6.conf.default.autoconf': '1',
+          'net.ipv6.conf.' ~ bootstrap_resolved_interface ~ '.autoconf': '1'
+        }
+      }}
+
+- name: Statische IPv4/IPv6-Konfiguration in /etc/network/interfaces ausrollen
+  ansible.builtin.template:
+    src: "{{ 'interfaces.alpine.j2' if ansible_facts['os_family'] == 'Alpine' else 'interfaces.debian.j2' }}"
+    dest: /etc/network/interfaces
+    owner: root
+    group: root
+    mode: "0644"
+    backup: true
+
+- name: Aktuelles IPv6-Token auf dem Interface prüfen
+  ansible.builtin.command:
+    cmd: "ip token get dev {{ bootstrap_resolved_interface }}"
+  register: bootstrap_ip_token_current
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: (bootstrap_network_ipv6_token | default('') | length) > 0
+
+- name: IPv6-Token sofort auf dem Interface setzen
+  ansible.builtin.command:
+    cmd: "ip token set {{ bootstrap_network_ipv6_token }} dev {{ bootstrap_resolved_interface }}"
+  changed_when: true
+  when:
+    - (bootstrap_network_ipv6_token | default('') | length) > 0
+    - (bootstrap_network_ipv6_token.split('/')[0]) not in (bootstrap_ip_token_current.stdout | default(''))
+    - not ansible_check_mode
+
+- name: Aktuelle IPv6-ULA-Adresse auf dem Interface prüfen
+  ansible.builtin.command:
+    cmd: "ip -6 addr show dev {{ bootstrap_resolved_interface }}"
+  register: bootstrap_ip6_addr_current
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: (bootstrap_network_ipv6_ula | default('') | length) > 0
+
+- name: Statische IPv6-ULA-Adresse sofort auf dem Interface aktivieren
+  ansible.builtin.command:
+    cmd: "ip addr replace {{ bootstrap_network_ipv6_ula }} dev {{ bootstrap_resolved_interface }} preferred_lft forever"
+  changed_when: true
+  when:
+    - (bootstrap_network_ipv6_ula | default('') | length) > 0
+    - (bootstrap_network_ipv6_ula.split('/')[0]) not in (bootstrap_ip6_addr_current.stdout | default(''))
+    - not ansible_check_mode

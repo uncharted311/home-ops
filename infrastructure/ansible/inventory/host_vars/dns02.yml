@@ -1,0 +1,15 @@
+---
+# Netzwerk & IPv6 für dns02
+bootstrap_network_enabled: true
+bootstrap_network_ipv4_address: "172.16.10.253/24"
+bootstrap_network_ipv4_gateway: "172.16.10.1"
+bootstrap_network_ipv6_token: "::253/64"
+bootstrap_network_ipv6_ula: "fdab:b19:b00b:10::253/64"
+bootstrap_network_ipv6_accept_ra: 2
+
+# Überschreibt devsec.hardening (beinhaltet weiterhin docker_hosts-Forwarding)
+sysctl_overwrite:
+  net.ipv4.ip_forward: 1
+  net.ipv6.conf.all.forwarding: 1
+  net.ipv6.conf.all.accept_ra: 2
+  net.ipv6.conf.default.accept_ra: 2

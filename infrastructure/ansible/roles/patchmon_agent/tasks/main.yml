@@ -157,15 +157,28 @@
     - (patchmon_agent_resolved_api_id | default('')) | length > 0
     - (patchmon_agent_resolved_api_key | default('')) | length > 0
 
+- name: PatchMon-Agent nach Hostname-Änderung neu starten
+  ansible.builtin.service:
+    name: patchmon-agent
+    state: restarted
+  when:
+    - patchmon_agent_enabled | bool
+    - bootstrap_hostname_changed | default(false) | bool
+    - not ansible_check_mode
+    - (patchmon_agent_resolved_api_id | default('')) | length > 0
+    - (patchmon_agent_resolved_api_key | default('')) | length > 0
+
 - name: Ausstehende Agent-Neustarts sofort ausführen
   ansible.builtin.meta: flush_handlers
 
-- name: Sofortigen Report nach Konfigurationsänderung senden
+- name: Sofortigen Report nach Konfigurations- oder Hostname-Änderung senden
   ansible.builtin.command:
     cmd: /usr/local/bin/patchmon-agent report
   changed_when: false
   failed_when: false
   when:
     - patchmon_agent_enabled | bool
-    - patchmon_agent_config_write is defined
-    - patchmon_agent_config_write.changed | default(false)
+    - not ansible_check_mode
+    - >-
+      (patchmon_agent_config_write is defined and (patchmon_agent_config_write.changed | default(false)))
+      or (bootstrap_hostname_changed | default(false) | bool)

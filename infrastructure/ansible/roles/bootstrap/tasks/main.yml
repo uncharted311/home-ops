@@ -12,6 +12,63 @@
   tags:
     - always
 
+- name: Ansible remote_tmp Verzeichnis für root sicherstellen
+  ansible.builtin.file:
+    path: /root/.ansible/tmp
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  tags:
+    - always
+
+- name: System-Hostname automatisch auf ermittelten FQDN angleichen
+  when:
+    - (ansible_facts['fqdn'] | default('') | trim) is search('\.')
+    - (ansible_facts['fqdn'] | default('') | trim) != 'localhost.localdomain'
+  tags:
+    - hostname
+  block:
+    - name: Ziel-FQDN für System-Hostname setzen
+      ansible.builtin.set_fact:
+        bootstrap_target_fqdn: "{{ ansible_facts['fqdn'] | trim }}"
+
+    - name: System-Hostname (FQDN) in /etc/hostname schreiben
+      ansible.builtin.copy:
+        content: "{{ bootstrap_target_fqdn }}\n"
+        dest: /etc/hostname
+        owner: root
+        group: root
+        mode: "0644"
+      register: bootstrap_hostname_file
+
+    - name: Aktuellen Kernel-Hostnamen auslesen
+      ansible.builtin.command:
+        cmd: hostname
+      register: bootstrap_current_hostname
+      changed_when: false
+      check_mode: false
+
+    - name: System-Hostname sofort aktiv setzen
+      ansible.builtin.command:
+        cmd: hostname -F /etc/hostname
+      register: bootstrap_hostname_applied
+      changed_when: true
+      when:
+        - (bootstrap_current_hostname.stdout | default('') | trim) != bootstrap_target_fqdn
+        - not ansible_check_mode
+
+    - name: System-Hostname in /etc/hosts absichern (Debian/Ubuntu)
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        regexp: '^127\.0\.1\.1\s+'
+        line: "127.0.1.1\t{{ bootstrap_target_fqdn }} {{ bootstrap_target_fqdn.split('.')[0] }}"
+      when: ansible_facts['os_family'] == "Debian"
+
+    - name: Hostname-Änderung für nachgelagerte Rollen merken
+      ansible.builtin.set_fact:
+        bootstrap_hostname_changed: "{{ (bootstrap_hostname_file.changed | default(false)) or (bootstrap_hostname_applied.changed | default(false)) }}"
+
 - name: OS-spezifische Pakete & Dienste (Debian/Ubuntu) einrichten
   ansible.builtin.include_tasks: debian.yml
   when: ansible_facts['os_family'] == "Debian"
@@ -115,6 +172,12 @@
   when: bootstrap_nfs_enabled | bool
   tags:
     - nfs
+
+- name: Statische IPv4/IPv6-Netzwerkkonfiguration einrichten (falls für Host aktiviert)
+  ansible.builtin.include_tasks: network.yml
+  when: bootstrap_network_enabled | bool
+  tags:
+    - network
 
 - name: Automatischen Wartungs-Neustart einrichten
   ansible.builtin.include_tasks: auto_reboot.yml
