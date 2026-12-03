@@ -19,7 +19,7 @@
     name: qemu-guest-agent
     state: present
   when:
-    - proxmox_guest | default(false) | bool
+    - bootstrap_proxmox_guest | bool
     - ansible_facts['virtualization_type'] != "lxc"
 
 - name: QEMU Guest Agent auf Nicht-Proxmox-Hosts entfernen (Debian/Ubuntu)
@@ -27,7 +27,7 @@
     name: qemu-guest-agent
     state: absent
     purge: true
-  when: not (proxmox_guest | default(false) | bool)
+  when: not (bootstrap_proxmox_guest | bool)
 
 - name: Installierte Fastfetch-Version prüfen (Debian/Ubuntu)
   ansible.builtin.command:
@@ -60,7 +60,7 @@
     enabled: true
     state: started
   when:
-    - proxmox_guest | default(false) | bool
+    - bootstrap_proxmox_guest | bool
     - ansible_facts['virtualization_type'] != "lxc"
     - not ansible_check_mode
 

@@ -1,5 +1,5 @@
-# Proxmox-VM/CT-Schalter (steuert z.B. qemu-guest-agent; in hosts.yml pro Host setzen)
-proxmox_guest: false
+# Proxmox-VM/CT-Schalter (steuert z.B. qemu-guest-agent; in hosts.yml über proxmox_guest setzen)
+bootstrap_proxmox_guest: "{{ proxmox_guest | default(false) }}"
 
 # Automatischer Wartungs-Neustart (Mo & Do 05:00 Uhr + Zufalls-Delay)
 bootstrap_auto_reboot_enabled: true
