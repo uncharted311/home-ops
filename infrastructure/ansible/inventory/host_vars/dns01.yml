@@ -6,6 +6,11 @@ bootstrap_network_ipv4_gateway: "172.16.10.1"
 bootstrap_network_ipv6_token: "::254/64"
 bootstrap_network_ipv6_ula: "fdab:b19:b00b:10::254/64"
 bootstrap_network_ipv6_accept_ra: 2
+bootstrap_network_nameservers:
+  - "172.16.10.254"
+  - "172.16.10.253"
+  - "172.16.10.1"
+bootstrap_network_search_domain: "srv.seifert.dev"
 
 # Überschreibt devsec.hardening (beinhaltet weiterhin docker_hosts-Forwarding)
 sysctl_overwrite:

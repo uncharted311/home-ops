@@ -7,7 +7,7 @@ komodo_periphery_version: "{{ komodo_version }}"
 komodo_periphery_port: 8120
 komodo_periphery_include_disk_mounts: "/opt/docker"
 komodo_base_dir: "/etc/komodo"
-komodo_repo_dir: "/tmp/komodo/repos"
+komodo_repo_dir: "/etc/komodo/repos"
 komodo_stack_dir: "/etc/komodo/stacks"
 komodo_ssl_enabled: "true"
 komodo_core_public_keys: "MCowBQYDK2VuAyEAo9J+JQt0wHWAQMYpJw3MedYZnuR11gV1SiDVIEow3A0="

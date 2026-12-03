@@ -12,8 +12,8 @@ services:
     environment:
       - TZ=${TZ:-Europe/Berlin}
       - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME
-      - SECRET_DOMAIN=${SECRET_DOMAIN}
-      - SECRET_CERT_NAME=${SECRET_CERT_NAME}
+      - SECRET_DOMAIN=${SECRET_DOMAIN:-}
+      - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
     volumes:
       - /opt/docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - /opt/docker/nginx/templates:/etc/nginx/templates:ro
@@ -58,10 +58,10 @@ services:
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     environment:
       - TZ=${TZ:-Europe/Berlin}
-      - SECRET_DOMAIN=${SECRET_DOMAIN}
+      - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
-      - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL}
-      - SECRET_CLOUDFLARE_API_TOKEN=${SECRET_CLOUDFLARE_API_TOKEN}
+      - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL:-}
+      - SECRET_CLOUDFLARE_API_TOKEN=${SECRET_CLOUDFLARE_API_TOKEN:-}
     volumes:
       - /opt/docker/certbot/certs:/etc/letsencrypt
       - /opt/docker/certbot/certbot-entrypoint.sh:/entrypoint.sh:ro
@@ -78,7 +78,7 @@ services:
     cap_drop:
       - ALL
     healthcheck:
-      test: ["CMD-SHELL", "openssl x509 -checkend 604800 -noout -in /etc/letsencrypt/live/${SECRET_CERT_NAME:-${SECRET_DOMAIN}}/fullchain.pem || exit 1"]
+      test: ["CMD-SHELL", "openssl x509 -checkend 604800 -noout -in /etc/letsencrypt/live/${SECRET_CERT_NAME:-${SECRET_DOMAIN:-}}/fullchain.pem || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 10
@@ -95,15 +95,15 @@ services:
         condition: service_healthy
     environment:
       - TZ=${TZ:-Europe/Berlin}
-      - CORS_ORIGIN=${CORS_ORIGIN}
-      - JWT_SECRET=${JWT_SECRET}
-      - SESSION_SECRET=${SESSION_SECRET}
-      - AI_ENCRYPTION_KEY=${AI_ENCRYPTION_KEY}
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-      - DATABASE_URL=postgresql://patchmon_user:${POSTGRES_PASSWORD}@database:5432/patchmon_db
+      - CORS_ORIGIN=${CORS_ORIGIN:-}
+      - JWT_SECRET=${JWT_SECRET:-}
+      - SESSION_SECRET=${SESSION_SECRET:-}
+      - AI_ENCRYPTION_KEY=${AI_ENCRYPTION_KEY:-}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-}
+      - DATABASE_URL=postgresql://patchmon_user:${POSTGRES_PASSWORD:-}@database:5432/patchmon_db
       - REDIS_HOST=redis
       - REDIS_PORT=6379
-      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
       - REDIS_DB=0
       - TRUST_PROXY=true
       - GUACD_ADDRESS=127.0.0.1:4822
@@ -129,7 +129,7 @@ services:
     restart: unless-stopped
     environment:
       - TZ=${TZ:-Europe/Berlin}
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-}
       - POSTGRES_USER=patchmon_user
       - POSTGRES_DB=patchmon_db
     volumes:
@@ -160,11 +160,11 @@ services:
     restart: unless-stopped
     environment:
       - TZ=${TZ:-Europe/Berlin}
-      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - REDIS_DB=0
-    command: valkey-server --requirepass ${REDIS_PASSWORD}
+    command: valkey-server --requirepass ${REDIS_PASSWORD:-}
     volumes:
       - /opt/docker/redis:/data
     networks:
@@ -180,7 +180,7 @@ services:
       - SETGID
       - SETUID
     healthcheck:
-      test: ["CMD", "valkey-cli", "--no-auth-warning", "-a", "${REDIS_PASSWORD}", "ping"]
+      test: ["CMD", "valkey-cli", "--no-auth-warning", "-a", "${REDIS_PASSWORD:-}", "ping"]
       interval: 3s
       timeout: 5s
       retries: 7

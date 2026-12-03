@@ -44,6 +44,16 @@
     mode: "0644"
     backup: true
 
+- name: DNS-Nameserver in /etc/resolv.conf ausrollen
+  ansible.builtin.template:
+    src: resolv.conf.j2
+    dest: /etc/resolv.conf
+    owner: root
+    group: root
+    mode: "0644"
+    backup: true
+  when: (bootstrap_network_nameservers | default([]) | length) > 0
+
 - name: Aktuelles IPv6-Token auf dem Interface prüfen
   ansible.builtin.command:
     cmd: "ip token get dev {{ bootstrap_resolved_interface }}"

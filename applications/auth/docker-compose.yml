@@ -11,8 +11,8 @@ services:
     environment:
       - TZ=${TZ:-Europe/Berlin}
       - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME
-      - SECRET_DOMAIN=${SECRET_DOMAIN}
-      - SECRET_CERT_NAME=${SECRET_CERT_NAME}
+      - SECRET_DOMAIN=${SECRET_DOMAIN:-}
+      - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
     volumes:
       - /opt/docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - /opt/docker/nginx/templates:/etc/nginx/templates:ro
@@ -57,11 +57,11 @@ services:
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     environment:
       - TZ=${TZ:-Europe/Berlin}
-      - CERT_NAME=${SECRET_CERT_NAME}
-      - SECRET_CERT_DOMAINS=${SECRET_CERT_NAME},auth.srv.${SECRET_DOMAIN},ldap.srv.${SECRET_DOMAIN}
-      - SECRET_DOMAIN=${SECRET_DOMAIN}
-      - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL}
-      - CF_API_TOKEN=${SECRET_CLOUDFLARE_API_TOKEN}
+      - CERT_NAME=${SECRET_CERT_NAME:-}
+      - SECRET_CERT_DOMAINS=${SECRET_CERT_NAME:-},auth.srv.${SECRET_DOMAIN:-},ldap.srv.${SECRET_DOMAIN:-}
+      - SECRET_DOMAIN=${SECRET_DOMAIN:-}
+      - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL:-}
+      - CF_API_TOKEN=${SECRET_CLOUDFLARE_API_TOKEN:-}
     volumes:
       - /opt/docker/certbot/certs:/etc/letsencrypt
       - /opt/docker/certbot/certbot-entrypoint.sh:/entrypoint.sh:ro
@@ -78,7 +78,7 @@ services:
     cap_drop:
       - ALL
     healthcheck:
-      test: ["CMD-SHELL", "openssl x509 -checkend 604800 -noout -in /etc/letsencrypt/live/${SECRET_CERT_NAME}/fullchain.pem || exit 1"]
+      test: ["CMD-SHELL", "openssl x509 -checkend 604800 -noout -in /etc/letsencrypt/live/${SECRET_CERT_NAME:-}/fullchain.pem || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 10
@@ -91,34 +91,24 @@ services:
     restart: unless-stopped
     environment:
       - TZ=${TZ:-Europe/Berlin}
-      - LLDAP_JWT_SECRET=${LLDAP_JWT_SECRET}
-      - LLDAP_LDAP_USER_PASS=${LLDAP_LDAP_USER_PASS}
+      - LLDAP_JWT_SECRET=${LLDAP_JWT_SECRET:-}
+      - LLDAP_LDAP_USER_PASS=${LLDAP_LDAP_USER_PASS:-}
       - LLDAP_LDAP_BASE_DN=dc=seifert,dc=dev
       - LLDAP_SMTP_OPTIONS__ENABLE_PASSWORD_RESET=true
-      - LLDAP_SMTP_OPTIONS__SERVER=${SMTP_SERVER} # The SMTP server address, e.g. smtp.example.com
+      - LLDAP_SMTP_OPTIONS__SERVER=${SMTP_SERVER:-} # The SMTP server address, e.g. smtp.example.com
       - LLDAP_SMTP_OPTIONS__PORT=465 # Check your smtp provider's documentation for this setting
       - LLDAP_SMTP_OPTIONS__SMTP_ENCRYPTION=TLS # How the connection is encrypted, either "NONE" (no encryption, port 25), "TLS" (sometimes called SSL, port 465) or "STARTTLS" (sometimes called TLS, port 587).
-      - LLDAP_SMTP_OPTIONS__USER=${SMTP_USER} # The SMTP user, usually your email address
-      - LLDAP_SMTP_OPTIONS__PASSWORD=${SMTP_PASSWORD} # The SMTP password
-      - LLDAP_SMTP_OPTIONS__FROM=${SMTP_FROM} # The header field, optional: how the sender appears in the email. The first is a free-form name, followed by an email between <>.
-      - LLDAP_SMTP_OPTIONS__TO=${SMTP_TO} # Same for reply-to, optional.
-      - LLDAP_HTTP_URL=${LLDAP_HTTP_URL} # URL used in the email template to compose the reset link
+      - LLDAP_SMTP_OPTIONS__USER=${SMTP_USER:-} # The SMTP user, usually your email address
+      - LLDAP_SMTP_OPTIONS__PASSWORD=${SMTP_PASSWORD:-} # The SMTP password
+      - LLDAP_SMTP_OPTIONS__FROM=${SMTP_FROM:-} # The header field, optional: how the sender appears in the email. The first is a free-form name, followed by an email between <>.
+      - LLDAP_SMTP_OPTIONS__TO=${SMTP_TO:-} # Same for reply-to, optional.
+      - LLDAP_HTTP_URL=${LLDAP_HTTP_URL:-} # URL used in the email template to compose the reset link
     volumes:
       - /opt/docker/lldap:/data
     networks:
       - auth-net
     ports:
       - "389:3890"
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    cap_add:
-      - CHOWN
-      - DAC_OVERRIDE
-      - FOWNER
-      - SETGID
-      - SETUID
     healthcheck:
       test: ["CMD", "/app/lldap", "healthcheck", "--config-file", "/data/lldap_config.toml"]
       interval: 30s
@@ -133,10 +123,10 @@ services:
     restart: unless-stopped
     environment:
       TZ: ${TZ:-Europe/Berlin}
-      ENCRYPTION_KEY: ${SECRET_POCKETID_ENCRYPTION_KEY}
-      APP_URL: https://auth.${SECRET_DOMAIN}
+      ENCRYPTION_KEY: ${SECRET_POCKETID_ENCRYPTION_KEY:-}
+      APP_URL: https://auth.${SECRET_DOMAIN:-}
       TRUST_PROXY: true
-      MAXMIND_LICENSE_KEY: ${MAXMIND_LICENSE_KEY}
+      MAXMIND_LICENSE_KEY: ${MAXMIND_LICENSE_KEY:-}
       PUID: 1000
       PGID: 1000
       ANALYTICS_DISABLED: true
@@ -176,9 +166,9 @@ services:
       ENROLL_TAGS: docker
       GID: "1000"
       DISABLE_LOCAL_API: true
-      LOCAL_API_URL: ${CROWDSEC_LAPI_URL}              # Crowdsec Central LAPI URL https://example.com:8443
-      AGENT_USERNAME: ${CROWDSEC_LAPI_USERNAME}        # Crowdsec Maschine Username
-      AGENT_PASSWORD: ${CROWDSEC_LAPI_KEY}             # Crowdsec Maschine Password
+      LOCAL_API_URL: ${CROWDSEC_LAPI_URL:-}              # Crowdsec Central LAPI URL https://example.com:8443
+      AGENT_USERNAME: ${CROWDSEC_LAPI_USERNAME:-}        # Crowdsec Maschine Username
+      AGENT_PASSWORD: ${CROWDSEC_LAPI_KEY:-}             # Crowdsec Maschine Password
       COLLECTIONS: crowdsecurity/linux crowdsecurity/nginx crowdsecurity/base-http-scenarios LePresidente/authelia
       PARSERS: crowdsecurity/whitelists
     volumes:

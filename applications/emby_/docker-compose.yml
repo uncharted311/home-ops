@@ -12,8 +12,8 @@ services:
     environment:
       - TZ=${TZ:-Europe/Berlin}
       - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME
-      - SECRET_DOMAIN=${SECRET_DOMAIN}
-      - SECRET_CERT_NAME=${SECRET_CERT_NAME}
+      - SECRET_DOMAIN=${SECRET_DOMAIN:-}
+      - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
     volumes:
       - /opt/docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - /opt/docker/nginx/templates:/etc/nginx/templates:ro
@@ -59,10 +59,10 @@ services:
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     environment:
       - TZ=${TZ:-Europe/Berlin}
-      - SECRET_DOMAIN=${SECRET_DOMAIN}
+      - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
-      - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL}
-      - SECRET_CLOUDFLARE_API_TOKEN=${SECRET_CLOUDFLARE_API_TOKEN}
+      - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL:-}
+      - SECRET_CLOUDFLARE_API_TOKEN=${SECRET_CLOUDFLARE_API_TOKEN:-}
     volumes:
       - /opt/docker/certbot/certs:/etc/letsencrypt
       - /opt/docker/certbot/certbot-entrypoint.sh:/entrypoint.sh:ro
@@ -79,7 +79,7 @@ services:
     cap_drop:
       - ALL
     healthcheck:
-      test: ["CMD-SHELL", "openssl x509 -checkend 604800 -noout -in /etc/letsencrypt/live/${SECRET_CERT_NAME:-${SECRET_DOMAIN}}/fullchain.pem || exit 1"]
+      test: ["CMD-SHELL", "openssl x509 -checkend 604800 -noout -in /etc/letsencrypt/live/${SECRET_CERT_NAME:-${SECRET_DOMAIN:-}}/fullchain.pem || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 10
@@ -135,9 +135,9 @@ services:
       ENROLL_TAGS: docker
       GID: "1000"
       DISABLE_LOCAL_API: true
-      LOCAL_API_URL: ${CROWDSEC_LAPI_URL}                   # Crowdsec Central LAPI URL https://example.com:8443
-      AGENT_USERNAME: ${CROWDSEC_LAPI_USERNAME}             # Crowdsec Maschine Username
-      AGENT_PASSWORD: ${CROWDSEC_LAPI_KEY}             # Crowdsec Maschine Password
+      LOCAL_API_URL: ${CROWDSEC_LAPI_URL:-}                   # Crowdsec Central LAPI URL https://example.com:8443
+      AGENT_USERNAME: ${CROWDSEC_LAPI_USERNAME:-}             # Crowdsec Maschine Username
+      AGENT_PASSWORD: ${CROWDSEC_LAPI_KEY:-}             # Crowdsec Maschine Password
       COLLECTIONS: crowdsecurity/linux crowdsecurity/nginx crowdsecurity/base-http-scenarios LePresidente/emby
       PARSERS: crowdsecurity/whitelists
     volumes:

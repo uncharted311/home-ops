@@ -1,0 +1,6 @@
+{% if (bootstrap_network_search_domain | default('') | length) > 0 %}
+search {{ bootstrap_network_search_domain }}
+{% endif %}
+{% for ns in bootstrap_network_nameservers %}
+nameserver {{ ns }}
+{% endfor %}

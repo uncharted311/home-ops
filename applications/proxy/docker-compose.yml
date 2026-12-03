@@ -84,7 +84,7 @@ services:
       - TZ=${TZ:-Europe/Berlin}
     labels:
       - "autoheal=true"
-    command: valkey-server --requirepass ${REDIS_PASSWORD} --save 60 1 --loglevel warning --maxmemory 256mb --maxmemory-policy allkeys-lru
+    command: valkey-server --requirepass ${REDIS_PASSWORD:-} --save 60 1 --loglevel warning --maxmemory 256mb --maxmemory-policy allkeys-lru
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -96,7 +96,7 @@ services:
       - SETGID
       - SETUID
     healthcheck:
-      test: ["CMD", "valkey-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      test: ["CMD", "valkey-cli", "-a", "${REDIS_PASSWORD:-}", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -120,7 +120,7 @@ services:
       - ALL
     environment:
       - TZ=${TZ:-Europe/Berlin}
-      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN}
+      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN:-}
     logging: *default-logging
 
   crowdsec:
@@ -135,9 +135,9 @@ services:
     environment:
       TZ: ${TZ:-Europe/Berlin}
       DISABLE_LOCAL_API: true
-      LOCAL_API_URL: ${CROWDSEC_LAPI_URL}                   # Crowdsec Central LAPI URL https://example.com:8443
-      AGENT_USERNAME: ${CROWDSEC_LAPI_USERNAME}             # Crowdsec Maschine Username
-      AGENT_PASSWORD: ${CROWDSEC_LAPI_KEY}             # Crowdsec Maschine Password
+      LOCAL_API_URL: ${CROWDSEC_LAPI_URL:-}                   # Crowdsec Central LAPI URL https://example.com:8443
+      AGENT_USERNAME: ${CROWDSEC_LAPI_USERNAME:-}             # Crowdsec Maschine Username
+      AGENT_PASSWORD: ${CROWDSEC_LAPI_KEY:-}             # Crowdsec Maschine Password
       COLLECTIONS: crowdsecurity/traefik crowdsecurity/http-cve crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules
       ENROLL_TAGS: docker
       GID: "1000"

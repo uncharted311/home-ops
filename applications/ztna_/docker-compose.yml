@@ -125,8 +125,8 @@ services:
 
     environment:
       TZ: ${TZ:-Europe/Berlin}
-      CLOUDFLARE_DNS_API_TOKEN: ${CLOUDFLARE_DNS_API_TOKEN}  # Cloudflare ACME API TOKEN
-      TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_ACME_EMAIL: ${SECRET_ADMIN_EMAIL}
+      CLOUDFLARE_DNS_API_TOKEN: ${CLOUDFLARE_DNS_API_TOKEN:-}  # Cloudflare ACME API TOKEN
+      TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_ACME_EMAIL: ${SECRET_ADMIN_EMAIL:-}
     command:
       - --configFile=/etc/traefik/traefik_config.yml
     volumes:
@@ -163,9 +163,9 @@ services:
       - SETUID
     labels:
       - "autoheal=true"
-    command: valkey-server --requirepass ${REDIS_PASSWORD} --save 60 1 --loglevel warning --maxmemory 256mb --maxmemory-policy allkeys-lru
+    command: valkey-server --requirepass ${REDIS_PASSWORD:-} --save 60 1 --loglevel warning --maxmemory 256mb --maxmemory-policy allkeys-lru
     healthcheck:
-      test: ["CMD", "valkey-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      test: ["CMD", "valkey-cli", "-a", "${REDIS_PASSWORD:-}", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -193,7 +193,7 @@ services:
     environment:
       - TZ=${TZ:-Europe/Berlin}
       - POSTGRES_USER=pangolin
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-}
       - POSTGRES_DB=pangolin
     volumes:
       - pangolin-pgdata:/var/lib/postgresql
@@ -234,8 +234,8 @@ services:
 
     environment:
       TZ: ${TZ:-Europe/Berlin}
-      GEOIPUPDATE_ACCOUNT_ID: ${GEOIPUPDATE_ACCOUNT_ID}         # Account ID
-      GEOIPUPDATE_LICENSE_KEY: ${GEOIPUPDATE_LICENSE_KEY}       # API key
+      GEOIPUPDATE_ACCOUNT_ID: ${GEOIPUPDATE_ACCOUNT_ID:-}         # Account ID
+      GEOIPUPDATE_LICENSE_KEY: ${GEOIPUPDATE_LICENSE_KEY:-}       # API key
       GEOIPUPDATE_EDITION_IDS: GeoLite2-Country GeoLite2-ASN    # Which dbs should be downloaded
       GEOIPUPDATE_FREQUENCY: 72                                 # Update intervall in hours
     volumes:
@@ -260,9 +260,9 @@ services:
     environment:
       TZ: ${TZ:-Europe/Berlin}
       DISABLE_LOCAL_API: true
-      LOCAL_API_URL: ${CROWDSEC_LAPI_URL}                   # Crowdsec Central LAPI URL https://example.com:8443
-      AGENT_USERNAME: ${CROWDSEC_LAPI_USERNAME}             # Crowdsec Maschine Username
-      AGENT_PASSWORD: ${CROWDSEC_LAPI_PASSWORD}             # Crowdsec Maschine Password
+      LOCAL_API_URL: ${CROWDSEC_LAPI_URL:-}                   # Crowdsec Central LAPI URL https://example.com:8443
+      AGENT_USERNAME: ${CROWDSEC_LAPI_USERNAME:-}             # Crowdsec Maschine Username
+      AGENT_PASSWORD: ${CROWDSEC_LAPI_PASSWORD:-}             # Crowdsec Maschine Password
       COLLECTIONS: crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules
       ENROLL_TAGS: docker
       GID: "1000"

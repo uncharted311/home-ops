@@ -11,8 +11,8 @@ services:
     environment:
       - TZ=${TZ:-Europe/Berlin}
       - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME
-      - SECRET_DOMAIN=${SECRET_DOMAIN}
-      - SECRET_CERT_NAME=${SECRET_CERT_NAME}
+      - SECRET_DOMAIN=${SECRET_DOMAIN:-}
+      - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
     volumes:
       - /opt/docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - /opt/docker/nginx/templates:/etc/nginx/templates:ro
@@ -56,10 +56,10 @@ services:
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     environment:
       - TZ=${TZ:-Europe/Berlin}
-      - SECRET_DOMAIN=${SECRET_DOMAIN}
+      - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
-      - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL}
-      - SECRET_CLOUDFLARE_API_TOKEN=${SECRET_CLOUDFLARE_API_TOKEN}
+      - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL:-}
+      - SECRET_CLOUDFLARE_API_TOKEN=${SECRET_CLOUDFLARE_API_TOKEN:-}
       - CERT_EXPORT_PFX=true
       - SECRET_PFX_PASSWORD=${SECRET_PFX_PASSWORD:-}
     volumes:
@@ -78,7 +78,7 @@ services:
     cap_drop:
       - ALL
     healthcheck:
-      test: ["CMD-SHELL", "openssl x509 -checkend 604800 -noout -in /etc/letsencrypt/live/${SECRET_CERT_NAME:-${SECRET_DOMAIN}}/fullchain.pem && test -f /etc/letsencrypt/live/${SECRET_CERT_NAME:-${SECRET_DOMAIN}}/fullchain.pfx || exit 1"]
+      test: ["CMD-SHELL", "openssl x509 -checkend 604800 -noout -in /etc/letsencrypt/live/${SECRET_CERT_NAME:-${SECRET_DOMAIN:-}}/fullchain.pem && test -f /etc/letsencrypt/live/${SECRET_CERT_NAME:-${SECRET_DOMAIN:-}}/fullchain.pfx || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 10
@@ -94,7 +94,7 @@ services:
     environment:
       - TZ=${TZ:-Europe/Berlin}
       - DNS_SERVER_DOMAIN=dns02.seifert.internal
-      - DNS_SERVER_ADMIN_PASSWORD=${TECHNITIUM_ADMIN_PASSWORD} #DNS web console admin user password.
+      - DNS_SERVER_ADMIN_PASSWORD=${TECHNITIUM_ADMIN_PASSWORD:-} #DNS web console admin user password.
       # - DNS_SERVER_ADMIN_PASSWORD_FILE=password.txt #The path to a file that contains a plain text password for the DNS web console admin user.
       - DNS_SERVER_PREFER_IPV6=true # DNS Server will use IPv6 for querying whenever possible with this option enabled.
       # - DNS_SERVER_WEB_SERVICE_LOCAL_ADDRESSES=172.17.0.1,127.0.0.1 #Comma separated list of network interface IP addresses that you want the web service to listen on for requests. The "172.17.0.1" address is the built-in Docker bridge. The "[::]" is the default value if not specified. Note! This must be used only with "host" network mode.
@@ -141,7 +141,7 @@ services:
       - "/opt/docker/technitium-dns/data:/etc/dns"
       - "/var/log/technitium/dns:/var/log/technitium/dns"
       - /opt/docker/certbot/certs:/etc/letsencrypt:ro
-      - /opt/docker/certbot/certs/live/${SECRET_CERT_NAME:-${SECRET_DOMAIN}}:/etc/certs:ro
+      - /opt/docker/certbot/certs/live/${SECRET_CERT_NAME:-${SECRET_DOMAIN:-}}:/etc/certs:ro
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://127.0.0.1:5380/api/dnsClient/healthCheck | grep '\"status\":\"ok\"'"]
       #test: ["CMD", "dig", "+short", "+norecurse", "+retry=0", "@127.0.0.1", "localhost"]

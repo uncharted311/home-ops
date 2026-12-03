@@ -11,8 +11,8 @@ services:
     environment:
       - TZ=${TZ:-Europe/Berlin}
       - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME PUBLIC_IPv4_ZTNA PUBLIC_IPv4_OC_ARM1 PUBLIC_IPv4_OC_ARM2 PUBLIC_IPv4_OC_AMD1 PUBLIC_IPv4_OC_AMD2 PUBLIC_IPv4_MAIL
-      - SECRET_DOMAIN=${SECRET_DOMAIN}
-      - SECRET_CERT_NAME=${SECRET_CERT_NAME}
+      - SECRET_DOMAIN=${SECRET_DOMAIN:-}
+      - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
     volumes:
       - /opt/crowdsec-central/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - /opt/crowdsec-central/nginx/admin.conf:/etc/nginx/admin.conf:ro
@@ -61,8 +61,8 @@ services:
     env_file: /opt/crowdsec-central/secrets.env
     environment:
       - TZ=${TZ:-Europe/Berlin}
-      - SECRET_DOMAIN=${SECRET_DOMAIN}
-      - SECRET_CERT_NAME=${SECRET_CERT_NAME}
+      - SECRET_DOMAIN=${SECRET_DOMAIN:-}
+      - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
     volumes:
       - /opt/crowdsec-central/certbot/certs:/etc/letsencrypt
       - /opt/crowdsec-central/certbot/certbot-entrypoint.sh:/entrypoint.sh:ro
@@ -80,7 +80,7 @@ services:
     cap_drop:
       - ALL
     healthcheck:
-      test: ["CMD-SHELL", "openssl x509 -checkend 604800 -noout -in /etc/letsencrypt/live/${SECRET_CERT_NAME}/fullchain.pem || exit 1"]
+      test: ["CMD-SHELL", "openssl x509 -checkend 604800 -noout -in /etc/letsencrypt/live/${SECRET_CERT_NAME:-}/fullchain.pem || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 10
@@ -103,7 +103,7 @@ services:
       - COLLECTIONS=crowdsecurity/linux crowdsecurity/sshd crowdsecurity/nginx crowdsecurity/traefik crowdsecurity/http-cve crowdsecurity/whitelist-good-actors crowdsecurity/iptables crowdsecurity/teamspeak3 crowdsecurity/postfix crowdsecurity/dovecot crowdsecurity/proftpd crowdsecurity/nextcloud LePresidente/emby andreasbrett/paperless-ngx corvese/apache-guacamole
       - DB_ENGINE=postgres
       - DB_USER=crowdsec
-      - DB_PASSWORD=${CROWDSEC_DB_PASSWORD}
+      - DB_PASSWORD=${CROWDSEC_DB_PASSWORD:-}
       - DB_HOST=crowdsec-db
       - DB_PORT=5432
       - DB_NAME=crowdsec
@@ -143,7 +143,7 @@ services:
     environment:
       - TZ=${TZ:-Europe/Berlin}
       - POSTGRES_USER=crowdsec
-      - POSTGRES_PASSWORD=${CROWDSEC_DB_PASSWORD}
+      - POSTGRES_PASSWORD=${CROWDSEC_DB_PASSWORD:-}
       - POSTGRES_DB=crowdsec
     volumes:
       - crowdsec-db-data:/var/lib/postgresql
@@ -197,8 +197,8 @@ services:
       - TZ=${TZ:-Europe/Berlin}
       - CROWDSEC_URL=http://crowdsec:8080
       - CONFIG_INSTANCE_METRICS_URL=http://crowdsec:6060/metrics
-      - CROWDSEC_USER=${CROWDSEC_WEBUI_MACHINE_ID}
-      - CROWDSEC_PASSWORD=${CROWDSEC_WEBUI_API_KEY}
+      - CROWDSEC_USER=${CROWDSEC_WEBUI_MACHINE_ID:-}
+      - CROWDSEC_PASSWORD=${CROWDSEC_WEBUI_API_KEY:-}
       - CONFIG_AUTH_ENABLED=false
       - CROWDSEC_LOOKBACK_PERIOD=30d
       - CONFIG_SERVER_BASE_PATH=/ui
@@ -241,13 +241,13 @@ services:
       - PRESET=server
       - MAX_DECISIONS=0
       - CROWDSEC_LAPI_URL=http://crowdsec:8080
-      - CROWDSEC_LAPI_KEY=${BLOCKLIST_IMPORT_CROWDSEC_LAPI_KEY}
-      - CROWDSEC_MACHINE_ID=${BLOCKLIST_IMPORT_CROWDSEC_MACHINE_ID}
-      - CROWDSEC_MACHINE_PASSWORD=${BLOCKLIST_IMPORT_CROWDSEC_MACHINE_PASSWORD}
-      - ABUSEIPDB_API_KEY=${BLOCKLIST_IMPORT_CROWDSEC_ABUSEIPDB_API_KEY}
-      - WEBHOOK_URL=${BLOCKLIST_IMPORT_DISCORD_WEBHOOK_URL}
+      - CROWDSEC_LAPI_KEY=${BLOCKLIST_IMPORT_CROWDSEC_LAPI_KEY:-}
+      - CROWDSEC_MACHINE_ID=${BLOCKLIST_IMPORT_CROWDSEC_MACHINE_ID:-}
+      - CROWDSEC_MACHINE_PASSWORD=${BLOCKLIST_IMPORT_CROWDSEC_MACHINE_PASSWORD:-}
+      - ABUSEIPDB_API_KEY=${BLOCKLIST_IMPORT_CROWDSEC_ABUSEIPDB_API_KEY:-}
+      - WEBHOOK_URL=${BLOCKLIST_IMPORT_DISCORD_WEBHOOK_URL:-}
       - WEBHOOK_TYPE=discord
-      - CUSTOM_BLOCKLISTS=${IPV64_BLOCKLIST}
+      - CUSTOM_BLOCKLISTS=${IPV64_BLOCKLIST:-}
     networks:
       crowdsec-net:
         ipv4_address: 172.28.0.15
@@ -268,7 +268,7 @@ services:
     environment:
       - TZ=${TZ:-Europe/Berlin}
       - CROWDSEC_LAPI_URL=http://crowdsec:8080
-      - API_KEY=${CROWDSEC_CLOUDFLARE_WORKER_API_KEY}
+      - API_KEY=${CROWDSEC_CLOUDFLARE_WORKER_API_KEY:-}
     volumes:
       - /opt/crowdsec-central/cloudflare-worker/config:/etc/crowdsec/bouncers/
     networks:

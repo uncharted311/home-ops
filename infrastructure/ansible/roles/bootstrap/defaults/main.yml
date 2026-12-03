@@ -23,3 +23,5 @@ bootstrap_network_ipv4_gateway: ""
 bootstrap_network_ipv6_token: ""
 bootstrap_network_ipv6_ula: ""
 bootstrap_network_ipv6_accept_ra: 2
+bootstrap_network_nameservers: []
+bootstrap_network_search_domain: ""
