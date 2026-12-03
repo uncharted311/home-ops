@@ -32,6 +32,12 @@ services:
       - /opt/docker:/opt/docker:rw
       - /usr/local/bin/sops:/usr/local/bin/sops:ro
       - /etc/sops/age/keys.txt:/etc/sops/age/keys.txt:ro
+    healthcheck:
+      test: ["CMD-SHELL", "test -S /var/run/docker.sock && grep -qiE ':{{ '%04X' | format(komodo_periphery_port | int) }} [0-9a-f]+:0000 0A ' /proc/net/tcp /proc/net/tcp6 2>/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
     logging:
       driver: "json-file"
       options:

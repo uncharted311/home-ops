@@ -18,7 +18,7 @@ services:
       - /opt/docker/nginx/includes:/etc/nginx/includes:ro
       - /opt/docker/certbot/certs:/etc/letsencrypt:ro
     ports:
-      - "53443:53443"
+      - "54443:54443"
     networks:
       - dns-net
     restart: unless-stopped
@@ -36,7 +36,7 @@ services:
       - SETUID
       - SETGID
     healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider --no-check-certificate https://127.0.0.1:53443/healthz || exit 1"]
+      test: ["CMD-SHELL", "wget -q --spider --no-check-certificate https://127.0.0.1:54443/healthz || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 5
@@ -85,10 +85,10 @@ services:
       # - DNS_SERVER_PREFER_IPV6=false #DNS Server will use IPv6 for querying whenever possible with this option enabled.
       # - DNS_SERVER_WEB_SERVICE_LOCAL_ADDRESSES=172.17.0.1,127.0.0.1 #Comma separated list of network interface IP addresses that you want the web service to listen on for requests. The "172.17.0.1" address is the built-in Docker bridge. The "[::]" is the default value if not specified. Note! This must be used only with "host" network mode.
       - DNS_SERVER_WEB_SERVICE_HTTP_PORT=5380 #The TCP port number for the DNS web console over HTTP protocol.
-      # - DNS_SERVER_WEB_SERVICE_HTTPS_PORT=53443 #The TCP port number for the DNS web console over HTTPS protocol.
-      - DNS_SERVER_WEB_SERVICE_ENABLE_HTTPS=false #Enables HTTPS for the DNS web console.
-      - DNS_SERVER_WEB_SERVICE_USE_SELF_SIGNED_CERT=true #Enables self signed TLS certificate for the DNS web console.
-      - DNS_SERVER_WEB_SERVICE_TLS_CERTIFICATE_PATH=/etc/letsencrypt/live/${SECRET_CERT_NAME}/fullchain.pfx #The file path to the TLS certificate for the DNS web console.
+      - DNS_SERVER_WEB_SERVICE_HTTPS_PORT=53443 #The TCP port number for the DNS web console over HTTPS protocol (Cluster DANE).
+      - DNS_SERVER_WEB_SERVICE_ENABLE_HTTPS=true #Enables HTTPS for the DNS web console & Cluster mode.
+      - DNS_SERVER_WEB_SERVICE_USE_SELF_SIGNED_CERT=true #Enables self signed TLS certificate for Cluster DANE.
+      # - DNS_SERVER_WEB_SERVICE_TLS_CERTIFICATE_PATH=/etc/certs/fullchain.pfx #Nur verwenden, falls Web-UI/Cluster dasselbe CA-Zertifikat nutzt.
       # - DNS_SERVER_WEB_SERVICE_TLS_CERTIFICATE_PASSWORD=password #The password for the TLS certificate for the DNS web console.
       # - DNS_SERVER_WEB_SERVICE_HTTP_TO_TLS_REDIRECT=false #Enables HTTP to HTTPS redirection for the DNS web console.
       # - DNS_SERVER_OPTIONAL_PROTOCOL_DNS_OVER_HTTP=true #Enables DNS server optional protocol DNS-over-HTTP on TCP port 8053 to be used with a TLS terminating reverse proxy like nginx.
@@ -114,12 +114,14 @@ services:
       - "80:80/tcp"    # DNS over HTTP Port
       - "443:443/udp"  # DNS over HTTPS Port (HTTP/3)
       - "443:443/tcp"  # DNS over HTTPS Port (HTTP/1.1, HTTP/2)
+      - "53443:53443/tcp" # Technitium Cluster / Web HTTPS Port (DANE)
     networks:
       - dns-net
     volumes:
       - "/opt/docker/technitium-dns/data:/etc/dns"
       - "/var/log/technitium/dns:/var/log/technitium/dns"
       - /opt/docker/certbot/certs:/etc/letsencrypt:ro
+      - /opt/docker/certbot/certs/live/${SECRET_CERT_NAME:-${SECRET_DOMAIN}}:/etc/certs:ro
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://127.0.0.1:5380/api/dnsClient/healthCheck | grep '\"status\":\"ok\"'"]
       #test: ["CMD", "dig", "+short", "+norecurse", "+retry=0", "@127.0.0.1", "localhost"]

@@ -1,6 +1,6 @@
 server {
-    listen 53443 ssl;
-    server_name dns02.${SECRET_DOMAIN};
+    listen 54443 ssl;
+    server_name ${SECRET_CERT_NAME} dns02.${SECRET_DOMAIN};
 
     ssl_certificate /etc/letsencrypt/live/${SECRET_CERT_NAME}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/${SECRET_CERT_NAME}/privkey.pem;
