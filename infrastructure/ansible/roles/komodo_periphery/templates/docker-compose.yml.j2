@@ -24,8 +24,6 @@ services:
       - "{{ komodo_periphery_port }}:{{ komodo_periphery_port }}"
     security_opt:
       - no-new-privileges:true
-    tmpfs:
-      - "{{ komodo_repo_dir }}:rw,nosuid,nodev,size=256m"
     volumes:
       - periphery-keys:/config/keys
       - /var/run/docker.sock:/var/run/docker.sock

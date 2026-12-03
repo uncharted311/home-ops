@@ -53,6 +53,7 @@ receivers:
 EOF
 fi
 chown 65534:65534 /out/alertmanager/alertmanager.yml
+chmod 755 /out/alertmanager
 chmod 600 /out/alertmanager/alertmanager.yml
 
 cp /templates/_mktxp.conf /out/mktxp/_mktxp.conf
@@ -79,3 +80,17 @@ chown -R 1000:1000 /out/mktxp
 chmod 755 /out/mktxp
 chmod 644 /out/mktxp/_mktxp.conf
 chmod 600 /out/mktxp/mktxp.conf
+
+stop_handler() {
+  if [ -n "${sleep_pid:-}" ]; then
+    kill "$sleep_pid" 2>/dev/null || true
+  fi
+  exit 0
+}
+
+trap stop_handler TERM INT
+
+echo "Monitoring-Configs generiert, Container bleibt aktiv."
+sleep infinity &
+sleep_pid=$!
+wait "$sleep_pid"

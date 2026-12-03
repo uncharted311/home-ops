@@ -1,0 +1,124 @@
+global:
+  scrape_interval: 30s
+  scrape_timeout: 10s
+  evaluation_interval: 30s
+
+scrape_configs:
+  # VictoriaMetrics & Monitoring-Stack Eigenueberwachung
+  - job_name: 'victoriametrics'
+    static_configs:
+      - targets: ['victoriametrics:8428']
+
+  - job_name: 'vmagent'
+    static_configs:
+      - targets: ['vmagent:8429']
+
+  - job_name: 'vmalert'
+    static_configs:
+      - targets: ['vmalert:8880']
+
+  - job_name: 'alertmanager'
+    static_configs:
+      - targets: ['alertmanager:9093']
+
+  # Linux-Hosts (prometheus-node-exporter aus Ansible Bootstrap)
+  - job_name: 'node_exporter'
+    static_configs:
+      - targets: ['172.16.10.7:9100']
+        labels:
+          host: cloud
+      - targets: ['172.16.10.18:9100']
+        labels:
+          host: patchmgmt
+      - targets: ['172.16.10.19:9100']
+        labels:
+          host: photo
+      - targets: ['172.16.10.20:9100']
+        labels:
+          host: komodo
+      - targets: ['172.16.10.251:9100']
+        labels:
+          host: monitoring
+      - targets: ['172.16.10.252:9100']
+        labels:
+          host: auth
+      - targets: ['172.16.10.253:9100']
+        labels:
+          host: dns02
+      - targets: ['172.16.10.254:9100']
+        labels:
+          host: dns01
+      - targets: ['172.16.20.251:9100']
+        labels:
+          host: evcc
+      - targets: ['172.16.66.10:9100']
+        labels:
+          host: proxy
+
+  # Lokale Exporter im monitoring-Stack
+  - job_name: 'mikrotik_mktxp'
+    static_configs:
+      - targets: ['mikrotik-mktxp:49090']
+
+  - job_name: 'isg_exporter'
+    static_configs:
+      - targets: ['isg-exporter:8080']
+
+  - job_name: 'blackbox_exporter'
+    static_configs:
+      - targets: ['blackbox-exporter:9115']
+
+  - job_name: 'snmp_exporter'
+    static_configs:
+      - targets: ['prometheus-snmp-exporter:9116']
+
+  # Blackbox ICMP-Checks (Router + DNS-Server)
+  - job_name: 'blackbox_icmp'
+    metrics_path: /probe
+    params:
+      module: [icmp]
+    static_configs:
+      - targets:
+          - 172.16.10.1
+          - 172.16.10.253
+          - 172.16.10.254
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
+
+  # Blackbox DNS-Checks (Technitium DNS auf dns01 & dns02)
+  - job_name: 'blackbox_dns'
+    metrics_path: /probe
+    params:
+      module: [dns_udp]
+    static_configs:
+      - targets:
+          - 172.16.10.253
+          - 172.16.10.254
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
+
+  # Proxmox VE Exporter (PVE-Host-IP(s) eintragen und einkommentieren)
+  # - job_name: 'pve'
+  #   metrics_path: /pve
+  #   params:
+  #     module: [default]
+  #   static_configs:
+  #     - targets:
+  #         - 172.16.10.X
+  #   relabel_configs:
+  #     - source_labels: [__address__]
+  #       target_label: __param_target
+  #     - source_labels: [__param_target]
+  #       target_label: instance
+  #     - target_label: __address__
+  #       replacement: prometheus-pve-exporter:9221

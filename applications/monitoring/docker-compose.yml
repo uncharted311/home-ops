@@ -103,7 +103,7 @@ services:
       - "victoriametrics"
     volumes:
       - /opt/docker/victoria/vmagentdata:/vmagentdata
-      - /opt/docker/victoria/config:/etc/prometheus
+      - ./victoria:/etc/prometheus:ro
     command:
       - "--promscrape.config=/etc/prometheus/prometheus.yml"
       - "--remoteWrite.url=http://victoriametrics:8428/api/v1/write"
@@ -207,10 +207,10 @@ services:
           memory: 128M
 
   # Rendert Alertmanager- und MKTXP-Configs aus GitOps-Templates + secrets.sops.env
-  monitoring-config-init:
+  monitoring-config-generator:
     image: alpine:3.24
-    container_name: monitoring-config-init
-    restart: "no"
+    container_name: monitoring-config-generator
+    restart: unless-stopped
     entrypoint: ["/bin/sh", "/render-configs.sh"]
     environment:
       - TZ=${TZ:-Europe/Berlin}
@@ -226,9 +226,21 @@ services:
       - ./mktxp/_mktxp.conf:/templates/_mktxp.conf:ro
       - alertmanager-config:/out/alertmanager
       - mktxp-config:/out/mktxp
+    networks:
+      - localhost
     security_opt:
       - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /out/alertmanager/alertmanager.yml && test -s /out/mktxp/mktxp.conf && test -s /out/mktxp/_mktxp.conf"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 32M
 
   # alertmanager receives alerting notifications from vmalert
   # and distributes them according to --config.file.
@@ -236,8 +248,8 @@ services:
     image: prom/alertmanager:v0.35.1
     container_name: alertmanager
     depends_on:
-      monitoring-config-init:
-        condition: service_completed_successfully
+      monitoring-config-generator:
+        condition: service_healthy
     environment:
       - TZ=${TZ:-Europe/Berlin}
     volumes:
@@ -347,8 +359,8 @@ services:
     image: ghcr.io/akpw/mktxp:1.2.20
     container_name: mikrotik-mktxp
     depends_on:
-      monitoring-config-init:
-        condition: service_completed_successfully
+      monitoring-config-generator:
+        condition: service_healthy
     environment:
       - TZ=${TZ:-Europe/Berlin}
     volumes:
