@@ -1,0 +1,15 @@
+[CCR2004]
+enabled = __MKTXP_ENABLED__
+hostname = __MKTXP_HOST__
+port = __MKTXP_PORT__
+username = __MKTXP_USER__
+password = __MKTXP_PASSWORD__
+use_ssl = False
+no_ssl_certificate = False
+ssl_certificate_verify = False
+dhcp = True
+dhcp_lease = True
+pool = True
+interface = True
+firewall = True
+route = True

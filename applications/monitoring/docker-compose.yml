@@ -112,9 +112,6 @@ services:
     networks:
       - localhost
     restart: unless-stopped
-    read_only: true
-    tmpfs:
-      - /tmp
     security_opt:
       - no-new-privileges:true
     healthcheck:
@@ -156,9 +153,6 @@ services:
     networks:
       - localhost
     restart: unless-stopped
-    read_only: true
-    tmpfs:
-      - /tmp
     security_opt:
       - no-new-privileges:true
     healthcheck:
@@ -198,9 +192,6 @@ services:
     networks:
       - localhost
     restart: unless-stopped
-    read_only: true
-    tmpfs:
-      - /tmp
     security_opt:
       - no-new-privileges:true
     healthcheck:
@@ -215,15 +206,42 @@ services:
         limits:
           memory: 128M
 
+  # Rendert Alertmanager- und MKTXP-Configs aus GitOps-Templates + secrets.sops.env
+  monitoring-config-init:
+    image: alpine:3.24
+    container_name: monitoring-config-init
+    restart: "no"
+    entrypoint: ["/bin/sh", "/render-configs.sh"]
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
+      - ALERTMANAGER_DISCORD_WEBHOOK_URL=${ALERTMANAGER_DISCORD_WEBHOOK_URL:-}
+      - MKTXP_HOST=${MKTXP_HOST:-172.16.10.1}
+      - MKTXP_PORT=${MKTXP_PORT:-8728}
+      - MKTXP_USER=${MKTXP_USER:-}
+      - MKTXP_PASSWORD=${MKTXP_PASSWORD:-}
+    volumes:
+      - ./scripts/render-configs.sh:/render-configs.sh:ro
+      - ./alertmanager/alertmanager.yml.template:/templates/alertmanager.yml.template:ro
+      - ./mktxp/mktxp.conf.template:/templates/mktxp.conf.template:ro
+      - ./mktxp/_mktxp.conf:/templates/_mktxp.conf:ro
+      - alertmanager-config:/out/alertmanager
+      - mktxp-config:/out/mktxp
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+
   # alertmanager receives alerting notifications from vmalert
   # and distributes them according to --config.file.
   alertmanager:
     image: prom/alertmanager:v0.35.1
     container_name: alertmanager
+    depends_on:
+      monitoring-config-init:
+        condition: service_completed_successfully
     environment:
       - TZ=${TZ:-Europe/Berlin}
     volumes:
-      - /opt/docker/prom-alertmanager:/config
+      - alertmanager-config:/config:ro
     command:
       - "--config.file=/config/alertmanager.yml"
     expose:
@@ -251,8 +269,10 @@ services:
     container_name: prometheus-pve-exporter
     environment:
       - TZ=${TZ:-Europe/Berlin}
-    volumes:
-      - /opt/docker/exporter/pve-exporter/pve.yml:/etc/prometheus/pve.yml
+      - PVE_USER=${PVE_USER:-}
+      - PVE_TOKEN_NAME=${PVE_TOKEN_NAME:-}
+      - PVE_TOKEN_VALUE=${PVE_TOKEN_VALUE:-}
+      - PVE_VERIFY_SSL=${PVE_VERIFY_SSL:-false}
     expose:
       - 9221
     networks:
@@ -307,6 +327,7 @@ services:
       - TZ=${TZ:-Europe/Berlin}
       - ISG_URL=http://172.16.20.245
       - ISG_USER=admin
+      - ISG_PASSWORD=${ISG_PASSWORD:-}
       - SKIP_CIRCUIT_2=true
     expose:
       - 8080
@@ -325,10 +346,13 @@ services:
   mikrotik-mktxp:
     image: ghcr.io/akpw/mktxp:1.2.20
     container_name: mikrotik-mktxp
+    depends_on:
+      monitoring-config-init:
+        condition: service_completed_successfully
     environment:
       - TZ=${TZ:-Europe/Berlin}
     volumes:
-      - /opt/docker/exporter/mktxp:/home/mktxp/mktxp/
+      - mktxp-config:/home/mktxp/mktxp/
     expose:
       - 49090
     networks:
@@ -356,7 +380,7 @@ services:
     command:
       - '--config.file=/etc/blackbox/blackbox.yml'
     volumes:
-      - /opt/docker/blackbox/blackbox.yml:/etc/blackbox/blackbox.yml
+      - ./blackbox/blackbox.yml:/etc/blackbox/blackbox.yml:ro
     expose:
       - 9115
     networks:
@@ -384,3 +408,5 @@ volumes:
   vmagentdata: {}
   vmdata: {}
   grafanadata: {}
+  alertmanager-config: {}
+  mktxp-config: {}

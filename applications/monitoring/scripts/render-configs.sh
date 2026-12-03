@@ -1,0 +1,81 @@
+#!/bin/sh
+set -eu
+
+replace_token() {
+  in_file="$1"
+  out_file="$2"
+  shift 2
+  awk '
+    function replace_all(s, pat, val,    idx, out) {
+      out = ""
+      while ((idx = index(s, pat)) > 0) {
+        out = out substr(s, 1, idx - 1) val
+        s = substr(s, idx + length(pat))
+      }
+      return out s
+    }
+    BEGIN {
+      n = ARGC - 1
+      for (i = 2; i <= n; i += 2) {
+        pats[i] = ARGV[i]
+        vals[i] = ENVIRON[ARGV[i+1]]
+        delete ARGV[i]
+        delete ARGV[i+1]
+      }
+    }
+    {
+      line = $0
+      for (i in pats) {
+        line = replace_all(line, pats[i], vals[i])
+      }
+      print line
+    }
+  ' "$in_file" "$@" > "$out_file"
+}
+
+mkdir -p /out/alertmanager /out/mktxp
+
+if [ -n "${ALERTMANAGER_DISCORD_WEBHOOK_URL:-}" ]; then
+  replace_token \
+    /templates/alertmanager.yml.template \
+    /out/alertmanager/alertmanager.yml \
+    "__ALERTMANAGER_DISCORD_WEBHOOK_URL__" "ALERTMANAGER_DISCORD_WEBHOOK_URL"
+else
+  cat << 'EOF' > /out/alertmanager/alertmanager.yml
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: 'default'
+
+receivers:
+  - name: 'default'
+EOF
+fi
+chown 65534:65534 /out/alertmanager/alertmanager.yml
+chmod 600 /out/alertmanager/alertmanager.yml
+
+cp /templates/_mktxp.conf /out/mktxp/_mktxp.conf
+if [ -n "${MKTXP_USER:-}" ] && [ -n "${MKTXP_PASSWORD:-}" ]; then
+  MKTXP_ENABLED="True"
+else
+  MKTXP_ENABLED="False"
+fi
+export MKTXP_ENABLED
+MKTXP_HOST="${MKTXP_HOST:-172.16.10.1}"
+MKTXP_PORT="${MKTXP_PORT:-8728}"
+export MKTXP_HOST MKTXP_PORT
+
+replace_token \
+  /templates/mktxp.conf.template \
+  /out/mktxp/mktxp.conf \
+  "__MKTXP_ENABLED__" "MKTXP_ENABLED" \
+  "__MKTXP_HOST__" "MKTXP_HOST" \
+  "__MKTXP_PORT__" "MKTXP_PORT" \
+  "__MKTXP_USER__" "MKTXP_USER" \
+  "__MKTXP_PASSWORD__" "MKTXP_PASSWORD"
+
+chown -R 1000:1000 /out/mktxp
+chmod 755 /out/mktxp
+chmod 644 /out/mktxp/_mktxp.conf
+chmod 600 /out/mktxp/mktxp.conf
