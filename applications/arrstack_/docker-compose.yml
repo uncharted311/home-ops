@@ -402,7 +402,7 @@ services:
 
   # Torrent And RSS Automation
   autobrr:
-    image: ghcr.io/autobrr/autobrr:v1.91.1
+    image: ghcr.io/autobrr/autobrr:v1.92.0
     container_name: autobrr
     security_opt:
       - no-new-privileges:true
