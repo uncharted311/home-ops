@@ -208,7 +208,7 @@ services:
 
   # Rendert Alertmanager- und MKTXP-Configs aus GitOps-Templates + secrets.sops.env
   monitoring-config-generator:
-    image: alpine:3.24
+    image: alpine:3.25
     container_name: monitoring-config-generator
     restart: unless-stopped
     entrypoint: ["/bin/sh", "/render-configs.sh"]

@@ -2,7 +2,7 @@ services:
 
  # Config Generator for Traefik
   traefik-config-generator:
-    image: alpine:3.24
+    image: alpine:3.25
     container_name: traefik-config-generator
     restart: always
     security_opt:
