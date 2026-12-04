@@ -1,5 +1,7 @@
-# Proxmox-VM/CT-Schalter (steuert z.B. qemu-guest-agent; in hosts.yml über proxmox_guest setzen)
+# Proxmox-VM/CT-Schalter (steuert z.B. qemu-guest-agent, sysctl, node_exporter; in hosts.yml über proxmox_guest/proxmox_type setzen)
 bootstrap_proxmox_guest: "{{ proxmox_guest | default(false) }}"
+bootstrap_is_lxc: "{{ (proxmox_type | default('') | string | lower) == 'lxc' or (ansible_facts['virtualization_type'] | default('') | string | lower) == 'lxc' }}"
+bootstrap_node_exporter_enabled: "{{ not (bootstrap_is_lxc | bool) }}"
 
 # Automatischer Wartungs-Neustart (Mo & Do 05:00 Uhr + Zufalls-Delay)
 bootstrap_auto_reboot_enabled: true

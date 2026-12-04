@@ -43,12 +43,14 @@ if [ -f /var/run/reboot-required ]; then
   fi
 fi
 
-# 2. Kernel-Mismatch-Prüfung (Alpine Linux & allgemeine Kernel-Updates)
-if [ "$REBOOT_NEEDED" -eq 0 ] && [ ! -d "/lib/modules/$(uname -r)" ]; then
+{% if not (bootstrap_is_lxc | bool) %}
+# 2. Kernel-Mismatch-Prüfung (Alpine Linux & allgemeine Kernel-Updates, nicht in LXC)
+if [ "$REBOOT_NEEDED" -eq 0 ] && [ ! -f /run/systemd/container ] && ! grep -qa 'container=lxc' /proc/1/environ 2>/dev/null && [ ! -d "/lib/modules/$(uname -r)" ]; then
   REBOOT_NEEDED=1
   INSTALLED_KERNELS=$(ls -1 /lib/modules 2>/dev/null | tr '\n' ' ' | sed 's/ $//')
   REBOOT_REASON="Kernel-Update installiert (aktiv: $(uname -r), neu: ${INSTALLED_KERNELS:-unbekannt})"
 fi
+{% endif %}
 
 # 3. needrestart-Fallback auf Debian/Ubuntu
 if [ "$REBOOT_NEEDED" -eq 0 ] && command -v needrestart >/dev/null 2>&1; then

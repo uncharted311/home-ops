@@ -1,5 +1,5 @@
 ---
-- name: Basis-Pakete, bpytop, NTP & Prometheus Node Exporter auf Debian/Ubuntu installieren
+- name: Basis-Pakete, btop & Unattended-Upgrades auf Debian/Ubuntu installieren
   ansible.builtin.apt:
     name:
       - curl
@@ -8,11 +8,21 @@
       - tzdata
       - sudo
       - btop
-      - prometheus-node-exporter
-      - systemd-timesyncd
       - unattended-upgrades
     state: present
     update_cache: true
+
+- name: NTP-Paket (systemd-timesyncd) auf Nicht-LXC Hosts installieren (Debian/Ubuntu)
+  ansible.builtin.apt:
+    name: systemd-timesyncd
+    state: present
+  when: not (bootstrap_is_lxc | bool)
+
+- name: Prometheus Node Exporter auf Nicht-LXC Hosts installieren (Debian/Ubuntu)
+  ansible.builtin.apt:
+    name: prometheus-node-exporter
+    state: present
+  when: bootstrap_node_exporter_enabled | bool
 
 - name: QEMU Guest Agent installieren (Debian/Ubuntu Proxmox-VM)
   ansible.builtin.apt:
@@ -20,7 +30,7 @@
     state: present
   when:
     - bootstrap_proxmox_guest | bool
-    - ansible_facts['virtualization_type'] != "lxc"
+    - not (bootstrap_is_lxc | bool)
 
 - name: QEMU Guest Agent auf Nicht-Proxmox-Hosts entfernen (Debian/Ubuntu)
   ansible.builtin.apt:
@@ -52,7 +62,7 @@
     name: systemd-timesyncd
     enabled: true
     state: started
-  when: ansible_facts['virtualization_type'] != "lxc"
+  when: not (bootstrap_is_lxc | bool)
 
 - name: QEMU Guest Agent aktivieren und starten (Debian/Ubuntu Proxmox-VM)
   ansible.builtin.systemd:
@@ -61,7 +71,7 @@
     state: started
   when:
     - bootstrap_proxmox_guest | bool
-    - ansible_facts['virtualization_type'] != "lxc"
+    - not (bootstrap_is_lxc | bool)
     - not ansible_check_mode
 
 - name: Prometheus Node Exporter aktivieren und starten
@@ -69,6 +79,7 @@
     name: prometheus-node-exporter
     enabled: true
     state: started
+  when: bootstrap_node_exporter_enabled | bool
 
 - name: Sysctl Kernel-Härtung auf Debian/Ubuntu anwenden
   ansible.posix.sysctl:
@@ -78,3 +89,4 @@
     state: present
     reload: true
   loop: "{{ custom_sysctl_settings | dict2items }}"
+  when: not (bootstrap_is_lxc | bool)

@@ -1,6 +1,236 @@
 ---
-- name: Default-Setup für alle Linux-Hosts
+- name: Initialen SSH-Zugang prüfen und Fallback vorbereiten
   hosts: linux
+  strategy: linear
+  become: false
+  gather_facts: false
+  tags:
+    - always
+  tasks:
+    - name: Gemeinsame SSH-Argumente für Pre-Flight-Check vorbereiten
+      ansible.builtin.set_fact:
+        auth_target_host: "{{ ansible_host | default(inventory_hostname) }}"
+        auth_ssh_key_argv: >-
+          {{
+            [
+              'ssh',
+              '-o', 'BatchMode=yes',
+              '-o', 'ConnectTimeout=5',
+              '-o', 'StrictHostKeyChecking=no',
+              '-o', 'UserKnownHostsFile=/dev/null',
+              '-p', (ansible_port | default(22) | string)
+            ]
+            + (['-i', ansible_ssh_private_key_file] if (ansible_ssh_private_key_file | default('') | length > 0) else [])
+          }}
+        auth_admin_secret_value: "{{ ansible_password | default(admin_ssh_password | default('')) }}"
+      no_log: true
+
+    - name: SSH-Login mit Admin-User per SSH-Key prüfen
+      ansible.builtin.command:
+        argv: "{{ auth_ssh_key_argv + [admin_user ~ '@' ~ auth_target_host, 'true'] }}"
+      delegate_to: localhost
+      register: auth_check_admin_key
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: SSH-Login mit Admin-User per Secret-Passwort prüfen
+      ansible.builtin.command:
+        argv:
+          - sshpass
+          - -e
+          - ssh
+          - -o
+          - ConnectTimeout=5
+          - -o
+          - PreferredAuthentications=password
+          - -o
+          - PubkeyAuthentication=no
+          - -o
+          - StrictHostKeyChecking=no
+          - -o
+          - UserKnownHostsFile=/dev/null
+          - -p
+          - "{{ ansible_port | default(22) | string }}"
+          - "{{ admin_user }}@{{ auth_target_host }}"
+          - "true"
+      environment:
+        SSHPASS: "{{ auth_admin_secret_value }}"
+      delegate_to: localhost
+      register: auth_check_admin_secret
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      no_log: true
+      when:
+        - (auth_check_admin_key.rc | default(1)) != 0
+        - (auth_admin_secret_value | length) > 0
+
+    - name: Status der Admin-User-Authentifizierung speichern
+      ansible.builtin.set_fact:
+        auth_method: >-
+          {{
+            'admin_key' if (auth_check_admin_key.rc | default(1)) == 0
+            else ('admin_secret' if (auth_check_admin_secret.rc | default(1)) == 0 else 'failed')
+          }}
+
+    - name: Hosts ohne funktionierenden Admin-User-Zugang ermitteln
+      ansible.builtin.set_fact:
+        auth_failed_admin_hosts: >-
+          {{
+            ansible_play_hosts
+            | map('extract', hostvars)
+            | selectattr('auth_method', 'equalto', 'failed')
+            | map(attribute='inventory_hostname')
+            | list
+          }}
+      run_once: true # noqa: run-once[task]
+
+    - name: Rückfrage bei fehlgeschlagenem Admin-User-Login (root SSH-Key testen?)
+      ansible.builtin.pause:
+        prompt: |
+
+          ============================================================
+          Bei folgenden Hosts ist der SSH-Login als '{{ admin_user }}'
+          (SSH-Key / Secret) fehlgeschlagen:
+          {% for h in auth_failed_admin_hosts %}
+          - {{ h }} ({{ hostvars[h].ansible_host | default(h) }})
+          {% endfor %}
+          Soll stattdessen ein SSH-Key-Login als 'root' probiert werden? [J/n]
+      register: auth_try_root_key_choice
+      run_once: true # noqa: run-once[task]
+      when: (auth_failed_admin_hosts | length) > 0
+
+    - name: Entscheidung für root SSH-Key-Test auswerten
+      ansible.builtin.set_fact:
+        auth_try_root_key: >-
+          {{
+            (
+              hostvars[ansible_play_hosts[0]]['auth_try_root_key_choice']['user_input']
+              | default('') | trim | lower
+            ) not in ['n', 'no', 'nein']
+          }}
+      when: (auth_failed_admin_hosts | length) > 0
+
+    - name: SSH-Key-Login als root prüfen
+      ansible.builtin.command:
+        argv: "{{ auth_ssh_key_argv + ['root@' ~ auth_target_host, 'true'] }}"
+      delegate_to: localhost
+      register: auth_check_root_key
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when:
+        - auth_method == 'failed'
+        - auth_try_root_key | default(false) | bool
+
+    - name: Erfolgreichen root SSH-Key-Zugang übernehmen
+      ansible.builtin.set_fact:
+        auth_method: "root_key"
+      when:
+        - auth_method == 'failed'
+        - (auth_check_root_key.rc | default(1)) == 0
+
+    - name: Hosts ermitteln für die ein root-Passwort benötigt wird
+      ansible.builtin.set_fact:
+        auth_root_password_hosts: >-
+          {{
+            ansible_play_hosts
+            | map('extract', hostvars)
+            | selectattr('auth_method', 'equalto', 'failed')
+            | map(attribute='inventory_hostname')
+            | list
+          }}
+      run_once: true # noqa: run-once[task]
+
+    - name: Root-Passwort pro verbleibendem Server abfragen
+      ansible.builtin.pause:
+        echo: false
+        prompt: |
+
+          SSH-Key-Login fehlgeschlagen. Root-Passwort für '{{ item }}' ({{ hostvars[item].ansible_host | default(item) }}) eingeben (leer lassen zum Überspringen)
+      loop: "{{ auth_root_password_hosts }}"
+      register: auth_root_pw_prompts
+      run_once: true # noqa: run-once[task]
+      no_log: true
+      when: (auth_root_password_hosts | length) > 0
+
+    - name: Eingegebenes Root-Passwort für den jeweiligen Host speichern
+      ansible.builtin.set_fact:
+        auth_entered_root_password: >-
+          {{
+            (
+              (hostvars[ansible_play_hosts[0]]['auth_root_pw_prompts']['results'] | default([]))
+              | selectattr('item', 'equalto', inventory_hostname)
+              | map(attribute='user_input')
+              | first
+              | default('')
+            )
+          }}
+      no_log: true
+      when: auth_method == 'failed'
+
+    - name: SSH-Login als root mit eingegebenem Passwort prüfen
+      ansible.builtin.command:
+        argv:
+          - sshpass
+          - -e
+          - ssh
+          - -o
+          - ConnectTimeout=5
+          - -o
+          - StrictHostKeyChecking=no
+          - -o
+          - UserKnownHostsFile=/dev/null
+          - -p
+          - "{{ ansible_port | default(22) | string }}"
+          - "root@{{ auth_target_host }}"
+          - "true"
+      environment:
+        SSHPASS: "{{ auth_entered_root_password }}"
+      delegate_to: localhost
+      register: auth_check_root_pw
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      no_log: true
+      when:
+        - auth_method == 'failed'
+        - (auth_entered_root_password | default('') | length) > 0
+
+    - name: Erfolgreiches root-Passwort übernehmen
+      ansible.builtin.set_fact:
+        auth_method: "root_password"
+      when:
+        - auth_method == 'failed'
+        - (auth_check_root_pw.rc | default(1)) == 0
+
+    - name: Nicht erreichbare oder übersprungene Hosts melden
+      ansible.builtin.debug:
+        msg: "WARNUNG: Host '{{ inventory_hostname }}' ({{ auth_target_host }}) wird übersprungen (kein gültiger SSH-Zugang)."
+      when: auth_method == 'failed'
+
+    - name: Erreichbare Hosts mit effektiven Zugangsdaten für Folge-Plays registrieren
+      ansible.builtin.add_host:
+        name: "{{ inventory_hostname }}"
+        groups:
+          - bootstrap_ready_hosts
+        ansible_user: "{{ admin_user if auth_method in ['admin_key', 'admin_secret'] else 'root' }}"
+        ansible_become: "{{ auth_method in ['admin_key', 'admin_secret'] }}"
+        ansible_password: >-
+          {{
+            auth_admin_secret_value if auth_method == 'admin_secret'
+            else (auth_entered_root_password if auth_method == 'root_password' else omit)
+          }}
+        ansible_become_password: "{{ auth_admin_secret_value if auth_method == 'admin_secret' else omit }}"
+        bootstrap_bootstrapped_as_root: "{{ auth_method in ['root_key', 'root_password'] }}"
+        auth_initial_method: "{{ auth_method }}"
+      no_log: true
+      changed_when: false
+      when: auth_method != 'failed'
+
+- name: Default-Setup für alle Linux-Hosts
+  hosts: bootstrap_ready_hosts
   become: true
   gather_facts: false
   roles:
@@ -12,18 +242,97 @@
         - patchmon_agent
 
 - name: OS- & SSH-Hardening sowie Public-Firewall anwenden
-  hosts: linux
+  hosts: bootstrap_ready_hosts
   become: true
   gather_facts: false
   tasks:
-    - name: OS Hardening auf Debian/Ubuntu ausführen
+    - name: System-Facts nachladen falls durch Tags übersprungen
+      ansible.builtin.setup:
+      when: ansible_facts['os_family'] is not defined
+
+    - name: LXC-Status und Check-Bedingung für Hardening bestimmen
+      ansible.builtin.set_fact:
+        auth_host_is_lxc: >-
+          {{
+            (proxmox_type | default('') | string | lower) == 'lxc'
+            or (ansible_facts['virtualization_type'] | default('') | string | lower) == 'lxc'
+          }}
+
+    - name: OS Hardening auf Debian/Ubuntu Nicht-LXC-Hosts ausführen
       ansible.builtin.include_role:
         name: devsec.hardening.os_hardening
-      when: ansible_facts['os_family'] == "Debian"
+      when:
+        - ansible_facts['os_family'] == "Debian"
+        - not (auth_host_is_lxc | bool)
 
-    - name: SSH Hardening auf allen Linux-Systemen ausführen
+    - name: Authorized-Keys des Admin-Users vor SSH-Hardening prüfen
+      ansible.builtin.stat:
+        path: "/home/{{ admin_user }}/.ssh/authorized_keys"
+      register: auth_admin_authorized_keys_stat
+
+    - name: Neuen SSH-Key-Login mit Admin-User nach Initial-Bootstrap testen
+      ansible.builtin.command:
+        argv: "{{ auth_ssh_key_argv + [admin_user ~ '@' ~ auth_target_host, 'true'] }}"
+      delegate_to: localhost
+      register: auth_verify_new_admin_key
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when:
+        - bootstrap_bootstrapped_as_root | default(false) | bool
+        - not ansible_check_mode
+        - auth_admin_authorized_keys_stat.stat.exists | default(false)
+        - (auth_admin_authorized_keys_stat.stat.size | default(0)) > 0
+
+    - name: Verbindung nach Initial-Bootstrap auf Admin-User umstellen
+      ansible.builtin.set_fact:
+        ansible_user: "{{ admin_user }}"
+        ansible_become: true
+        ansible_password: null
+        ansible_ssh_pass: null
+        ansible_become_password: null
+      when:
+        - bootstrap_bootstrapped_as_root | default(false) | bool
+        - not ansible_check_mode
+        - (auth_verify_new_admin_key.rc | default(1)) == 0
+
+    - name: SSH-Verbindung für Benutzerwechsel zurücksetzen
+      ansible.builtin.meta: reset_connection
+      when:
+        - bootstrap_bootstrapped_as_root | default(false) | bool
+        - not ansible_check_mode
+        - (auth_verify_new_admin_key.rc | default(1)) == 0
+
+    - name: Sicherheitsprüfung für SSH-Hardening auswerten
+      ansible.builtin.set_fact:
+        auth_ssh_hardening_allowed: >-
+          {{
+            (
+              not (bootstrap_bootstrapped_as_root | default(false) | bool)
+              and (auth_initial_method | default('')) != 'admin_secret'
+            )
+            or (
+              not ansible_check_mode
+              and (auth_admin_authorized_keys_stat.stat.exists | default(false))
+              and (auth_admin_authorized_keys_stat.stat.size | default(0)) > 0
+              and (
+                (auth_initial_method | default('')) == 'admin_secret'
+                or (auth_verify_new_admin_key.rc | default(1)) == 0
+              )
+            )
+          }}
+
+    - name: Warnung ausgeben falls SSH-Hardening zum Aussperrschutz übersprungen wird
+      ansible.builtin.debug:
+        msg: >-
+          WARNUNG: SSH-Hardening für '{{ inventory_hostname }}' übersprungen,
+          da der SSH-Key-Login für '{{ admin_user }}' noch nicht verifiziert werden konnte.
+      when: not (auth_ssh_hardening_allowed | bool)
+
+    - name: SSH Hardening auf allen verifizierten Linux-Systemen ausführen
       ansible.builtin.include_role:
         name: devsec.hardening.ssh_hardening
+      when: auth_ssh_hardening_allowed | bool
 
     - name: Dynamische Management-Firewall auf Public-Hosts einrichten
       ansible.builtin.include_role:
@@ -31,7 +340,7 @@
       when: "'public' in group_names"
 
 - name: Ausstehende Server-Reboots interaktiv bestätigen und ausführen
-  hosts: linux
+  hosts: bootstrap_ready_hosts
   strategy: linear
   become: true
   gather_facts: false

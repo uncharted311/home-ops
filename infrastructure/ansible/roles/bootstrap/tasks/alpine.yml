@@ -5,7 +5,7 @@
     regexp: '^#(.*community)$'
     replace: '\1'
 
-- name: Basis-Pakete, fastfetch, btop, chrony & Node Exporter auf Alpine installieren
+- name: Basis-Pakete, fastfetch & btop auf Alpine installieren
   community.general.apk:
     name:
       - curl
@@ -14,10 +14,20 @@
       - tzdata
       - fastfetch
       - btop
-      - chrony
-      - prometheus-node-exporter
     state: present
     update_cache: true
+
+- name: NTP (chrony) auf Nicht-LXC Alpine-Hosts installieren
+  community.general.apk:
+    name: chrony
+    state: present
+  when: not (bootstrap_is_lxc | bool)
+
+- name: Prometheus Node Exporter auf Nicht-LXC Alpine-Hosts installieren
+  community.general.apk:
+    name: prometheus-node-exporter
+    state: present
+  when: bootstrap_node_exporter_enabled | bool
 
 - name: QEMU Guest Agent auf Alpine VM installieren (Proxmox-VM)
   community.general.apk:
@@ -25,7 +35,7 @@
     state: present
   when:
     - bootstrap_proxmox_guest | bool
-    - ansible_facts['virtualization_type'] != "lxc"
+    - not (bootstrap_is_lxc | bool)
 
 - name: QEMU Guest Agent auf Alpine VM aktivieren und starten (Proxmox-VM)
   ansible.builtin.service:
@@ -34,7 +44,7 @@
     state: started
   when:
     - bootstrap_proxmox_guest | bool
-    - ansible_facts['virtualization_type'] != "lxc"
+    - not (bootstrap_is_lxc | bool)
     - not ansible_check_mode
 
 - name: QEMU Guest Agent auf Nicht-Proxmox-Hosts entfernen (Alpine)
@@ -48,13 +58,14 @@
     name: chronyd
     enabled: true
     state: started
-  when: ansible_facts['virtualization_type'] != "lxc"
+  when: not (bootstrap_is_lxc | bool)
 
 - name: Prometheus Node Exporter auf Alpine aktivieren und starten
   ansible.builtin.service:
     name: node-exporter
     enabled: true
     state: started
+  when: bootstrap_node_exporter_enabled | bool
 
 - name: Sysctl Kernel-Härtung auf Alpine anwenden
   ansible.posix.sysctl:
@@ -64,6 +75,7 @@
     state: present
     reload: true
   loop: "{{ custom_sysctl_settings | dict2items }}"
+  when: not (bootstrap_is_lxc | bool)
 
 - name: IP-Forwarding für Docker-Hosts auf Alpine aktivieren
   ansible.posix.sysctl:
@@ -73,17 +85,19 @@
     state: present
     reload: true
   loop: "{{ sysctl_overwrite | dict2items }}"
-  when: "'docker_hosts' in group_names"
+  when:
+    - "'docker_hosts' in group_names"
+    - not (bootstrap_is_lxc | bool)
 
 - name: Prüfen ob Kernel-Module zum laufenden Kernel passen
   ansible.builtin.stat:
     path: "/lib/modules/{{ ansible_facts['kernel'] }}"
   register: bootstrap_kernel_modules_dir
-  when: ansible_facts['virtualization_type'] != "lxc"
+  when: not (bootstrap_is_lxc | bool)
 
 - name: Reboot-Bedarf nach Kernel-Upgrade vormerken (Alpine)
   ansible.builtin.set_fact:
     bootstrap_reboot_required: true
   when:
-    - ansible_facts['virtualization_type'] != "lxc"
+    - not (bootstrap_is_lxc | bool)
     - not (bootstrap_kernel_modules_dir.stat.exists | default(true))
