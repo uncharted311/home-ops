@@ -87,7 +87,7 @@ services:
 
   # Emby Medienserver
   emby:
-    image: lscr.io/linuxserver/emby:version-4.10.2.0
+    image: lscr.io/linuxserver/emby:version-4.10.3.0
     container_name: emby
     security_opt:
       - no-new-privileges:true
