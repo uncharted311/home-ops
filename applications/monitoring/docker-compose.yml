@@ -333,7 +333,7 @@ services:
 
   ## ISG Exporter - https://github.com/sfudeus/isg_exporter
   isg-exporter:
-    image: sfudeus/isg_exporter:1.5.37
+    image: sfudeus/isg_exporter:1.5.38
     container_name: isg-exporter
     environment:
       - TZ=${TZ:-Europe/Berlin}
