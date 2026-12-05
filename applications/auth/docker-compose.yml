@@ -86,7 +86,7 @@ services:
 
   # LLDAP - https://github.com/lldap/lldap
   lldap:
-    image: ghcr.io/lldap/lldap:v0.6.3-alpine
+    image: ghcr.io/lldap/lldap:v0.6.4-alpine
     container_name: lldap
     restart: unless-stopped
     environment:
