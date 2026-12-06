@@ -493,7 +493,7 @@ services:
     # Clonarr - Sync, build and manage quality profiles and custom formats for Radarr and Sonarr - https://github.com/ProphetSe7en/clonarr
   clonarr :
     container_name: clonarr
-    image: ghcr.io/prophetse7en/clonarr:v3.5.1
+    image: ghcr.io/prophetse7en/clonarr:v3.6.0
     security_opt:
       - no-new-privileges:true
     cap_drop:
