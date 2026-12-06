@@ -385,7 +385,7 @@ services:
           memory: 160M
 
   blackbox-exporter:
-    image: prom/blackbox-exporter:v0.29.1
+    image: prom/blackbox-exporter:v0.30.0
     container_name: blackbox-exporter
     environment:
       - TZ=${TZ:-Europe/Berlin}
