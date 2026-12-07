@@ -127,6 +127,32 @@ services:
         limits:
           memory: 2048M
 
+  # MediathekArr - Indexer & Downloader for Mediathek Content
+  mediathekarr:
+    image: pcjones/mediathekarr:beta
+    container_name: mediathekarr
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
+      - PUID=3006
+      - PGID=3006
+      - DOWNLOAD_INCOMPLETE_PATH=/data/mediathek/incomplete
+      - DOWNLOAD_COMPLETE_PATH=/data/mediathek/complete
+    volumes:
+      - /opt/docker/mediathekarr:/app/config
+      - /mnt/data/mediathek:/data/mediathek
+    expose:
+      - 5007
+    networks:
+      - arr_network
+    restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
   auto-heal:
     image: willfarrell/autoheal:1.2.0
     container_name: auto-heal

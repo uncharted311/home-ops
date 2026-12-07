@@ -172,9 +172,47 @@ services:
         limits:
           memory: 384M
 
+  # Synchronisiert GitOps cross-seed config.js (ohne Secrets im Repo/Host)
+  arr-torrent-config-generator:
+    image: alpine:3.25
+    container_name: arr-torrent-config-generator
+    restart: unless-stopped
+    user: "3006:3006"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    entrypoint: ["/bin/sh", "/scripts/render-configs.sh"]
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
+    volumes:
+      - ./scripts:/scripts:ro
+      - ./cross-seed:/templates/cross-seed:ro
+      - /opt/docker/cross-seed:/out/cross-seed
+      - /mnt/data:/data
+    networks:
+      - arr_network
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /out/cross-seed/config.js && test -d /data/torrents/cross-seed"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 32M
+
   cross-seed:
     image: ghcr.io/cross-seed/cross-seed:6.13.9
     container_name: cross-seed
+    depends_on:
+      arr-torrent-config-generator:
+        condition: service_healthy
     security_opt:
       - no-new-privileges:true
     command: daemon
@@ -183,6 +221,18 @@ services:
       - TZ=${TZ:-Europe/Berlin}
       - PUID=3006
       - PGID=3006
+      - CROSS_SEED_API_KEY=${CROSS_SEED_API_KEY:-}
+      - CROSS_SEED_DOMAIN=${SECRET_DOMAIN:-}
+      - CROSS_SEED_PROWLARR_API_KEY=${PROWLARR_API_KEY:-}
+      - CROSS_SEED_PROWLARR_IDS=${CROSS_SEED_PROWLARR_IDS:-}
+      - CROSS_SEED_TORZNAB_URLS=${CROSS_SEED_TORZNAB_URLS:-}
+      - CROSS_SEED_SONARR_API_KEY=${SONARR_API_KEY:-}
+      - CROSS_SEED_RADARR_API_KEY=${RADARR_API_KEY:-}
+      - CROSS_SEED_RADARR_LIST_API_KEY=${RADARR_LIST_API_KEY:-}
+      - CROSS_SEED_QBIT_USER=${QBIT_USER:-}
+      - CROSS_SEED_QBIT_PASSWORD=${QBIT_PASSWORD:-}
+      - CROSS_SEED_BLOCKLIST=${CROSS_SEED_BLOCKLIST:-}
+      - CROSS_SEED_NOTIFICATION_WEBHOOK_URLS=${CROSS_SEED_NOTIFICATION_WEBHOOK_URLS:-}
     volumes:
       - /opt/docker/cross-seed:/config
       - /mnt/data:/data
@@ -207,6 +257,7 @@ services:
   autobrr:
     image: ghcr.io/autobrr/autobrr:v1.92.0
     container_name: autobrr
+    user: "3006:3006"
     security_opt:
       - no-new-privileges:true
     labels:
