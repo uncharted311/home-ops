@@ -78,7 +78,7 @@ update_firewall() {
         done
         local RULE_COUNT
         RULE_COUNT=$($BINARY -S "$CHAIN" 2>/dev/null | grep -Fc "$COMMENT" || true)
-        if [ "$RULE_COUNT" -ne $(( ${#PORTS[@]} * 2 )) ]; then
+        if [ "$RULE_COUNT" -ne $(( {% raw %}${#PORTS[@]}{% endraw %} * 2 )) ]; then
             RULES_EXIST=false
             break
         fi

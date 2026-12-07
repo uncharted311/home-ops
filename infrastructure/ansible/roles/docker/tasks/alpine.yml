@@ -1,9 +1,21 @@
 ---
+- name: Docker - Alpine - CA-Zertifikate für HTTPS-Repositories sicherstellen
+  community.general.apk:
+    name: ca-certificates
+    state: present
+    update_cache: true
+
 - name: Docker - Alpine - Community-Repository aktivieren
   ansible.builtin.replace:
     path: /etc/apk/repositories
     regexp: '^#(.*community)$'
     replace: '\1'
+
+- name: Docker - Alpine - APK-Repositories auf HTTPS umstellen
+  ansible.builtin.replace:
+    path: /etc/apk/repositories
+    regexp: '^(\s*#?\s*)http://(?!(?:127\.|10\.|172\.(?:1[6-9]|2\d|3[01])\.|192\.168\.|localhost))'
+    replace: '\1https://'
 
 - name: Docker - Alpine - Docker, Docker Compose und nftables installieren
   community.general.apk:

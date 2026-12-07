@@ -1,7 +1,7 @@
 ---
 - name: Bootstrap - Alpine - Python3 & Basis-Tools vorab bereitstellen (Raw-Bootstrap)
   ansible.builtin.raw: |
-    if [ -f /etc/alpine-release ] && ( ! command -v python3 >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1 || ! command -v bash >/dev/null 2>&1 || ! command -v useradd >/dev/null 2>&1 ); then
+    if [ -f /etc/alpine-release ] && ( ! command -v python3 >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1 || ! command -v bash >/dev/null 2>&1 || ! command -v useradd >/dev/null 2>&1 || [ ! -f /etc/ssl/certs/ca-certificates.crt ] ); then
       apk update && apk add --no-cache python3 sudo curl bash ca-certificates shadow
     fi
   register: bootstrap_raw_apk
@@ -69,9 +69,12 @@
       ansible.builtin.set_fact:
         bootstrap_hostname_changed: "{{ (bootstrap_hostname_file.changed | default(false)) or (bootstrap_hostname_applied.changed | default(false)) }}"
 
-- name: Bootstrap - Debian - Sudo vor Benutzeranlage sicherstellen
+- name: Bootstrap - Debian - Sudo und HTTPS-APT-Voraussetzungen sicherstellen
   ansible.builtin.apt:
-    name: sudo
+    name:
+      - sudo
+      - ca-certificates
+      - apt-transport-https
     state: present
     update_cache: true
     cache_valid_time: 3600

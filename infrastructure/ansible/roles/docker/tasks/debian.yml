@@ -3,6 +3,7 @@
   ansible.builtin.apt:
     name:
       - ca-certificates
+      - apt-transport-https
       - curl
       - gnupg
       - python3-debian

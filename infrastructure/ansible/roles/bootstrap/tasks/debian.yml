@@ -1,9 +1,10 @@
 ---
-- name: Bootstrap - Debian - Basis-Pakete, btop & Unattended-Upgrades installieren
+- name: Bootstrap - Debian - HTTPS-APT-Voraussetzungen, Basis-Pakete, btop & Unattended-Upgrades installieren
   ansible.builtin.apt:
     name:
       - curl
       - ca-certificates
+      - apt-transport-https
       - gnupg
       - tzdata
       - sudo
@@ -12,6 +13,33 @@
     state: present
     update_cache: true
     cache_valid_time: 3600
+
+- name: Bootstrap - Debian - Prüfen ob /etc/apt/sources.list vorhanden ist
+  ansible.builtin.stat:
+    path: /etc/apt/sources.list
+  register: bootstrap_apt_sources_list
+
+- name: Bootstrap - Debian - Zusätzliche APT-Repository-Dateien in /etc/apt/sources.list.d ermitteln
+  ansible.builtin.find:
+    paths: /etc/apt/sources.list.d
+    patterns:
+      - "*.list"
+      - "*.sources"
+    file_type: file
+  register: bootstrap_apt_sources_dir
+
+- name: Bootstrap - Debian - APT-Repositories auf HTTPS umstellen
+  ansible.builtin.replace:
+    path: "{{ item }}"
+    regexp: '^((?:\s*deb(?:-src)?\s+(?:\[[^\]]+\]\s+)?|\s*URIs:\s+|\s+))http://(?!(?:127\.|10\.|172\.(?:1[6-9]|2\d|3[01])\.|192\.168\.|localhost))'
+    replace: '\1https://'
+  loop: "{{ (['/etc/apt/sources.list'] if (bootstrap_apt_sources_list.stat.exists | default(false)) else []) + (bootstrap_apt_sources_dir.files | default([]) | map(attribute='path') | list) }}"
+  register: bootstrap_debian_https_repos
+
+- name: Bootstrap - Debian - APT-Paketcache nach HTTPS-Umstellung aktualisieren
+  ansible.builtin.apt:
+    update_cache: true
+  when: bootstrap_debian_https_repos.changed | default(false)
 
 - name: Bootstrap - Debian - NTP-Paket (systemd-timesyncd) auf Nicht-LXC Hosts installieren
   ansible.builtin.apt:
