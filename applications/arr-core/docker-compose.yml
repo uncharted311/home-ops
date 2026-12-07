@@ -237,7 +237,7 @@ services:
     labels:
       - "autoheal=true"
     depends_on:
-      - "umlautadaptarr"
+      - "umlautadaptarrex"
     environment:
       - TZ=${TZ:-Europe/Berlin}
       - PUID=3006
