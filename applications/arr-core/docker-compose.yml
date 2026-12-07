@@ -293,9 +293,10 @@ services:
       - UMLAUTADAPTARREX_WEBUI_PORT=${UMLAUTADAPTARREX_WEBUI_PORT:-5007}
       - UMLAUTADAPTARREX_PROXY_PORT=${UMLAUTADAPTARREX_PROXY_PORT:-5006}
     expose:
+      - 5007
+    ports:
       - 5005
       - 5006
-      - 5007
     volumes:
       - /opt/docker/umlautadaptarrex/data:/data
     networks:
