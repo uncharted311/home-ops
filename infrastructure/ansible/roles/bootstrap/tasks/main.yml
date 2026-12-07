@@ -1,18 +1,18 @@
 ---
-- name: Python3 & Basis-Tools auf Alpine vorab bereitstellen (Raw-Bootstrap)
+- name: Bootstrap - Alpine - Python3 & Basis-Tools vorab bereitstellen (Raw-Bootstrap)
   ansible.builtin.raw: |
-    if [ -f /etc/alpine-release ] && ( ! command -v python3 >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1 || ! command -v bash >/dev/null 2>&1 ); then
-      apk update && apk add --no-cache python3 sudo curl bash ca-certificates
+    if [ -f /etc/alpine-release ] && ( ! command -v python3 >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1 || ! command -v bash >/dev/null 2>&1 || ! command -v useradd >/dev/null 2>&1 ); then
+      apk update && apk add --no-cache python3 sudo curl bash ca-certificates shadow
     fi
   register: bootstrap_raw_apk
   changed_when: "'OK:' in (bootstrap_raw_apk.stdout | default(''))"
 
-- name: System-Facts einsammeln
+- name: Bootstrap - System-Facts einsammeln
   ansible.builtin.setup:
   tags:
     - always
 
-- name: Ansible remote_tmp Verzeichnis für root sicherstellen
+- name: Bootstrap - Ansible remote_tmp Verzeichnis für root sicherstellen
   ansible.builtin.file:
     path: /root/.ansible/tmp
     state: directory
@@ -22,18 +22,18 @@
   tags:
     - always
 
-- name: System-Hostname automatisch auf ermittelten FQDN angleichen
+- name: Bootstrap - System-Hostname automatisch auf ermittelten FQDN angleichen
   when:
     - (ansible_facts['fqdn'] | default('') | trim) is search('\.')
     - (ansible_facts['fqdn'] | default('') | trim) != 'localhost.localdomain'
   tags:
     - hostname
   block:
-    - name: Ziel-FQDN für System-Hostname setzen
+    - name: Bootstrap - Ziel-FQDN für System-Hostname setzen
       ansible.builtin.set_fact:
         bootstrap_target_fqdn: "{{ ansible_facts['fqdn'] | trim }}"
 
-    - name: System-Hostname (FQDN) in /etc/hostname schreiben
+    - name: Bootstrap - System-Hostname (FQDN) in /etc/hostname schreiben
       ansible.builtin.copy:
         content: "{{ bootstrap_target_fqdn }}\n"
         dest: /etc/hostname
@@ -42,14 +42,14 @@
         mode: "0644"
       register: bootstrap_hostname_file
 
-    - name: Aktuellen Kernel-Hostnamen auslesen
+    - name: Bootstrap - Aktuellen Kernel-Hostnamen auslesen
       ansible.builtin.command:
         cmd: hostname
       register: bootstrap_current_hostname
       changed_when: false
       check_mode: false
 
-    - name: System-Hostname sofort aktiv setzen
+    - name: Bootstrap - System-Hostname sofort aktiv setzen
       ansible.builtin.command:
         cmd: hostname -F /etc/hostname
       register: bootstrap_hostname_applied
@@ -58,26 +58,26 @@
         - (bootstrap_current_hostname.stdout | default('') | trim) != bootstrap_target_fqdn
         - not ansible_check_mode
 
-    - name: System-Hostname in /etc/hosts absichern (Debian/Ubuntu)
+    - name: Bootstrap - Debian - System-Hostname in /etc/hosts absichern
       ansible.builtin.lineinfile:
         path: /etc/hosts
         regexp: '^127\.0\.1\.1\s+'
         line: "127.0.1.1\t{{ bootstrap_target_fqdn }} {{ bootstrap_target_fqdn.split('.')[0] }}"
       when: ansible_facts['os_family'] == "Debian"
 
-    - name: Hostname-Änderung für nachgelagerte Rollen merken
+    - name: Bootstrap - Hostname-Änderung für nachgelagerte Rollen merken
       ansible.builtin.set_fact:
         bootstrap_hostname_changed: "{{ (bootstrap_hostname_file.changed | default(false)) or (bootstrap_hostname_applied.changed | default(false)) }}"
 
-- name: OS-spezifische Pakete & Dienste (Debian/Ubuntu) einrichten
-  ansible.builtin.include_tasks: debian.yml
+- name: Bootstrap - Debian - Sudo vor Benutzeranlage sicherstellen
+  ansible.builtin.apt:
+    name: sudo
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
   when: ansible_facts['os_family'] == "Debian"
 
-- name: OS-spezifische Pakete & Dienste (Alpine) einrichten
-  ansible.builtin.include_tasks: alpine.yml
-  when: ansible_facts['os_family'] == "Alpine"
-
-- name: Admin-User heinrich-adm sicherstellen
+- name: Bootstrap - Admin-User heinrich-adm sicherstellen
   ansible.builtin.user:
     name: "{{ admin_user }}"
     shell: /bin/bash
@@ -86,7 +86,7 @@
     create_home: true
     state: present
 
-- name: Passwordless Sudo für heinrich-adm in sudoers.d hinterlegen
+- name: Bootstrap - Passwordless Sudo für heinrich-adm in sudoers.d hinterlegen
   ansible.builtin.copy:
     dest: "/etc/sudoers.d/{{ admin_user }}"
     content: "{{ admin_user }} ALL=(ALL) NOPASSWD:ALL\n"
@@ -95,7 +95,7 @@
     mode: "0440"
     validate: "visudo -cf %s"
 
-- name: GitHub SSH-Keys für heinrich-adm abrufen
+- name: Bootstrap - GitHub SSH-Keys für heinrich-adm abrufen
   ansible.builtin.uri:
     url: "{{ admin_github_keys_url }}"
     return_content: true
@@ -110,11 +110,11 @@
   check_mode: false
   when: inventory_hostname == ansible_play_hosts[0]
 
-- name: Abgerufene GitHub SSH-Keys für alle Hosts bereitstellen
+- name: Bootstrap - Abgerufene GitHub SSH-Keys für alle Hosts bereitstellen
   ansible.builtin.set_fact:
     bootstrap_github_ssh_keys_result: "{{ hostvars[ansible_play_hosts[0]]['bootstrap_github_ssh_keys'] | default({}) }}"
 
-- name: Warnung ausgeben falls GitHub SSH-Keys nicht abgerufen werden konnten
+- name: Bootstrap - Warnung ausgeben falls GitHub SSH-Keys nicht abgerufen werden konnten
   ansible.builtin.debug:
     msg: >-
       WARNUNG: GitHub SSH-Keys konnten nicht von {{ admin_github_keys_url }} abgerufen werden
@@ -128,7 +128,7 @@
       or (bootstrap_github_ssh_keys_result.content | default('') | trim) | length == 0
       or not (bootstrap_github_ssh_keys_result.content | default('') is search('(ssh-|ecdsa-|sk-)'))
 
-- name: SSH Authorized Keys für heinrich-adm synchronisieren
+- name: Bootstrap - SSH Authorized Keys für heinrich-adm synchronisieren
   ansible.posix.authorized_key:
     user: "{{ admin_user }}"
     state: present
@@ -139,11 +139,19 @@
     - (bootstrap_github_ssh_keys_result.content | default('') | trim) | length > 0
     - bootstrap_github_ssh_keys_result.content | default('') is search('(ssh-|ecdsa-|sk-)')
 
-- name: "Zeitzone setzen auf {{ timezone }}"
+- name: Bootstrap - Debian - OS-spezifische Pakete & Dienste einrichten
+  ansible.builtin.include_tasks: debian.yml
+  when: ansible_facts['os_family'] == "Debian"
+
+- name: Bootstrap - Alpine - OS-spezifische Pakete & Dienste einrichten
+  ansible.builtin.include_tasks: alpine.yml
+  when: ansible_facts['os_family'] == "Alpine"
+
+- name: "Bootstrap - Zeitzone setzen auf {{ timezone }}"
   community.general.timezone:
     name: "{{ timezone }}"
 
-- name: Statische /etc/motd leeren (wird durch fastfetch ersetzt)
+- name: Bootstrap - Statische /etc/motd leeren (wird durch fastfetch ersetzt)
   ansible.builtin.copy:
     content: ""
     dest: /etc/motd
@@ -151,7 +159,7 @@
     group: root
     mode: "0644"
 
-- name: Fastfetch als dynamisches Login-MOTD einrichten
+- name: Bootstrap - Fastfetch als dynamisches Login-MOTD einrichten
   ansible.builtin.copy:
     dest: /etc/profile.d/00-motd.sh
     owner: root
@@ -167,19 +175,19 @@
           ;;
       esac
 
-- name: NFS-Mounts einrichten (falls für Host aktiviert)
+- name: Bootstrap - NFS-Mounts einrichten (falls für Host aktiviert)
   ansible.builtin.include_tasks: nfs.yml
   when: bootstrap_nfs_enabled | bool
   tags:
     - nfs
 
-- name: Statische IPv4/IPv6-Netzwerkkonfiguration einrichten (falls für Host aktiviert)
+- name: Bootstrap - Statische IPv4/IPv6-Netzwerkkonfiguration einrichten (falls für Host aktiviert)
   ansible.builtin.include_tasks: network.yml
   when: bootstrap_network_enabled | bool
   tags:
     - network
 
-- name: Automatischen Wartungs-Neustart einrichten
+- name: Bootstrap - Automatischen Wartungs-Neustart einrichten
   ansible.builtin.include_tasks: auto_reboot.yml
   tags:
     - auto_reboot

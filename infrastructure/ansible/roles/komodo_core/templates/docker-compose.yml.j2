@@ -173,23 +173,6 @@ services:
       - ALL
     logging: *default-logging
 
-  cloudflared:
-    image: cloudflare/cloudflared:{{ cloudflared_version }}
-    container_name: cloudflared
-    restart: unless-stopped
-    command: tunnel --no-autoupdate run --no-tls-verify
-    read_only: true
-    tmpfs:
-      - /tmp
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    environment:
-      - TZ={{ timezone | default('Europe/Berlin') }}
-      - TUNNEL_TOKEN=${CLOUDFLARED_TUNNEL_TOKEN}
-    logging: *default-logging
-
 networks:
     localhost:
         name: localhost

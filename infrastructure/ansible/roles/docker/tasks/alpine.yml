@@ -1,11 +1,11 @@
 ---
-- name: Community-Repository auf Alpine aktivieren
+- name: Docker - Alpine - Community-Repository aktivieren
   ansible.builtin.replace:
     path: /etc/apk/repositories
     regexp: '^#(.*community)$'
     replace: '\1'
 
-- name: Docker, Docker Compose und nftables auf Alpine installieren
+- name: Docker - Alpine - Docker, Docker Compose und nftables installieren
   community.general.apk:
     name:
       - docker
@@ -14,7 +14,7 @@
     state: present
     update_cache: true
 
-- name: Benötigte Kernel-Module für Docker laden
+- name: Docker - Alpine - Benötigte Kernel-Module für Docker laden
   community.general.modprobe:
     name: "{{ item }}"
     state: present
@@ -25,7 +25,7 @@
     - nf_tables
   when: ansible_facts['virtualization_type'] != "lxc"
 
-- name: Sicherstellen dass Docker auf Alpine nach nfsmount startet
+- name: Docker - Alpine - Sicherstellen dass Docker nach nfsmount startet
   ansible.builtin.lineinfile:
     path: /etc/conf.d/docker
     regexp: '^rc_after='
@@ -34,7 +34,7 @@
     - bootstrap_nfs_enabled | default(false) | bool
     - ansible_facts['virtualization_type'] != "lxc"
 
-- name: Boot-Skript für shared Mount-Propagation auf Alpine anlegen
+- name: Docker - Alpine - Boot-Skript für shared Mount-Propagation anlegen
   ansible.builtin.copy:
     dest: /etc/local.d/mount-rshared.start
     content: |
@@ -46,7 +46,7 @@
   register: docker_alpine_rshared_script
   when: ansible_facts['virtualization_type'] != "lxc"
 
-- name: OpenRC local-Dienst für Boot-Skripte aktivieren
+- name: Docker - Alpine - OpenRC local-Dienst für Boot-Skripte aktivieren
   ansible.builtin.service:
     name: local
     enabled: true
@@ -55,7 +55,7 @@
     - ansible_facts['virtualization_type'] != "lxc"
     - not ansible_check_mode
 
-- name: Root-Mount auf Alpine sofort auf rshared umstellen
+- name: Docker - Alpine - Root-Mount sofort auf rshared umstellen
   ansible.builtin.command:
     cmd: /etc/local.d/mount-rshared.start
   changed_when: true
@@ -64,7 +64,7 @@
     - docker_alpine_rshared_script.changed | default(false)
     - not ansible_check_mode
 
-- name: Docker-Dienst in OpenRC aktivieren und starten
+- name: Docker - Alpine - Docker-Dienst in OpenRC aktivieren und starten
   ansible.builtin.service:
     name: docker
     enabled: true

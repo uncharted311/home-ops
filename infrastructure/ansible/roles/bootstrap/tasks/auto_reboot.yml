@@ -1,5 +1,5 @@
 ---
-- name: Benötigte Pakete für Auto-Reboot auf Alpine installieren
+- name: Bootstrap - Alpine - Benötigte Pakete für Auto-Reboot installieren
   community.general.apk:
     name:
       - curl
@@ -7,24 +7,32 @@
     state: present
   when: ansible_facts['os_family'] == 'Alpine'
 
-- name: Cron-Dienst auf Alpine aktivieren und starten
+- name: Bootstrap - Alpine - Cron-Dienst für Auto-Reboot aktivieren und starten
   ansible.builtin.service:
     name: crond
     state: started
     enabled: true
   when: ansible_facts['os_family'] == 'Alpine'
 
-- name: Benötigte Pakete für Auto-Reboot auf Debian/Ubuntu installieren
+- name: Bootstrap - Debian - Curl für Auto-Reboot installieren
   ansible.builtin.apt:
-    name:
-      - curl
-      - needrestart
+    name: curl
     state: present
     update_cache: true
     cache_valid_time: 3600
   when: ansible_facts['os_family'] == 'Debian'
 
-- name: Needrestart auf List-Only stellen (keine automatischen Service-Restarts bei apt)
+- name: Bootstrap - Debian - Needrestart für Kernel-Check auf Nicht-LXC Hosts installieren
+  ansible.builtin.apt:
+    name: needrestart
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when:
+    - ansible_facts['os_family'] == 'Debian'
+    - not (bootstrap_is_lxc | bool)
+
+- name: Bootstrap - Debian - Needrestart auf List-Only stellen (keine automatischen Service-Restarts bei apt)
   ansible.builtin.copy:
     dest: /etc/needrestart/conf.d/99-ansible-list-only.conf
     content: "$nrconf{restart} = 'l';\n"
@@ -33,22 +41,23 @@
     mode: "0644"
   when:
     - ansible_facts['os_family'] == 'Debian'
+    - not (bootstrap_is_lxc | bool)
     - not ansible_check_mode
 
-- name: Paket update-notifier-common auf Ubuntu installieren
+- name: Bootstrap - Debian - Paket update-notifier-common auf Ubuntu installieren
   ansible.builtin.apt:
     name: update-notifier-common
     state: present
   when: ansible_facts['distribution'] == 'Ubuntu'
 
-- name: Cron-Dienst auf Debian/Ubuntu aktivieren und starten
+- name: Bootstrap - Debian - Cron-Dienst für Auto-Reboot aktivieren und starten
   ansible.builtin.service:
     name: cron
     state: started
     enabled: true
   when: ansible_facts['os_family'] == 'Debian'
 
-- name: Umgebungsdatei für Auto-Reboot ausrollen
+- name: Bootstrap - Umgebungsdatei für Auto-Reboot ausrollen
   ansible.builtin.template:
     src: auto-reboot.env.j2
     dest: /etc/auto-reboot.env
@@ -57,7 +66,7 @@
     mode: "0600"
   no_log: true
 
-- name: Zielverzeichnis /usr/local/sbin sicherstellen
+- name: Bootstrap - Zielverzeichnis /usr/local/sbin sicherstellen
   ansible.builtin.file:
     path: /usr/local/sbin
     state: directory
@@ -65,7 +74,7 @@
     group: root
     mode: "0755"
 
-- name: Auto-Reboot-Skript ausrollen
+- name: Bootstrap - Auto-Reboot-Skript ausrollen
   ansible.builtin.template:
     src: auto-reboot.sh.j2
     dest: /usr/local/sbin/auto-reboot.sh
@@ -73,7 +82,7 @@
     group: root
     mode: "0755"
 
-- name: Cronjob für automatischen Neustart (Mo & Do 05:00 Uhr + Zufalls-Delay) einrichten
+- name: Bootstrap - Cronjob für automatischen Neustart (Mo & Do 05:00 Uhr + Zufalls-Delay) einrichten
   ansible.builtin.cron:
     name: "Automated maintenance reboot check"
     user: root

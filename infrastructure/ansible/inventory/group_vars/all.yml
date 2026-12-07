@@ -8,14 +8,13 @@ timezone: "Europe/Berlin"
 fastfetch_version: "2.72.0"
 # renovate: datasource=docker depName=ghcr.io/moghtech/komodo-core
 komodo_version: "2.3.4"
-# renovate: datasource=github-releases depName=cloudflare/cloudflared
-cloudflared_version: "2026.12.0"
 # renovate: datasource=github-releases depName=getsops/sops
 sops_version: "3.13.3"
 
-# devsec.hardening SSH-Vorgaben
-ssh_permit_root_login: "no"
-ssh_password_authentication: "no"
+# devsec.hardening SSH-Vorgaben (root_ssh_key: true pro Host in hosts.yml erlaubt Root-SSH ausschließlich per Key; Default: deaktiviert)
+root_ssh_key: false
+ssh_permit_root_login: "{{ 'without-password' if (root_ssh_key | default(false) | bool) else 'no' }}"
+ssh_server_password_login: false
 ssh_allow_agent_forwarding: "no"
 ssh_allow_tcp_forwarding: "local"
 sftp_enabled: true

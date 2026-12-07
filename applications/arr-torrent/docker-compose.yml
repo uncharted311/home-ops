@@ -1,0 +1,273 @@
+services:
+
+  # Nginx Reverse Proxy - https://github.com/nginx/nginx
+  nginx:
+    image: nginx:1.31.9-alpine
+    container_name: nginx
+    depends_on:
+      certbot:
+        condition: service_healthy
+    labels:
+      - "autoheal=true"
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
+      - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME
+      - SECRET_DOMAIN=${SECRET_DOMAIN:-}
+      - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
+    volumes:
+      - /opt/docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - /opt/docker/nginx/templates:/etc/nginx/templates:ro
+      - /opt/docker/nginx/includes:/etc/nginx/includes:ro
+      - /opt/docker/certbot/certs:/etc/letsencrypt:ro
+    ports:
+      - "80:80"
+      - "443:443"
+    networks:
+      - arr_network
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+      - /var/run
+      - /etc/nginx/conf.d
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - CHOWN
+      - SETUID
+      - SETGID
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/healthz || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    logging: &default-logging # default logging
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+  # Certbot - https://github.com/cloudflare/certbot-dns-cloudflare
+  certbot:
+    image: certbot/dns-cloudflare:v5.10.0
+    container_name: certbot
+    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
+      - CERT_NAME=${SECRET_CERT_NAME:-}
+      - SECRET_DOMAIN=${SECRET_DOMAIN:-}
+      - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
+      - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL:-}
+      - SECRET_CLOUDFLARE_API_TOKEN=${SECRET_CLOUDFLARE_API_TOKEN:-}
+      - SECRET_CERT_DOMAINS=srv.${SECRET_DOMAIN:-},*.srv.${SECRET_DOMAIN:-}
+    volumes:
+      - /opt/docker/certbot/certs:/etc/letsencrypt
+      - /opt/docker/certbot/certbot-entrypoint.sh:/entrypoint.sh:ro
+    networks:
+      - arr_network
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/log/letsencrypt
+      - /var/lib/letsencrypt
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD-SHELL", "openssl x509 -checkend 604800 -noout -in /etc/letsencrypt/live/${SECRET_CERT_NAME:-}/fullchain.pem || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+  # qBittorrent - Torrent Downloader mit WireGuard VPN
+  qbittorrent:
+    image: ghcr.io/hotio/qbittorrent:release-v5.3.0
+    container_name: qbittorrent
+    security_opt:
+      - no-new-privileges:true
+    cap_add:
+      - NET_ADMIN
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
+      - PUID=3006
+      - PGID=3006
+      - UMASK=002
+      - WEBUI_PORTS=8080/tcp
+      - LIBTORRENT=v1
+      - VPN_ENABLED=true
+      - VPN_CONF=wg0
+      - VPN_PROVIDER=proton
+      - VPN_LAN_NETWORK=172.16.0.0/16,172.17.0.0/16
+      - VPN_LAN_LEAK_ENABLE=false
+      - VPN_EXPOSE_PORTS_ON_LAN=8080/tcp
+      - VPN_AUTO_PORT_FORWARD=true
+      - VPN_HEALTHCHECK_ENABLED=false
+      - VPN_NAMESERVERS=1.1.1.1
+      - PRIVOXY_ENABLED=false
+      - UNBOUND_ENABLED=false
+    expose:
+      - 8080 # qBittorrent WebUI
+    networks:
+      - arr_network
+    volumes:
+      - /opt/docker/qbit:/config
+      - /mnt/data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "bash", "-c", "curl -f http://localhost:8080/api/v2/app/version && ping -c1 1.1.1.1"]
+      interval: 1m
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 1280M
+
+  # Qbit Torrent WebUI - Automation
+  qui:
+    image: ghcr.io/autobrr/qui:v1.37.0
+    container_name: qui
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    labels:
+      - "autoheal=true"
+    volumes:
+      - /opt/docker/qui:/config
+      - /mnt/data:/data
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
+      - PUID=3006
+      - PGID=3006
+    expose:
+      - 7476
+    networks:
+      - arr_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7476/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+
+  cross-seed:
+    image: ghcr.io/cross-seed/cross-seed:6.13.9
+    container_name: cross-seed
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    command: daemon
+    user: "3006:3006"
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
+      - PUID=3006
+      - PGID=3006
+    volumes:
+      - /opt/docker/cross-seed:/config
+      - /mnt/data:/data
+    expose:
+      - 2468
+    networks:
+      - arr_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:2468/api/ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  # Torrent And RSS Automation
+  autobrr:
+    image: ghcr.io/autobrr/autobrr:v1.92.0
+    container_name: autobrr
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    labels:
+      - "autoheal=true"
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
+      - PUID=3006
+      - PGID=3006
+    volumes:
+      - /opt/docker/autobrr:/config
+    expose:
+      - 7474
+    networks:
+      - arr_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7474/api/healthz/liveness"]
+      interval: 1m
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  auto-heal:
+    image: willfarrell/autoheal:1.2.0
+    container_name: auto-heal
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+      AUTOHEAL_CONTAINER_LABEL: autoheal
+      AUTOHEAL_INTERVAL: 60
+      AUTOHEAL_START_PERIOD: 300
+      AUTOHEAL_DEFAULT_STOP_TIMEOUT: 30
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - arr_network
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+
+networks:
+  arr_network:
+    name: arr_network
+    external: false

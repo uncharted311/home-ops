@@ -1,5 +1,5 @@
 ---
-- name: Persistente Komodo- und Stack-Verzeichnisse anlegen
+- name: Komodo Periphery - Persistente Komodo- und Stack-Verzeichnisse anlegen
   ansible.builtin.file:
     path: "{{ item }}"
     state: directory
@@ -10,7 +10,7 @@
     - "{{ komodo_base_dir }}"
     - "/opt/docker"
 
-- name: Optionale Stack-Verzeichnisse auf dem Host anlegen
+- name: Komodo Periphery - Optionale Stack-Verzeichnisse auf dem Host anlegen
   ansible.builtin.file:
     path: "{{ item.path }}"
     state: directory
@@ -19,13 +19,13 @@
     mode: "{{ item.mode | default('0755') }}"
   loop: "{{ komodo_periphery_stack_directories | default([]) }}"
 
-- name: Paket age auf Alpine installieren
+- name: Komodo Periphery - Alpine - Paket age installieren
   community.general.apk:
     name: age
     state: present
   when: ansible_facts['os_family'] == "Alpine"
 
-- name: Paket age auf Debian/Ubuntu installieren
+- name: Komodo Periphery - Debian - Paket age installieren
   ansible.builtin.apt:
     name: age
     state: present
@@ -33,7 +33,7 @@
     cache_valid_time: 3600
   when: ansible_facts['os_family'] == "Debian"
 
-- name: Installierte SOPS-Version prüfen
+- name: Komodo Periphery - Installierte SOPS-Version prüfen
   ansible.builtin.command:
     cmd: /usr/local/bin/sops --version
   register: komodo_periphery_sops_check
@@ -41,7 +41,7 @@
   failed_when: false
   check_mode: false
 
-- name: Statisches SOPS-Binary installieren
+- name: Komodo Periphery - Statisches SOPS-Binary installieren
   ansible.builtin.get_url:
     url: "https://github.com/getsops/sops/releases/download/v{{ sops_version }}/sops-v{{ sops_version }}.linux.{{ 'arm64' if ansible_facts['architecture'] == 'aarch64' else 'amd64' }}"
     dest: /usr/local/bin/sops
@@ -50,7 +50,7 @@
     mode: "0755"
   when: sops_version not in (komodo_periphery_sops_check.stdout | default(''))
 
-- name: Verzeichnis für host-spezifischen Age-Key anlegen
+- name: Komodo Periphery - Verzeichnis für host-spezifischen Age-Key anlegen
   ansible.builtin.file:
     path: /etc/sops/age
     state: directory
@@ -58,24 +58,24 @@
     group: root
     mode: "0700"
 
-- name: Host-spezifischen Age-Key erzeugen (falls nicht vorhanden)
+- name: Komodo Periphery - Host-spezifischen Age-Key erzeugen (falls nicht vorhanden)
   ansible.builtin.command:
     cmd: age-keygen -o /etc/sops/age/keys.txt
     creates: /etc/sops/age/keys.txt
 
-- name: Berechtigungen für Host-Age-Key sicherstellen
+- name: Komodo Periphery - Berechtigungen für Host-Age-Key sicherstellen
   ansible.builtin.file:
     path: /etc/sops/age/keys.txt
     owner: root
     group: root
     mode: "0600"
 
-- name: Prüfen ob Host-Age-Key vorhanden ist
+- name: Komodo Periphery - Prüfen ob Host-Age-Key vorhanden ist
   ansible.builtin.stat:
     path: /etc/sops/age/keys.txt
   register: komodo_periphery_age_key_stat
 
-- name: Public Key des Hosts auslesen
+- name: Komodo Periphery - Public Key des Hosts auslesen
   ansible.builtin.command:
     cmd: age-keygen -y /etc/sops/age/keys.txt
   register: komodo_periphery_age_public_key
@@ -83,12 +83,12 @@
   check_mode: false
   when: komodo_periphery_age_key_stat.stat.exists | default(false)
 
-- name: Host-Age-Public-Key für .sops.yaml anzeigen
+- name: Komodo Periphery - Host-Age-Public-Key für .sops.yaml anzeigen
   ansible.builtin.debug:
     msg: "{{ inventory_hostname }} -> {{ komodo_periphery_age_public_key.stdout }}"
   when: (komodo_periphery_age_public_key.stdout | default('') | length) > 0
 
-- name: Docker Compose Datei für Komodo Periphery ausrollen
+- name: Komodo Periphery - docker-compose.yml ausrollen
   ansible.builtin.template:
     src: docker-compose.yml.j2
     dest: "{{ komodo_base_dir }}/docker-compose.yml"
@@ -96,7 +96,7 @@
     group: root
     mode: "0644"
 
-- name: Komodo Periphery Stack starten und aktuell halten
+- name: Komodo Periphery - Stack starten und aktuell halten
   ansible.builtin.command:
     cmd: docker compose up -d --remove-orphans
     chdir: "{{ komodo_base_dir }}"

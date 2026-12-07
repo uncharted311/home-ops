@@ -1,0 +1,25 @@
+---
+# NFS-Mount für Medien & Hardlinks (gleicher Export wie arr-usenet / arr-torrent)
+bootstrap_nfs_enabled: true
+bootstrap_nfs_mounts:
+  - src: "172.16.10.5:/mnt/hddstore/media"
+    path: "/mnt/data"
+    fstype: "nfs"
+
+# Persistente App-Verzeichnisse mit PUID/PGID 3006
+komodo_periphery_stack_directories:
+  - path: "/opt/docker/radarr/config"
+    owner: "3006"
+    group: "3006"
+  - path: "/opt/docker/radarr-list/config"
+    owner: "3006"
+    group: "3006"
+  - path: "/opt/docker/sonarr/config"
+    owner: "3006"
+    group: "3006"
+  - path: "/opt/docker/prowlarr/data"
+    owner: "3006"
+    group: "3006"
+  - path: "/opt/docker/mediathekarr"
+    owner: "3006"
+    group: "3006"

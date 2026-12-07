@@ -1,11 +1,11 @@
 ---
-- name: Alpine Community-Repository aktivieren
+- name: Bootstrap - Alpine - Community-Repository aktivieren
   ansible.builtin.replace:
     path: /etc/apk/repositories
     regexp: '^#(.*community)$'
     replace: '\1'
 
-- name: Basis-Pakete, fastfetch & btop auf Alpine installieren
+- name: Bootstrap - Alpine - Basis-Pakete, fastfetch & btop installieren
   community.general.apk:
     name:
       - curl
@@ -17,19 +17,19 @@
     state: present
     update_cache: true
 
-- name: NTP (chrony) auf Nicht-LXC Alpine-Hosts installieren
+- name: Bootstrap - Alpine - NTP (chrony) auf Nicht-LXC Hosts installieren
   community.general.apk:
     name: chrony
     state: present
   when: not (bootstrap_is_lxc | bool)
 
-- name: Prometheus Node Exporter auf Nicht-LXC Alpine-Hosts installieren
+- name: Bootstrap - Alpine - Prometheus Node Exporter auf Nicht-LXC Hosts installieren
   community.general.apk:
     name: prometheus-node-exporter
     state: present
   when: bootstrap_node_exporter_enabled | bool
 
-- name: QEMU Guest Agent auf Alpine VM installieren (Proxmox-VM)
+- name: Bootstrap - Alpine - QEMU Guest Agent auf Proxmox-VM installieren
   community.general.apk:
     name: qemu-guest-agent
     state: present
@@ -37,7 +37,7 @@
     - bootstrap_proxmox_guest | bool
     - not (bootstrap_is_lxc | bool)
 
-- name: QEMU Guest Agent auf Alpine VM aktivieren und starten (Proxmox-VM)
+- name: Bootstrap - Alpine - QEMU Guest Agent auf Proxmox-VM aktivieren und starten
   ansible.builtin.service:
     name: qemu-guest-agent
     enabled: true
@@ -47,27 +47,27 @@
     - not (bootstrap_is_lxc | bool)
     - not ansible_check_mode
 
-- name: QEMU Guest Agent auf Nicht-Proxmox-Hosts entfernen (Alpine)
+- name: Bootstrap - Alpine - QEMU Guest Agent auf Nicht-Proxmox-Hosts entfernen
   community.general.apk:
     name: qemu-guest-agent
     state: absent
   when: not (bootstrap_proxmox_guest | bool)
 
-- name: NTP-Zeitsynchronisation (chronyd) auf Alpine aktivieren
+- name: Bootstrap - Alpine - NTP-Zeitsynchronisation (chronyd) aktivieren
   ansible.builtin.service:
     name: chronyd
     enabled: true
     state: started
   when: not (bootstrap_is_lxc | bool)
 
-- name: Prometheus Node Exporter auf Alpine aktivieren und starten
+- name: Bootstrap - Alpine - Prometheus Node Exporter aktivieren und starten
   ansible.builtin.service:
     name: node-exporter
     enabled: true
     state: started
   when: bootstrap_node_exporter_enabled | bool
 
-- name: Sysctl Kernel-Härtung auf Alpine anwenden
+- name: Bootstrap - Alpine - Sysctl Kernel-Härtung anwenden
   ansible.posix.sysctl:
     name: "{{ item.key }}"
     value: "{{ item.value }}"
@@ -77,7 +77,7 @@
   loop: "{{ custom_sysctl_settings | dict2items }}"
   when: not (bootstrap_is_lxc | bool)
 
-- name: IP-Forwarding für Docker-Hosts auf Alpine aktivieren
+- name: Bootstrap - Alpine - IP-Forwarding für Docker-Hosts aktivieren
   ansible.posix.sysctl:
     name: "{{ item.key }}"
     value: "{{ item.value }}"
@@ -89,13 +89,13 @@
     - "'docker_hosts' in group_names"
     - not (bootstrap_is_lxc | bool)
 
-- name: Prüfen ob Kernel-Module zum laufenden Kernel passen
+- name: Bootstrap - Alpine - Prüfen ob Kernel-Module zum laufenden Kernel passen
   ansible.builtin.stat:
     path: "/lib/modules/{{ ansible_facts['kernel'] }}"
   register: bootstrap_kernel_modules_dir
   when: not (bootstrap_is_lxc | bool)
 
-- name: Reboot-Bedarf nach Kernel-Upgrade vormerken (Alpine)
+- name: Bootstrap - Alpine - Reboot-Bedarf nach Kernel-Upgrade vormerken
   ansible.builtin.set_fact:
     bootstrap_reboot_required: true
   when:

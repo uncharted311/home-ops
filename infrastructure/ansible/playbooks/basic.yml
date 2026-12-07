@@ -23,6 +23,7 @@
             + (['-i', ansible_ssh_private_key_file] if (ansible_ssh_private_key_file | default('') | length > 0) else [])
           }}
         auth_admin_secret_value: "{{ ansible_password | default(admin_ssh_password | default('')) }}"
+        auth_unreachable_regex: "(?i)(no route to host|connection timed out|operation timed out|connection refused|network is unreachable|could not resolve hostname|name or service not known|connection reset by peer|kex_exchange_identification)"
       no_log: true
 
     - name: SSH-Login mit Admin-User per SSH-Key prüfen
@@ -71,7 +72,13 @@
         auth_method: >-
           {{
             'admin_key' if (auth_check_admin_key.rc | default(1)) == 0
-            else ('admin_secret' if (auth_check_admin_secret.rc | default(1)) == 0 else 'failed')
+            else (
+              'admin_secret' if (auth_check_admin_secret.rc | default(1)) == 0
+              else (
+                'unreachable' if ((auth_check_admin_key.stderr | default('')) is search(auth_unreachable_regex))
+                else 'failed'
+              )
+            )
           }}
 
     - name: Hosts ohne funktionierenden Admin-User-Zugang ermitteln
@@ -94,7 +101,7 @@
           Bei folgenden Hosts ist der SSH-Login als '{{ admin_user }}'
           (SSH-Key / Secret) fehlgeschlagen:
           {% for h in auth_failed_admin_hosts %}
-          - {{ h }} ({{ hostvars[h].ansible_host | default(h) }})
+          - {{ h }} ({{ hostvars[h].ansible_host | default(h) }}): {{ hostvars[h]['auth_check_admin_key']['stderr'] | default('Fehler') | trim | split('\n') | last }}
           {% endfor %}
           Soll stattdessen ein SSH-Key-Login als 'root' probiert werden? [J/n]
       register: auth_try_root_key_choice
@@ -131,6 +138,15 @@
         - auth_method == 'failed'
         - (auth_check_root_key.rc | default(1)) == 0
 
+    - name: Netzwerkfehler beim root SSH-Key-Test als nicht erreichbar markieren
+      ansible.builtin.set_fact:
+        auth_method: "unreachable"
+      when:
+        - auth_method == 'failed'
+        - auth_try_root_key | default(false) | bool
+        - (auth_check_root_key.rc | default(1)) != 0
+        - (auth_check_root_key.stderr | default('')) is search(auth_unreachable_regex)
+
     - name: Hosts ermitteln für die ein root-Passwort benötigt wird
       ansible.builtin.set_fact:
         auth_root_password_hosts: >-
@@ -148,7 +164,9 @@
         echo: false
         prompt: |
 
-          SSH-Key-Login fehlgeschlagen. Root-Passwort für '{{ item }}' ({{ hostvars[item].ansible_host | default(item) }}) eingeben (leer lassen zum Überspringen)
+          {% set diag = hostvars[item]['auth_check_root_key']['stderr'] | default(hostvars[item]['auth_check_admin_key']['stderr'] | default('')) | trim | split('\n') | last %}
+          SSH-Key-Login fehlgeschlagen ({{ diag | default('unbekannter Fehler', true) }}).
+          Root-Passwort für '{{ item }}' ({{ hostvars[item].ansible_host | default(item) }}) eingeben (leer lassen zum Überspringen)
       loop: "{{ auth_root_password_hosts }}"
       register: auth_root_pw_prompts
       run_once: true # noqa: run-once[task]
@@ -205,29 +223,49 @@
         - auth_method == 'failed'
         - (auth_check_root_pw.rc | default(1)) == 0
 
+    - name: Grund für fehlgeschlagenen SSH-Zugang festhalten
+      ansible.builtin.set_fact:
+        auth_skip_reason: >-
+          {{
+            auth_check_root_pw.stderr | default('') | trim
+            if (auth_entered_root_password | default('') | length) > 0
+            else (
+              auth_check_root_key.stderr | default('') | trim
+              if (auth_try_root_key | default(false) | bool and ((auth_check_root_key.stderr | default('') | trim) | length) > 0)
+              else (auth_check_admin_key.stderr | default('kein gültiger SSH-Zugang') | trim)
+            )
+          }}
+      when: auth_method in ['failed', 'unreachable']
+
     - name: Nicht erreichbare oder übersprungene Hosts melden
       ansible.builtin.debug:
-        msg: "WARNUNG: Host '{{ inventory_hostname }}' ({{ auth_target_host }}) wird übersprungen (kein gültiger SSH-Zugang)."
-      when: auth_method == 'failed'
+        msg: "WARNUNG: Host '{{ inventory_hostname }}' ({{ auth_target_host }}) wird übersprungen ({{ auth_skip_reason }})."
+      when: auth_method in ['failed', 'unreachable']
 
     - name: Erreichbare Hosts mit effektiven Zugangsdaten für Folge-Plays registrieren
       ansible.builtin.add_host:
-        name: "{{ inventory_hostname }}"
+        name: "{{ item }}"
         groups:
           - bootstrap_ready_hosts
-        ansible_user: "{{ admin_user if auth_method in ['admin_key', 'admin_secret'] else 'root' }}"
-        ansible_become: "{{ auth_method in ['admin_key', 'admin_secret'] }}"
+        ansible_user: "{{ admin_user if hostvars[item]['auth_method'] in ['admin_key', 'admin_secret'] else 'root' }}"
+        ansible_become: "{{ hostvars[item]['auth_method'] in ['admin_key', 'admin_secret'] }}"
         ansible_password: >-
           {{
-            auth_admin_secret_value if auth_method == 'admin_secret'
-            else (auth_entered_root_password if auth_method == 'root_password' else omit)
+            hostvars[item]['auth_admin_secret_value']
+            if hostvars[item]['auth_method'] == 'admin_secret'
+            else (
+              hostvars[item]['auth_entered_root_password']
+              if hostvars[item]['auth_method'] == 'root_password'
+              else omit
+            )
           }}
-        ansible_become_password: "{{ auth_admin_secret_value if auth_method == 'admin_secret' else omit }}"
-        bootstrap_bootstrapped_as_root: "{{ auth_method in ['root_key', 'root_password'] }}"
-        auth_initial_method: "{{ auth_method }}"
+        ansible_become_password: "{{ hostvars[item]['auth_admin_secret_value'] if hostvars[item]['auth_method'] == 'admin_secret' else omit }}"
+        bootstrap_bootstrapped_as_root: "{{ hostvars[item]['auth_method'] in ['root_key', 'root_password'] }}"
+        auth_initial_method: "{{ hostvars[item]['auth_method'] }}"
+      loop: "{{ ansible_play_hosts }}"
       no_log: true
       changed_when: false
-      when: auth_method != 'failed'
+      when: (hostvars[item]['auth_method'] | default('failed')) not in ['failed', 'unreachable']
 
 - name: Default-Setup für alle Linux-Hosts
   hosts: bootstrap_ready_hosts
@@ -274,6 +312,7 @@
       ansible.builtin.command:
         argv: "{{ auth_ssh_key_argv + [admin_user ~ '@' ~ auth_target_host, 'true'] }}"
       delegate_to: localhost
+      become: false
       register: auth_verify_new_admin_key
       changed_when: false
       failed_when: false
@@ -296,12 +335,8 @@
         - not ansible_check_mode
         - (auth_verify_new_admin_key.rc | default(1)) == 0
 
-    - name: SSH-Verbindung für Benutzerwechsel zurücksetzen
+    - name: SSH-Verbindungen vor SSH-Hardening zurücksetzen
       ansible.builtin.meta: reset_connection
-      when:
-        - bootstrap_bootstrapped_as_root | default(false) | bool
-        - not ansible_check_mode
-        - (auth_verify_new_admin_key.rc | default(1)) == 0
 
     - name: Sicherheitsprüfung für SSH-Hardening auswerten
       ansible.builtin.set_fact:
@@ -444,3 +479,16 @@
       when:
         - not ansible_check_mode
         - inventory_hostname in ((bootstrap_reboot_selected | default('')) | string).split(',')
+
+- name: Abschlussbericht zu übersprungenen Hosts anzeigen
+  hosts: linux
+  become: false
+  gather_facts: false
+  tags:
+    - always
+  tasks:
+    - name: Übersprungene Hosts am Laufende zusammenfassen
+      ansible.builtin.debug:
+        msg: "HINWEIS: '{{ item }}' ({{ hostvars[item].auth_target_host | default(item) }}) wurde übersprungen: {{ hostvars[item].auth_skip_reason | default('kein gültiger SSH-Zugang') }}"
+      loop: "{{ ansible_play_hosts | select('in', ansible_play_hosts | map('extract', hostvars) | selectattr('auth_method', 'in', ['failed', 'unreachable']) | map(attribute='inventory_hostname') | list) | list }}"
+      run_once: true # noqa: run-once[task]

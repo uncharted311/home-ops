@@ -1,0 +1,468 @@
+services:
+
+  # Nginx Reverse Proxy - https://github.com/nginx/nginx
+  nginx:
+    image: nginx:1.31.9-alpine
+    container_name: nginx
+    depends_on:
+      certbot:
+        condition: service_healthy
+    labels:
+      - "autoheal=true"
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
+      - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME
+      - SECRET_DOMAIN=${SECRET_DOMAIN:-}
+      - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
+    volumes:
+      - /opt/docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - /opt/docker/nginx/templates:/etc/nginx/templates:ro
+      - /opt/docker/nginx/includes:/etc/nginx/includes:ro
+      - /opt/docker/certbot/certs:/etc/letsencrypt:ro
+    ports:
+      - "80:80"
+      - "443:443"
+    networks:
+      - arr_network
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+      - /var/run
+      - /etc/nginx/conf.d
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - CHOWN
+      - SETUID
+      - SETGID
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/healthz || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    logging: &default-logging # default logging
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+  # Certbot - https://github.com/cloudflare/certbot-dns-cloudflare
+  certbot:
+    image: certbot/dns-cloudflare:v5.10.0
+    container_name: certbot
+    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
+      - CERT_NAME=${SECRET_CERT_NAME:-}
+      - SECRET_DOMAIN=${SECRET_DOMAIN:-}
+      - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
+      - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL:-}
+      - SECRET_CLOUDFLARE_API_TOKEN=${SECRET_CLOUDFLARE_API_TOKEN:-}
+      - SECRET_CERT_DOMAINS=srv.${SECRET_DOMAIN:-},*.srv.${SECRET_DOMAIN:-}
+    volumes:
+      - /opt/docker/certbot/certs:/etc/letsencrypt
+      - /opt/docker/certbot/certbot-entrypoint.sh:/entrypoint.sh:ro
+    networks:
+      - arr_network
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/log/letsencrypt
+      - /var/lib/letsencrypt
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD-SHELL", "openssl x509 -checkend 604800 -noout -in /etc/letsencrypt/live/${SECRET_CERT_NAME:-}/fullchain.pem || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+  # Seerr - https://github.com/seerr-team/seerr
+  seerr:
+    image: ghcr.io/seerr-team/seerr:v3.5.2
+    container_name: seerr
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    labels:
+      - "autoheal=true"
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
+      - LOG_LEVEL=info
+      - PORT=5055
+    expose:
+      - 5055
+    networks:
+      - arr_network
+    volumes:
+      - /opt/docker/seerr/config:/app/config
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:5055/health"]
+      interval: 1m
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  # Radarr - https://hub.docker.com/r/linuxserver/radarr
+  radarr:
+    image: lscr.io/linuxserver/radarr:version-7.0.3.10918
+    container_name: radarr
+    security_opt:
+      - no-new-privileges:true
+    labels:
+      - "autoheal=true"
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
+      - PUID=3006
+      - PGID=3006
+      - UMASK=002
+    volumes:
+      - /opt/docker/radarr/config:/config
+      - /mnt/data:/data
+    expose:
+      - 7878
+    networks:
+      - arr_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7878/health"]
+      interval: 1m
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  # Radarr-List - https://hub.docker.com/r/linuxserver/radarr
+  radarr-list:
+    image: lscr.io/linuxserver/radarr:version-7.0.3.10918
+    container_name: radarr-list
+    security_opt:
+      - no-new-privileges:true
+    labels:
+      - "autoheal=true"
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
+      - PUID=3006
+      - PGID=3006
+      - UMASK=002
+    volumes:
+      - /opt/docker/radarr-list/config:/config
+      - /mnt/data:/data
+    expose:
+      - 7878
+    networks:
+      - arr_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7878/health"]
+      interval: 1m
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  # Sonarr - https://hub.docker.com/r/linuxserver/sonarr
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:version-4.0.20.3014
+    container_name: sonarr
+    security_opt:
+      - no-new-privileges:true
+    labels:
+      - "autoheal=true"
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
+      - PUID=3006
+      - PGID=3006
+      - UMASK=002
+    volumes:
+      - /opt/docker/sonarr/config:/config
+      - /mnt/data:/data
+    expose:
+      - 8989
+    networks:
+      - arr_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8989/health"]
+      interval: 1m
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  # Prowlarr - Indexer Management - https://github.com/Prowlarr/Prowlarr
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:version-3.0.2.5780
+    container_name: prowlarr
+    security_opt:
+      - no-new-privileges:true
+    labels:
+      - "autoheal=true"
+    depends_on:
+      - "umlautadaptarr"
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
+      - PUID=3006
+      - PGID=3006
+    volumes:
+      - /opt/docker/prowlarr/data:/config
+    expose:
+      - 9696
+    networks:
+      - arr_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9696/health"]
+      interval: 1m
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+
+  # Clonarr - Sync, build and manage quality profiles and custom formats for Radarr and Sonarr
+  clonarr:
+    container_name: clonarr
+    image: ghcr.io/prophetse7en/clonarr:v3.6.0
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
+      - PORT=6060
+    volumes:
+      - /opt/docker/clonarr/config:/config
+    expose:
+      - 6060
+    networks:
+      - arr_network
+    restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  # MediathekArr - Indexer & Downloader for Mediathek Content
+  mediathekarr:
+    image: pcjones/mediathekarr:beta
+    container_name: mediathekarr
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
+      - PUID=3006
+      - PGID=3006
+      - DOWNLOAD_INCOMPLETE_PATH=/data/mediathek/incomplete
+      - DOWNLOAD_COMPLETE_PATH=/data/mediathek/complete
+    volumes:
+      - /opt/docker/mediathekarr:/app/config
+      - /mnt/data/mediathek:/data/mediathek
+    expose:
+      - 5007
+    networks:
+      - arr_network
+    restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  # UmlautadaptarrEX - https://github.com/xpsony/UmlautAdaptarrEX
+  umlautadaptarrex:
+    image: lexfi/umlautadaptarrex:1.5.2
+    container_name: umlautadaptarrex
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
+      - UMLAUTADAPTARREX_LEGACYAPI_PORT=${UMLAUTADAPTARREX_LEGACYAPI_PORT:-5005}
+      - UMLAUTADAPTARREX_WEBUI_PORT=${UMLAUTADAPTARREX_WEBUI_PORT:-5007}
+      - UMLAUTADAPTARREX_PROXY_PORT=${UMLAUTADAPTARREX_PROXY_PORT:-5006}
+    expose:
+      - 5005
+      - 5006
+      - 5007
+    volumes:
+      - /opt/docker/umlautadaptarrex/data:/data
+    networks:
+      - arr_network
+    restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+
+  # Episeerr - https://github.com/vansmak/episeerr
+  episeerr:
+    image: vansmak/episeerr:4.1.2
+    container_name: episeerr
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    depends_on:
+      - "sonarr"
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
+      - SONARR_URL=http://sonarr:8989
+      - SONARR_API_KEY=${SONARR_API_KEY:-}
+      - TMDB_API_KEY=${TMDB_API_KEY:-}
+      - JELLYSEERR_URL=http://seerr:5055
+      - JELLYSEERR_API_KEY=${JELLYSEERR_API_KEY:-}
+      - JELLYFIN_URL=https://jellyfin.srv.seifert.dev:8920
+      - JELLYFIN_API_KEY=${EPISEERR_JELLYFIN_API_KEY:-}
+      - JELLYFIN_USER_ID=
+      - CUSTOMAPP_URL=https://sabnzbd.srv.${SECRET_DOMAIN:-}
+      - CUSTOMAPP_NAME=SABNZBD
+      - CUSTOMAPP_ICON=fas fa-cog
+    volumes:
+      - /opt/docker/episeerr/config:/app/config
+      - /opt/docker/episeerr/logs:/app/logs
+      - /opt/docker/episeerr/data:/app/data
+      - /opt/docker/episeerr/temp:/app/temp
+    expose:
+      - 5002
+    networks:
+      - arr_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:5002/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+
+  flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:v3.5.2
+    container_name: flaresolverr
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - TIMEZONE=Europe/Berlin
+    networks:
+      - arr_network
+    expose:
+      - 8191
+    restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+
+  # Crowdsec AppSec for arr-core
+  crowdsec:
+    image: crowdsecurity/crowdsec:v1.8.2
+    container_name: crowdsec
+    networks:
+      - arr_network
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+      ENROLL_TAGS: docker
+      GID: "1000"
+      DISABLE_LOCAL_API: true
+      LOCAL_API_URL: ${CROWDSEC_LAPI_URL:-}
+      AGENT_USERNAME: ${CROWDSEC_LAPI_USERNAME:-}
+      AGENT_PASSWORD: ${CROWDSEC_LAPI_KEY:-}
+      COLLECTIONS: crowdsecurity/linux crowdsecurity/nginx crowdsecurity/base-http-scenarios LePresidente/jellyseerr
+      PARSERS: crowdsecurity/whitelists
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /opt/docker/crowdsec/acquis.d:/etc/crowdsec/acquis.d
+      - /opt/docker/crowdsec/data:/var/lib/crowdsec/data
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  auto-heal:
+    image: willfarrell/autoheal:1.2.0
+    container_name: auto-heal
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+      AUTOHEAL_CONTAINER_LABEL: autoheal
+      AUTOHEAL_INTERVAL: 60
+      AUTOHEAL_START_PERIOD: 300
+      AUTOHEAL_DEFAULT_STOP_TIMEOUT: 30
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - arr_network
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+
+networks:
+  arr_network:
+    name: arr_network
+    external: false

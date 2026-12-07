@@ -1,13 +1,13 @@
 ---
-- name: Docker auf Debian/Ubuntu installieren
+- name: Docker - Debian - Docker installieren
   ansible.builtin.include_tasks: debian.yml
   when: ansible_facts['os_family'] == "Debian"
 
-- name: Docker auf Alpine installieren
+- name: Docker - Alpine - Docker installieren
   ansible.builtin.include_tasks: alpine.yml
   when: ansible_facts['os_family'] == "Alpine"
 
-- name: Verzeichnis /etc/docker sicherstellen
+- name: Docker - Verzeichnis /etc/docker sicherstellen
   ansible.builtin.file:
     path: /etc/docker
     state: directory
@@ -15,25 +15,25 @@
     group: root
     mode: "0755"
 
-- name: Docker-Gruppe sicherstellen
+- name: Docker - Gruppe docker sicherstellen
   ansible.builtin.group:
     name: docker
     state: present
 
-- name: Prüfen ob Gruppe docker bereits im System existiert
+- name: Docker - Prüfen ob Gruppe docker bereits im System existiert
   ansible.builtin.getent:
     database: group
     key: docker
     fail_key: false
 
-- name: Admin-User zur Docker-Gruppe hinzufügen
+- name: Docker - Admin-User zur Gruppe docker hinzufügen
   ansible.builtin.user:
     name: "{{ admin_user }}"
     groups: docker
     append: true
   when: not ansible_check_mode or (ansible_facts['getent_group']['docker'] | default(none) is not none)
 
-- name: Gehärtete Docker daemon.json ausrollen
+- name: Docker - Gehärtete daemon.json ausrollen
   ansible.builtin.template:
     src: daemon.json.j2
     dest: /etc/docker/daemon.json
@@ -42,10 +42,10 @@
     mode: "0644"
   notify: Restart Docker
 
-- name: Ausstehende Docker-Handler sofort ausführen
+- name: Docker - Ausstehende Handler sofort ausführen
   ansible.builtin.meta: flush_handlers
 
-- name: Warten bis Docker-Daemon erreichbar ist
+- name: Docker - Warten bis Docker-Daemon erreichbar ist
   ansible.builtin.command: docker info
   register: docker_daemon_ready
   changed_when: false

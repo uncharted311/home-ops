@@ -1,11 +1,11 @@
 ---
-- name: Sicherstellen dass public_firewall nur auf Debian/Ubuntu ausgeführt wird
+- name: Public Firewall - Debian - Unterstützung prüfen
   ansible.builtin.assert:
     that:
       - ansible_facts['os_family'] == "Debian"
     fail_msg: "Die Rolle public_firewall unterstützt aktuell nur Debian/Ubuntu (apt + systemd)."
 
-- name: Abhängigkeiten für DynDNS-Firewall installieren (jq, curl, iptables)
+- name: Public Firewall - Debian - Abhängigkeiten installieren (jq, curl, iptables)
   ansible.builtin.apt:
     name:
       - jq
@@ -14,7 +14,7 @@
     state: present
     update_cache: true
 
-- name: Cache-Verzeichnis für Firewall-IPs sicherstellen
+- name: Public Firewall - Debian - Cache-Verzeichnis für Firewall-IPs sicherstellen
   ansible.builtin.file:
     path: /var/lib/fw_dns_cache
     state: directory
@@ -22,7 +22,7 @@
     group: root
     mode: "0750"
 
-- name: Skript update-iptables-management.sh ausrollen
+- name: Public Firewall - Debian - Skript update-iptables-management.sh ausrollen
   ansible.builtin.template:
     src: update-iptables-management.sh.j2
     dest: /usr/local/bin/update-iptables-management.sh
@@ -31,7 +31,7 @@
     mode: "0750"
   no_log: true
 
-- name: Systemd-Service für DynDNS-Firewall ausrollen
+- name: Public Firewall - Debian - Systemd-Service ausrollen
   ansible.builtin.template:
     src: update-iptables-management.service.j2
     dest: /etc/systemd/system/update-iptables-management.service
@@ -40,7 +40,7 @@
     mode: "0644"
   notify: Reload Systemd Daemon
 
-- name: Systemd-Timer für DynDNS-Firewall ausrollen
+- name: Public Firewall - Debian - Systemd-Timer ausrollen
   ansible.builtin.template:
     src: update-iptables-management.timer.j2
     dest: /etc/systemd/system/update-iptables-management.timer
@@ -51,14 +51,14 @@
     - Reload Systemd Daemon
     - Restart Management Firewall Timer
 
-- name: DynDNS-Firewall Timer aktivieren und starten
+- name: Public Firewall - Debian - Timer aktivieren und starten
   ansible.builtin.systemd:
     name: update-iptables-management.timer
     daemon_reload: true
     enabled: true
     state: started
 
-- name: Firewall-Regeln sofort prüfen und anwenden
+- name: Public Firewall - Debian - Regeln sofort prüfen und anwenden
   ansible.builtin.command:
     cmd: /usr/local/bin/update-iptables-management.sh
   register: public_firewall_run_result

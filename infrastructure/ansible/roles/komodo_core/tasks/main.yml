@@ -1,5 +1,5 @@
 ---
-- name: Komodo Core, Nginx und Certbot Verzeichnisse anlegen
+- name: Komodo Core - Nginx- und Certbot-Verzeichnisse anlegen
   ansible.builtin.file:
     path: "{{ item }}"
     state: directory
@@ -13,7 +13,7 @@
     - "{{ komodo_core_base_dir }}/certbot"
     - "{{ komodo_core_base_dir }}/certbot/certs"
 
-- name: Komodo Core .env mit Secrets ausrollen
+- name: Komodo Core - .env mit Secrets ausrollen
   ansible.builtin.template:
     src: env.j2
     dest: "{{ komodo_core_base_dir }}/.env"
@@ -22,7 +22,7 @@
     mode: "0600"
   no_log: true
 
-- name: Cloudflare DNS Credentials für Certbot ausrollen
+- name: Komodo Core - Cloudflare DNS Credentials für Certbot ausrollen
   ansible.builtin.template:
     src: cloudflare.ini.j2
     dest: "{{ komodo_core_base_dir }}/certbot/cloudflare.ini"
@@ -32,7 +32,7 @@
   no_log: true
   notify: Restart Komodo Certbot
 
-- name: Certbot Entrypoint-Skript ausführbar ausrollen
+- name: Komodo Core - Certbot Entrypoint-Skript ausführbar ausrollen
   ansible.builtin.template:
     src: certbot-entrypoint.sh.j2
     dest: "{{ komodo_core_base_dir }}/certbot/certbot-entrypoint.sh"
@@ -41,7 +41,7 @@
     mode: "0755"
   notify: Restart Komodo Certbot
 
-- name: Komodo Core docker-compose.yml ausrollen
+- name: Komodo Core - docker-compose.yml ausrollen
   ansible.builtin.template:
     src: docker-compose.yml.j2
     dest: "{{ komodo_core_base_dir }}/docker-compose.yml"
@@ -49,7 +49,7 @@
     group: root
     mode: "0644"
 
-- name: Nginx Reverse-Proxy-Konfiguration ausrollen
+- name: Komodo Core - Nginx Reverse-Proxy-Konfiguration ausrollen
   ansible.builtin.template:
     src: komodo.conf.j2
     dest: "{{ komodo_core_base_dir }}/nginx/conf/nginx.conf"
@@ -58,7 +58,7 @@
     mode: "0644"
   notify: Reload Komodo Nginx
 
-- name: Komodo Core Stack starten und auf Zielversion halten
+- name: Komodo Core - Stack starten und auf Zielversion halten
   ansible.builtin.command:
     cmd: docker compose up -d --remove-orphans
     chdir: "{{ komodo_core_base_dir }}"

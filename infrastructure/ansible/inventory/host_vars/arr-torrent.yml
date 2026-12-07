@@ -1,0 +1,22 @@
+---
+# NFS-Mount für gemeinsame Medien/Hardlinks (gleicher Export wie arr-usenet)
+bootstrap_nfs_enabled: true
+bootstrap_nfs_mounts:
+  - src: "172.16.10.5:/mnt/hddstore/media"
+    path: "/mnt/data"
+    fstype: "nfs"
+
+# Persistente App-Verzeichnisse mit PUID/PGID 3006
+komodo_periphery_stack_directories:
+  - path: "/opt/docker/qbit"
+    owner: "3006"
+    group: "3006"
+  - path: "/opt/docker/qui"
+    owner: "3006"
+    group: "3006"
+  - path: "/opt/docker/cross-seed"
+    owner: "3006"
+    group: "3006"
+  - path: "/opt/docker/autobrr"
+    owner: "3006"
+    group: "3006"

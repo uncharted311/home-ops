@@ -1,5 +1,5 @@
 ---
-- name: Basis-Pakete, btop & Unattended-Upgrades auf Debian/Ubuntu installieren
+- name: Bootstrap - Debian - Basis-Pakete, btop & Unattended-Upgrades installieren
   ansible.builtin.apt:
     name:
       - curl
@@ -11,20 +11,21 @@
       - unattended-upgrades
     state: present
     update_cache: true
+    cache_valid_time: 3600
 
-- name: NTP-Paket (systemd-timesyncd) auf Nicht-LXC Hosts installieren (Debian/Ubuntu)
+- name: Bootstrap - Debian - NTP-Paket (systemd-timesyncd) auf Nicht-LXC Hosts installieren
   ansible.builtin.apt:
     name: systemd-timesyncd
     state: present
   when: not (bootstrap_is_lxc | bool)
 
-- name: Prometheus Node Exporter auf Nicht-LXC Hosts installieren (Debian/Ubuntu)
+- name: Bootstrap - Debian - Prometheus Node Exporter auf Nicht-LXC Hosts installieren
   ansible.builtin.apt:
     name: prometheus-node-exporter
     state: present
   when: bootstrap_node_exporter_enabled | bool
 
-- name: QEMU Guest Agent installieren (Debian/Ubuntu Proxmox-VM)
+- name: Bootstrap - Debian - QEMU Guest Agent auf Proxmox-VM installieren
   ansible.builtin.apt:
     name: qemu-guest-agent
     state: present
@@ -32,14 +33,14 @@
     - bootstrap_proxmox_guest | bool
     - not (bootstrap_is_lxc | bool)
 
-- name: QEMU Guest Agent auf Nicht-Proxmox-Hosts entfernen (Debian/Ubuntu)
+- name: Bootstrap - Debian - QEMU Guest Agent auf Nicht-Proxmox-Hosts entfernen
   ansible.builtin.apt:
     name: qemu-guest-agent
     state: absent
     purge: true
   when: not (bootstrap_proxmox_guest | bool)
 
-- name: Installierte Fastfetch-Version prüfen (Debian/Ubuntu)
+- name: Bootstrap - Debian - Installierte Fastfetch-Version prüfen
   ansible.builtin.command:
     cmd: dpkg-query -W -f='${Version}' fastfetch
   register: bootstrap_fastfetch_installed
@@ -47,24 +48,24 @@
   failed_when: false
   check_mode: false
 
-- name: Fastfetch-Architektur bestimmen (amd64 / aarch64)
+- name: Bootstrap - Debian - Fastfetch-Architektur bestimmen (amd64 / aarch64)
   ansible.builtin.set_fact:
     bootstrap_fastfetch_arch: "{{ 'aarch64' if ansible_facts['architecture'] == 'aarch64' else 'amd64' }}"
 
-- name: Fastfetch in gepinnter Version installieren (Debian/Ubuntu)
+- name: Bootstrap - Debian - Fastfetch in gepinnter Version installieren
   ansible.builtin.apt:
     deb: "https://github.com/fastfetch-cli/fastfetch/releases/download/{{ fastfetch_version }}/fastfetch-linux-{{ bootstrap_fastfetch_arch }}.deb"
     state: present
   when: (bootstrap_fastfetch_installed.stdout | default('')) != fastfetch_version
 
-- name: NTP-Zeitsynchronisation (systemd-timesyncd) aktivieren
+- name: Bootstrap - Debian - NTP-Zeitsynchronisation (systemd-timesyncd) aktivieren
   ansible.builtin.systemd:
     name: systemd-timesyncd
     enabled: true
     state: started
   when: not (bootstrap_is_lxc | bool)
 
-- name: QEMU Guest Agent aktivieren und starten (Debian/Ubuntu Proxmox-VM)
+- name: Bootstrap - Debian - QEMU Guest Agent auf Proxmox-VM aktivieren und starten
   ansible.builtin.systemd:
     name: qemu-guest-agent
     enabled: true
@@ -74,14 +75,14 @@
     - not (bootstrap_is_lxc | bool)
     - not ansible_check_mode
 
-- name: Prometheus Node Exporter aktivieren und starten
+- name: Bootstrap - Debian - Prometheus Node Exporter aktivieren und starten
   ansible.builtin.systemd:
     name: prometheus-node-exporter
     enabled: true
     state: started
   when: bootstrap_node_exporter_enabled | bool
 
-- name: Sysctl Kernel-Härtung auf Debian/Ubuntu anwenden
+- name: Bootstrap - Debian - Sysctl Kernel-Härtung anwenden
   ansible.posix.sysctl:
     name: "{{ item.key }}"
     value: "{{ item.value }}"

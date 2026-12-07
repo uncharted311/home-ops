@@ -1,12 +1,25 @@
 ---
-- name: NFS-Client-Paket auf Alpine installieren
+- name: Bootstrap - Alpine - NFS-Client-Paket installieren
   community.general.apk:
     name: nfs-utils
     state: present
     update_cache: true
   when: ansible_facts['os_family'] == "Alpine"
 
-- name: NFS-Client-Dienst (nfsmount) auf Alpine aktivieren und starten
+- name: Bootstrap - Alpine - NFS-Kernel-Module laden
+  community.general.modprobe:
+    name: "{{ item }}"
+    state: present
+    persistent: present
+  loop:
+    - nfs
+    - nfsv4
+  when:
+    - ansible_facts['os_family'] == "Alpine"
+    - not (bootstrap_is_lxc | bool)
+    - not (bootstrap_reboot_required | default(false) | bool)
+
+- name: Bootstrap - Alpine - NFS-Client-Dienst (nfsmount) aktivieren und starten
   ansible.builtin.service:
     name: nfsmount
     enabled: true
@@ -15,7 +28,7 @@
     - ansible_facts['os_family'] == "Alpine"
     - not ansible_check_mode
 
-- name: NFS-Client-Paket auf Debian/Ubuntu installieren
+- name: Bootstrap - Debian - NFS-Client-Paket installieren
   ansible.builtin.apt:
     name: nfs-common
     state: present
@@ -23,7 +36,7 @@
     cache_valid_time: 3600
   when: ansible_facts['os_family'] == "Debian"
 
-- name: Prüfen ob lokale Mountpoint-Verzeichnisse bereits existieren
+- name: Bootstrap - NFS - Prüfen ob lokale Mountpoint-Verzeichnisse bereits existieren
   ansible.builtin.stat:
     path: "{{ item.path }}"
   loop: "{{ bootstrap_nfs_mounts }}"
@@ -32,7 +45,7 @@
   register: bootstrap_nfs_mountpoint_stats
   when: (item.state | default('mounted')) in ['mounted', 'present']
 
-- name: Fehlende lokale Mountpoint-Verzeichnisse anlegen
+- name: Bootstrap - NFS - Fehlende lokale Mountpoint-Verzeichnisse anlegen
   ansible.builtin.file:
     path: "{{ item.item.path }}"
     state: directory
@@ -46,7 +59,7 @@
     - not (item.skipped | default(false))
     - not (item.stat.exists | default(false))
 
-- name: NFS-Mounts in /etc/fstab verwalten und einhängen
+- name: Bootstrap - NFS - Mounts in /etc/fstab verwalten und einhängen
   ansible.posix.mount:
     src: "{{ item.src }}"
     path: "{{ item.path }}"
@@ -54,18 +67,32 @@
     opts: "{{ item.opts | default(bootstrap_nfs_default_opts) }}"
     dump: "{{ item.dump | default('0') }}"
     passno: "{{ item.passno | default('0') }}"
-    state: "{{ item.state | default('mounted') }}"
+    state: >-
+      {{
+        'present' if (
+          (bootstrap_reboot_required | default(false) | bool)
+          and (item.state | default('mounted')) == 'mounted'
+        )
+        else (item.state | default('mounted'))
+      }}
   loop: "{{ bootstrap_nfs_mounts }}"
   loop_control:
     label: "{{ item.src }} -> {{ item.path }}"
 
-- name: Prüfen ob OpenRC Docker-Konfiguration vorhanden ist
+- name: Bootstrap - NFS - Hinweis bei ausstehendem Kernel-Reboot
+  ansible.builtin.debug:
+    msg: "HINWEIS: Für {{ inventory_hostname }} steht ein Kernel-Reboot aus – NFS-Mounts wurden in /etc/fstab eingetragen und werden nach dem Neustart aktiv."
+  when:
+    - bootstrap_reboot_required | default(false) | bool
+    - (bootstrap_nfs_mounts | length) > 0
+
+- name: Bootstrap - Alpine - Prüfen ob OpenRC Docker-Konfiguration vorhanden ist
   ansible.builtin.stat:
     path: /etc/conf.d/docker
   register: bootstrap_nfs_docker_conf
   when: ansible_facts['os_family'] == "Alpine"
 
-- name: Sicherstellen dass Docker auf Alpine nach nfsmount startet
+- name: Bootstrap - Alpine - Sicherstellen dass Docker nach nfsmount startet
   ansible.builtin.lineinfile:
     path: /etc/conf.d/docker
     regexp: '^rc_after='
@@ -74,13 +101,13 @@
     - ansible_facts['os_family'] == "Alpine"
     - bootstrap_nfs_docker_conf.stat.exists | default(false)
 
-- name: Prüfen ob Docker Systemd-Service auf Debian/Ubuntu vorhanden ist
+- name: Bootstrap - Debian - Prüfen ob Docker Systemd-Service vorhanden ist
   ansible.builtin.stat:
     path: /lib/systemd/system/docker.service
   register: bootstrap_nfs_docker_systemd
   when: ansible_facts['os_family'] == "Debian"
 
-- name: Systemd Drop-in-Verzeichnis für Docker anlegen (Debian/Ubuntu)
+- name: Bootstrap - Debian - Systemd Drop-in-Verzeichnis für Docker anlegen
   ansible.builtin.file:
     path: /etc/systemd/system/docker.service.d
     state: directory
@@ -91,7 +118,7 @@
     - ansible_facts['os_family'] == "Debian"
     - bootstrap_nfs_docker_systemd.stat.exists | default(false)
 
-- name: Sicherstellen dass Docker auf Debian/Ubuntu nach remote-fs.target startet
+- name: Bootstrap - Debian - Sicherstellen dass Docker nach remote-fs.target startet
   ansible.builtin.copy:
     dest: /etc/systemd/system/docker.service.d/10-remote-fs.conf
     content: |
@@ -106,7 +133,7 @@
     - ansible_facts['os_family'] == "Debian"
     - bootstrap_nfs_docker_systemd.stat.exists | default(false)
 
-- name: Systemd Daemon nach Docker Drop-in neu laden (Debian/Ubuntu)
+- name: Bootstrap - Debian - Systemd Daemon nach Docker Drop-in neu laden
   ansible.builtin.systemd:
     daemon_reload: true
   when:

@@ -30,6 +30,24 @@ creation_rules:
       age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
       age1dxpwsf76nnvurd8yxzar5nszmfm03y2vdvksmv5mermrcm700gfsyvgt24
 
+  - path_regex: ^applications/arr-core/secrets\.sops\.env$
+    input_type: dotenv
+    age: >-
+      age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
+      age1qttap9pqyksn6243vwny0nn09lvdec22qqwrz0t0csvczexdws5sykfarl
+
+  - path_regex: ^applications/arr-usenet/secrets\.sops\.env$
+    input_type: dotenv
+    age: >-
+      age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
+      age1cdaw05azzjjxlegtl6cuy4nxu8xur8jt64zmg2nklf2fvd8k9g3s07k9rc
+
+  - path_regex: ^applications/arr-torrent/secrets\.sops\.env$
+    input_type: dotenv
+    age: >-
+      age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
+      age1377wfkjpr3kp8y7x5pqfsryp9g03903ex8kuxalhpmx2k99j3axsppsvju
+
   - path_regex: ^applications/dns01/secrets\.sops\.env$
     input_type: dotenv
     age: >-

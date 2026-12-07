@@ -1,0 +1,31 @@
+server {
+    listen 443 ssl;
+    server_name qbit.${SECRET_CERT_NAME};
+
+    ssl_certificate /etc/letsencrypt/live/${SECRET_CERT_NAME}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${SECRET_CERT_NAME}/privkey.pem;
+
+    include /etc/nginx/includes/default_ssl_params.conf;
+    include /etc/nginx/includes/default_reverse_proxys.conf;
+    include /etc/nginx/includes/default_header_params.conf;
+
+    #access_log  off;
+    access_log /dev/stdout combined if=$loggable;
+    error_log /dev/stderr;
+
+    location / {
+        set $upstream_backend http://qbittorrent:8080;
+        proxy_pass $upstream_backend;
+        include /etc/nginx/includes/default_proxy_params.conf;
+
+        #QBit Customization
+        client_max_body_size 100M;
+        proxy_read_timeout 180s;
+        proxy_send_timeout 180s;
+        proxy_cookie_path / "/; Secure";
+        proxy_set_header Authorization "";
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_hide_header X-Frame-Options;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+    }
+}
