@@ -102,8 +102,6 @@ services:
     init: true
     security_opt:
       - no-new-privileges:true
-    cap_drop:
-      - ALL
     labels:
       - "autoheal=true"
     environment:
@@ -267,8 +265,6 @@ services:
     image: ghcr.io/prophetse7en/clonarr:v3.6.0
     security_opt:
       - no-new-privileges:true
-    cap_drop:
-      - ALL
     environment:
       - TZ=${TZ:-Europe/Berlin}
       - PORT=6060
@@ -317,8 +313,6 @@ services:
     container_name: umlautadaptarrex
     security_opt:
       - no-new-privileges:true
-    cap_drop:
-      - ALL
     environment:
       - TZ=${TZ:-Europe/Berlin}
       - UMLAUTADAPTARREX_LEGACYAPI_PORT=${UMLAUTADAPTARREX_LEGACYAPI_PORT:-5005}
@@ -345,8 +339,6 @@ services:
     container_name: episeerr
     security_opt:
       - no-new-privileges:true
-    cap_drop:
-      - ALL
     depends_on:
       - "sonarr"
     environment:

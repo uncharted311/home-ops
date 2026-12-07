@@ -147,8 +147,6 @@ services:
     container_name: qui
     security_opt:
       - no-new-privileges:true
-    cap_drop:
-      - ALL
     labels:
       - "autoheal=true"
     volumes:
@@ -179,8 +177,6 @@ services:
     container_name: cross-seed
     security_opt:
       - no-new-privileges:true
-    cap_drop:
-      - ALL
     command: daemon
     user: "3006:3006"
     environment:
@@ -213,8 +209,6 @@ services:
     container_name: autobrr
     security_opt:
       - no-new-privileges:true
-    cap_drop:
-      - ALL
     labels:
       - "autoheal=true"
     environment:
