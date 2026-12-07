@@ -34,12 +34,10 @@
     regexp: '^((?:\s*deb(?:-src)?\s+(?:\[[^\]]+\]\s+)?|\s*URIs:\s+|\s+))http://(?!(?:127\.|10\.|172\.(?:1[6-9]|2\d|3[01])\.|192\.168\.|localhost))'
     replace: '\1https://'
   loop: "{{ (['/etc/apt/sources.list'] if (bootstrap_apt_sources_list.stat.exists | default(false)) else []) + (bootstrap_apt_sources_dir.files | default([]) | map(attribute='path') | list) }}"
-  register: bootstrap_debian_https_repos
+  notify: Update Debian APT cache
 
-- name: Bootstrap - Debian - APT-Paketcache nach HTTPS-Umstellung aktualisieren
-  ansible.builtin.apt:
-    update_cache: true
-  when: bootstrap_debian_https_repos.changed | default(false)
+- name: Bootstrap - Debian - APT-Cache-Aktualisierung sofort ausführen
+  ansible.builtin.meta: flush_handlers
 
 - name: Bootstrap - Debian - NTP-Paket (systemd-timesyncd) auf Nicht-LXC Hosts installieren
   ansible.builtin.apt:
