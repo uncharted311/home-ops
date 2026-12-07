@@ -226,6 +226,39 @@ services:
         limits:
           memory: 512M
 
+    # Sonarr - https://hub.docker.com/r/linuxserver/sonarr
+  sonarr-anime:
+    image: lscr.io/linuxserver/sonarr:version-4.0.20.3014
+    container_name: sonarr-anime
+    security_opt:
+      - no-new-privileges:true
+    labels:
+      - "autoheal=true"
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
+      - PUID=3006
+      - PGID=3006
+      - UMASK=002
+    volumes:
+      - /opt/docker/sonarr-anime/config:/config
+      - /mnt/data:/data
+    expose:
+      - 8989
+    networks:
+      - arr_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8989/health"]
+      interval: 1m
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
   # Prowlarr - Indexer Management - https://github.com/Prowlarr/Prowlarr
   prowlarr:
     image: lscr.io/linuxserver/prowlarr:version-3.0.2.5780
