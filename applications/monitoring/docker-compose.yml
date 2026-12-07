@@ -95,7 +95,7 @@ services:
   #  It scrapes targets defined in --promscrape.config
   #  And forward them to --remoteWrite.url
   vmagent:
-    image: victoriametrics/vmagent:v1.157.0
+    image: victoriametrics/vmagent:v1.158.0
     container_name: vmagent
     environment:
       - TZ=${TZ:-Europe/Berlin}
@@ -128,7 +128,7 @@ services:
 
   # VictoriaMetrics instance
   victoriametrics:
-    image: victoriametrics/victoria-metrics:v1.157.0
+    image: victoriametrics/victoria-metrics:v1.158.0
     container_name: victoriametrics
     environment:
       - TZ=${TZ:-Europe/Berlin}
@@ -169,7 +169,7 @@ services:
 
   # vmalert executes alerting and recording rules
   vmalert:
-    image: victoriametrics/vmalert:v1.157.0
+    image: victoriametrics/vmalert:v1.158.0
     container_name: vmalert
     environment:
       - TZ=${TZ:-Europe/Berlin}
