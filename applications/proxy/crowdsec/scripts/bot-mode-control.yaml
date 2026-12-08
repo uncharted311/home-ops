@@ -1,0 +1,6 @@
+name: custom/bot-mode-control
+inband:
+  pre_eval:
+    - filter: req.Header.Get("X-CrowdSec-Disable-BotMode") == "1"
+      apply:
+        - ExemptFromChallenge("vhost-disabled")

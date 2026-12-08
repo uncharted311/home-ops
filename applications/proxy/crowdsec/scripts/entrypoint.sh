@@ -1,6 +1,10 @@
 #!/bin/bash
 set -eu
 
+# Custom AppSec-Konfiguration fuer VHost-spezifisches Bot-Mode-Opt-Out bereitstellen
+mkdir -p /etc/crowdsec/appsec-configs
+cp -f /custom-scripts/bot-mode-control.yaml /etc/crowdsec/appsec-configs/bot-mode-control.yaml
+
 # Updates CrowdSec Hub items (AppSec virtual patching, generic rules, CVEs) every 6 hours
 # and cleanly exits PID 1 only when new signatures were actually downloaded so Docker
 # restarts CrowdSec cleanly without hitting SIGHUP AppSec runner race conditions.

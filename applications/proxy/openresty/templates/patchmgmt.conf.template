@@ -15,6 +15,10 @@ server {
 
     client_max_body_size 50M;
 
+    # AppSec Bot-Mode (JS-PoW-Challenge) deaktivieren, damit PatchMon-Agents nicht geblockt werden
+    # (regulaerer AppSec-WAF fuer CVEs / Virtual Patching bleibt aktiv)
+    set $crowdsec_disable_botmode 1;
+
     # Zugriff ausschließlich für autorisierte Public Hosts (nach Cloudflare Real-IP-Auflösung)
     allow 87.106.147.246;                      # ztna.seifert.dev
     allow 2a01:239:484:7200::1;                # ztna.seifert.dev

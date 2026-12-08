@@ -97,7 +97,7 @@ services:
       - LOCAL_API_URL=${CROWDSEC_LAPI_URL:-}
       - AGENT_USERNAME=${CROWDSEC_LAPI_USERNAME:-}
       - AGENT_PASSWORD=${CROWDSEC_LAPI_KEY:-}
-      - COLLECTIONS=crowdsecurity/nginx crowdsecurity/http-cve crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules
+      - COLLECTIONS=crowdsecurity/nginx crowdsecurity/http-cve crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules crowdsecurity/appsec-bot-challenge
       - ENROLL_TAGS=docker
       - GID=1000
       - PARSERS=crowdsecurity/whitelists
@@ -159,7 +159,7 @@ services:
       - APPSEC_FAILURE_ACTION=deny
       - APPSEC_CONNECT_TIMEOUT=200
       - APPSEC_SEND_TIMEOUT=200
-      - APPSEC_PROCESS_TIMEOUT=500
+      - APPSEC_PROCESS_TIMEOUT=1500
       - BAN_TEMPLATE_PATH=/etc/nginx/sites/ban.html
       - RET_CODE=403
       - SSL_CERTS_PATH=/etc/ssl/certs/ca-certificates.crt
