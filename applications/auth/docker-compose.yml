@@ -156,7 +156,7 @@ services:
 
   # Crowdsec - Engine & AppSec Only - https://github.com/crowdsecurity/crowdsec
   crowdsec:
-    image: crowdsecurity/crowdsec:v1.8.2
+    image: crowdsecurity/crowdsec:v1.8.3
     container_name: crowdsec
     networks:
       - auth-net
