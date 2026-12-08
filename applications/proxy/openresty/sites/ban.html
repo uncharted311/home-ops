@@ -19,14 +19,14 @@
 </head>
 <body>
     <div class="container">
-        <div class="icon">🚫</div>
+        <div class="icon">&#128683;</div>
         <h1>Zugriff verweigert</h1>
-        <p>Ihre Verbindung zum <strong>Seifert WAF Gateway</strong> wurde unterbrochen.</p>
+        <p>Ihre Verbindung zum <strong>Seifert WAF Gateway</strong> wurde aus Sicherheitsgründen unterbrochen.</p>
 
         <div class="details-box">
             <div class="detail-row">
-                <span class="label">Ihre IP:</span>
-                <span id="display-ip" class="value">{{ .ClientIP }}</span>
+                <span class="label">Status:</span>
+                <span class="value">403 Forbidden (WAF / CrowdSec)</span>
             </div>
         </div>
 
@@ -34,18 +34,5 @@
             Protected by <strong>CrowdSec AppSec</strong>
         </div>
     </div>
-    <script>
-        async function checkIP() {
-            const el = document.getElementById('display-ip');
-            if (!el.textContent || el.textContent.includes('{') || el.textContent.trim() === "") {
-                try {
-                    const r = await fetch('https://api64.ipify.org?format=json');
-                    const d = await r.json();
-                    el.textContent = d.ip;
-                } catch (e) { el.textContent = 'IP unbekannt'; }
-            }
-        }
-        checkIP();
-    </script>
 </body>
 </html>
