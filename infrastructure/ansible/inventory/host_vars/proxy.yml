@@ -1,0 +1,15 @@
+---
+# Persistente Stack-Verzeichnisse für OpenResty, Certbot und CrowdSec AppSec
+komodo_periphery_stack_directories:
+  - path: "/opt/docker/certbot/certs"
+    owner: "0"
+    group: "0"
+  - path: "/opt/docker/openresty/sites-enabled"
+    owner: "0"
+    group: "0"
+  - path: "/opt/docker/crowdsec/config"
+    owner: "0"
+    group: "0"
+  - path: "/opt/docker/crowdsec/data"
+    owner: "0"
+    group: "0"

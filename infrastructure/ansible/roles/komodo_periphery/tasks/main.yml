@@ -33,6 +33,17 @@
     cache_valid_time: 3600
   when: ansible_facts['os_family'] == "Debian"
 
+- name: Komodo Periphery - Prüfen ob /usr/local/bin/sops ein Verzeichnis ist
+  ansible.builtin.stat:
+    path: /usr/local/bin/sops
+  register: komodo_periphery_sops_stat
+
+- name: Komodo Periphery - Fehlerhaftes SOPS-Verzeichnis entfernen
+  ansible.builtin.file:
+    path: /usr/local/bin/sops
+    state: absent
+  when: komodo_periphery_sops_stat.stat.isdir | default(false)
+
 - name: Komodo Periphery - Installierte SOPS-Version prüfen
   ansible.builtin.command:
     cmd: /usr/local/bin/sops --version
@@ -48,7 +59,9 @@
     owner: root
     group: root
     mode: "0755"
-  when: sops_version not in (komodo_periphery_sops_check.stdout | default(''))
+    force: true
+  when: (komodo_periphery_sops_stat.stat.isdir | default(false)) or (sops_version not in (komodo_periphery_sops_check.stdout | default('')))
+  notify: Recreate Komodo Periphery
 
 - name: Komodo Periphery - Verzeichnis für host-spezifischen Age-Key anlegen
   ansible.builtin.file:

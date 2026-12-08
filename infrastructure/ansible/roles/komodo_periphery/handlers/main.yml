@@ -1,6 +1,6 @@
 ---
-- name: Restart Komodo Periphery
+- name: Recreate Komodo Periphery
   ansible.builtin.command:
-    cmd: docker compose restart
+    cmd: docker compose up -d --force-recreate --remove-orphans
     chdir: "{{ komodo_base_dir }}"
   changed_when: true

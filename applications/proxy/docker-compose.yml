@@ -23,7 +23,7 @@ services:
     volumes:
       - /opt/docker/scripts:/scripts:ro
       - /opt/docker/openresty/templates:/templates:ro
-      - openresty-sites:/out/sites-enabled
+      - /opt/docker/openresty/sites-enabled:/out/sites-enabled
     networks:
       - proxy-net
     healthcheck:
@@ -46,7 +46,7 @@ services:
   certbot:
     image: certbot/dns-cloudflare:v5.10.0
     container_name: certbot
-    entrypoint: ["/bin/sh", "/certbot/certbot-entrypoint.sh"]
+    entrypoint: ["/bin/sh", "/entrypoint.sh"]
     environment:
       - TZ=${TZ:-Europe/Berlin}
       - CERT_NAME=${SECRET_CERT_NAME:-${SECRET_DOMAIN:-}}
@@ -56,8 +56,8 @@ services:
       - SECRET_CLOUDFLARE_API_TOKEN=${SECRET_CLOUDFLARE_API_TOKEN:-}
       - SECRET_CERT_DOMAINS=${SECRET_DOMAIN:-},*.${SECRET_DOMAIN:-}
     volumes:
-      - certbot-certs:/etc/letsencrypt
-      - /opt/docker/certbot:/certbot:ro
+      - /opt/docker/certbot/certs:/etc/letsencrypt
+      - /opt/docker/certbot/certbot-entrypoint.sh:/entrypoint.sh:ro
     networks:
       - proxy-net
     restart: unless-stopped
@@ -104,14 +104,14 @@ services:
     volumes:
       - /opt/docker/crowdsec/acquis.d:/etc/crowdsec/acquis.d:ro
       - /opt/docker/crowdsec/scripts:/custom-scripts:ro
-      - crowdsec-config:/etc/crowdsec
-      - crowdsec-data:/var/lib/crowdsec/data
+      - /opt/docker/crowdsec/config:/etc/crowdsec
+      - /opt/docker/crowdsec/data:/var/lib/crowdsec/data
     expose:
       - 7422
     networks:
       - proxy-net
     healthcheck:
-      test: ["CMD-SHELL", "code=0; curl -sf -o /dev/null --max-time 3 http://127.0.0.1:7422/ || code=$?; [ \"$code\" -eq 0 ] || [ \"$code\" -eq 22 ]"]
+      test: ["CMD-SHELL", "curl -s -o /dev/null --max-time 3 -w '%{http_code}' http://127.0.0.1:7422/ | grep -qE '^(200|401|403|404)'"]
       interval: 30s
       timeout: 10s
       retries: 5
@@ -168,8 +168,8 @@ services:
       - /opt/docker/openresty/nginx.conf:/usr/local/openresty/nginx/conf/nginx.conf:ro
       - /opt/docker/openresty/includes:/etc/nginx/includes:ro
       - /opt/docker/openresty/sites:/etc/nginx/sites:ro
-      - openresty-sites:/etc/nginx/sites-enabled:ro
-      - certbot-certs:/etc/letsencrypt:ro
+      - /opt/docker/openresty/sites-enabled:/etc/nginx/sites-enabled:ro
+      - /opt/docker/certbot/certs:/etc/letsencrypt:ro
     networks:
       - proxy-net
     healthcheck:
@@ -210,12 +210,6 @@ services:
       resources:
         limits:
           memory: 64M
-
-volumes:
-  certbot-certs:
-  openresty-sites:
-  crowdsec-config:
-  crowdsec-data:
 
 networks:
   proxy-net:
