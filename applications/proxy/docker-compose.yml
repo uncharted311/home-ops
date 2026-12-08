@@ -154,7 +154,7 @@ services:
       - API_URL=${CROWDSEC_LAPI_URL:-}
       - API_KEY=${CROWDSEC_BOUNCER_KEY:-}
       - MODE=stream
-      - BOUNCING_ON_TYPE=all
+      - BOUNCING_ON_TYPE=ban
       - APPSEC_URL=http://crowdsec:7422
       - APPSEC_FAILURE_ACTION=deny
       - APPSEC_CONNECT_TIMEOUT=200
@@ -182,7 +182,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 256M
+          memory: 768M
 
   auto-heal:
     image: willfarrell/autoheal:1.2.0
