@@ -5,7 +5,10 @@ function env(name, fallback = "") {
 	return typeof value === "string" ? value.trim() : fallback;
 }
 
-function splitCsv(value) {
+function splitCsv(value, defaultValues = []) {
+	if (!value) {
+		return defaultValues;
+	}
 	return value
 		.split(",")
 		.map((entry) => entry.trim())
@@ -18,8 +21,10 @@ const prowlarrApiKey = env("CROSS_SEED_PROWLARR_API_KEY");
 const sonarrApiKey = env("CROSS_SEED_SONARR_API_KEY");
 const radarrApiKey = env("CROSS_SEED_RADARR_API_KEY");
 const radarrListApiKey = env("CROSS_SEED_RADARR_LIST_API_KEY");
+const qbitUrl = env("CROSS_SEED_QBIT_URL");
 const qbitUser = env("CROSS_SEED_QBIT_USER");
 const qbitPassword = env("CROSS_SEED_QBIT_PASSWORD");
+const qbitApiKey = env("CROSS_SEED_QBIT_API_KEY");
 
 const explicitTorznab = splitCsv(env("CROSS_SEED_TORZNAB_URLS"));
 const prowlarrIds = splitCsv(env("CROSS_SEED_PROWLARR_IDS"));
@@ -33,12 +38,15 @@ const torznab =
 				)
 			: [];
 
-const torrentClients =
-	qbitUser && qbitPassword
+const torrentClients = qbitUrl
+	? [qbitUrl]
+	: qbitUser && qbitPassword
 		? [
 				`qbittorrent:http://${encodeURIComponent(qbitUser)}:${encodeURIComponent(qbitPassword)}@qbittorrent:8080`,
 			]
-		: [];
+		: qbitApiKey
+			? [`qbittorrent:http://qbittorrent:8080/?apikey=${encodeURIComponent(qbitApiKey)}`]
+			: [];
 
 const sonarr =
 	domain && sonarrApiKey
@@ -56,6 +64,17 @@ const radarr = [
 		: []),
 ];
 
+const dataDirs = splitCsv(env("CROSS_SEED_DATA_DIRS"), [
+	"/data/content/movies",
+	"/data/content/tv",
+	"/data/content/movies-kids",
+	"/data/content/tv-kids",
+	"/data/content/trending",
+	"/data/content/anime",
+	"/data/torrent/reseed",
+	"/data/torrent/upload",
+]);
+
 const blockList = splitCsv(env("CROSS_SEED_BLOCKLIST"));
 const notificationWebhookUrls = splitCsv(
 	env("CROSS_SEED_NOTIFICATION_WEBHOOK_URLS"),
@@ -64,12 +83,12 @@ const notificationWebhookUrls = splitCsv(
 // Official cross-seed v6 configuration (https://www.cross-seed.org/docs/basics/options)
 // Secrets are injected exclusively at runtime via environment variables (secrets.sops.env).
 module.exports = {
-	delay: 30,
+	delay: 60,
 	torznab,
 	useClientTorrents: true,
-	dataDirs: [],
-	linkCategory: "cross-seed-link",
-	linkDirs: ["/data/torrents/cross-seed"],
+	dataDirs,
+	linkCategory: "cross-seed",
+	linkDirs: ["/data/torrent/cross-seed"],
 	linkType: "hardlink",
 	flatLinking: false,
 	maxDataDepth: 3,
@@ -78,26 +97,26 @@ module.exports = {
 	includeSingleEpisodes: false,
 	includeNonVideos: false,
 	fuzzySizeThreshold: 0.02,
-	excludeOlder: "2 weeks",
-	excludeRecentSearch: "3 days",
+	excludeOlder: "6 weeks",
+	excludeRecentSearch: "10 days",
 	action: "inject",
 	torrentClients,
 	duplicateCategories: false,
 	notificationWebhookUrls,
 	port: 2468,
-	host: undefined,
-	rssCadence: torznab.length > 0 ? "30 minutes" : null,
+	host: "0.0.0.0",
+	rssCadence: torznab.length > 0 ? "20 minutes" : null,
 	searchCadence: torznab.length > 0 ? "1 day" : null,
 	snatchTimeout: "30 seconds",
 	searchTimeout: "2 minutes",
-	searchLimit: 400,
+	searchLimit: 100,
 	blockList,
 	apiKey: apiKey || undefined,
 	sonarr,
 	radarr,
 	matchMode: "partial",
 	skipRecheck: true,
-	autoResumeMaxDownload: 52428800,
+	autoResumeMaxDownload: 1048576,
 	ignoreNonRelevantFilesToResume: false,
 	seasonFromEpisodes: 1,
 };

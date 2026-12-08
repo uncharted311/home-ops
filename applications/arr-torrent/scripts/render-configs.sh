@@ -4,7 +4,7 @@ set -eu
 TEMPLATE_FILE="/templates/cross-seed/config.js"
 TARGET_DIR="/out/cross-seed"
 TARGET_FILE="${TARGET_DIR}/config.js"
-LINK_DIR="/data/torrents/cross-seed"
+LINK_DIR="/data/torrent/cross-seed"
 
 mkdir -p "${TARGET_DIR}" "${LINK_DIR}"
 

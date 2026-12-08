@@ -196,7 +196,7 @@ services:
     networks:
       - arr_network
     healthcheck:
-      test: ["CMD-SHELL", "test -s /out/cross-seed/config.js && test -d /data/torrents/cross-seed"]
+      test: ["CMD-SHELL", "test -s /out/cross-seed/config.js && test -d /data/torrent/cross-seed"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -224,13 +224,16 @@ services:
       - CROSS_SEED_API_KEY=${CROSS_SEED_API_KEY:-}
       - CROSS_SEED_DOMAIN=${SECRET_DOMAIN:-}
       - CROSS_SEED_PROWLARR_API_KEY=${PROWLARR_API_KEY:-}
-      - CROSS_SEED_PROWLARR_IDS=${CROSS_SEED_PROWLARR_IDS:-}
+      - CROSS_SEED_PROWLARR_IDS=${CROSS_SEED_PROWLARR_IDS:-6,7,8,9,10,11,12}
       - CROSS_SEED_TORZNAB_URLS=${CROSS_SEED_TORZNAB_URLS:-}
       - CROSS_SEED_SONARR_API_KEY=${SONARR_API_KEY:-}
       - CROSS_SEED_RADARR_API_KEY=${RADARR_API_KEY:-}
       - CROSS_SEED_RADARR_LIST_API_KEY=${RADARR_LIST_API_KEY:-}
+      - CROSS_SEED_QBIT_URL=${CROSS_SEED_QBIT_URL:-}
       - CROSS_SEED_QBIT_USER=${QBIT_USER:-}
       - CROSS_SEED_QBIT_PASSWORD=${QBIT_PASSWORD:-}
+      - CROSS_SEED_QBIT_API_KEY=${QBIT_API_KEY:-}
+      - CROSS_SEED_DATA_DIRS=${CROSS_SEED_DATA_DIRS:-}
       - CROSS_SEED_BLOCKLIST=${CROSS_SEED_BLOCKLIST:-}
       - CROSS_SEED_NOTIFICATION_WEBHOOK_URLS=${CROSS_SEED_NOTIFICATION_WEBHOOK_URLS:-}
     volumes:
