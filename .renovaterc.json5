@@ -127,5 +127,15 @@
       ],
       versioning: 'regex:^(?<compatibility>(?:ee-postgresql|ee|postgresql)-)?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$',
     },
+    {
+      description: 'Custom images from uncharted311/charts (upstream version + running timestamp build tag)',
+      matchDatasources: [
+        'docker',
+      ],
+      matchPackageNames: [
+        '/^ghcr\\.io\\/uncharted311\\//',
+      ],
+      versioning: 'regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:\\.\\d+)?-(?<build>\\d+)$',
+    },
   ],
 }
