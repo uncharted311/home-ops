@@ -1,0 +1,12 @@
+type: leaky
+name: crowdsecurity/pocketid-error-limit
+description: "IPs sperren, die in Pocket-ID mehrere 400/403/429-Fehler verursachen"
+filter: "evt.Meta.log_type == 'pocketid_access' && evt.Meta.service == 'http' && evt.Meta.http_status in ['429','400']"
+groupby: "evt.Meta.source_ip"
+capacity: 2
+leakspeed: "5m"
+blackhole: "1h"
+labels:
+  service: http
+  type: bruteforce
+  remediation: true

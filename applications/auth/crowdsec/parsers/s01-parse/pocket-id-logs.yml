@@ -1,0 +1,23 @@
+onsuccess: next_stage
+debug: false
+filter: "evt.Parsed.program == 'pocket-id'"
+name: crowdsecurity/pocketid-logs
+description: "Pocket-ID-Protokolle aus Docker parsen"
+nodes:
+  - grok:
+      apply_on: message
+      pattern: 'status=%{INT:http_status}\s+method=%{WORD:http_method}\s+path=(?:"%{NOTDQUOTE:http_path}"|%{NOTSPACE:http_path})\s+.*\bip=%{IP:client_ip}(?:\s|$)'
+  - grok:
+      apply_on: message
+      pattern: '\[GIN\] %{YEAR:year}/%{MONTHNUM:month}/%{MONTHDAY:day} - %{TIME:time} \| %{INT:http_status} \| %{DATA:duration} \| %{IPORHOST:client_ip} \| %{WORD:http_method} "%{DATA:http_path}"'
+statics:
+  - meta: service
+    value: http
+  - meta: source_ip
+    expression: evt.Parsed.client_ip
+  - meta: http_status
+    expression: evt.Parsed.http_status
+  - meta: http_path
+    expression: evt.Parsed.http_path
+  - meta: log_type
+    value: pocketid_access

@@ -169,7 +169,7 @@ services:
       LOCAL_API_URL: ${CROWDSEC_LAPI_URL:-}              # Crowdsec Central LAPI URL https://example.com:8443
       AGENT_USERNAME: ${CROWDSEC_LAPI_USERNAME:-}        # Crowdsec Maschine Username
       AGENT_PASSWORD: ${CROWDSEC_LAPI_KEY:-}             # Crowdsec Maschine Password
-      COLLECTIONS: crowdsecurity/linux crowdsecurity/nginx crowdsecurity/base-http-scenarios LePresidente/authelia
+      COLLECTIONS: crowdsecurity/linux crowdsecurity/nginx crowdsecurity/base-http-scenarios
       PARSERS: crowdsecurity/whitelists
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
