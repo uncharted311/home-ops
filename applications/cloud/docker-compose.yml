@@ -49,7 +49,7 @@ services:
 
   # Certbot - https://github.com/cloudflare/certbot-dns-cloudflare
   certbot:
-    image: certbot/dns-cloudflare:v5.10.0
+    image: certbot/dns-cloudflare:v5.11.0
     container_name: certbot
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     environment:
