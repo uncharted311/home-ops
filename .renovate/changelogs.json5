@@ -2,6 +2,13 @@
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   packageRules: [
     {
+      description: "Changelog & Release Notes for custom images built in uncharted311/charts",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["/^ghcr\\.io\\/uncharted311\\//"],
+      sourceUrl: "https://github.com/uncharted311/charts",
+      changelogUrl: "https://github.com/uncharted311/charts/releases",
+    },
+    {
       description: "Changelog & Release Notes for Vansmak Episeerr",
       matchDatasources: ["docker"],
       matchPackageNames: ["vansmak/episeerr"],
