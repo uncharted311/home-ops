@@ -7,8 +7,6 @@ services:
     depends_on:
       certbot:
         condition: service_healthy
-    labels:
-      - "autoheal=true"
     environment:
       - TZ=${TZ:-Europe/Berlin}
       - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME
@@ -152,33 +150,6 @@ services:
       resources:
         limits:
           memory: 512M
-
-  auto-heal:
-    image: willfarrell/autoheal:1.2.0
-    container_name: auto-heal
-    restart: unless-stopped
-    read_only: true
-    tmpfs:
-      - /tmp
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    environment:
-      TZ: ${TZ:-Europe/Berlin}
-      AUTOHEAL_CONTAINER_LABEL: autoheal
-      AUTOHEAL_INTERVAL: 60
-      AUTOHEAL_START_PERIOD: 300
-      AUTOHEAL_DEFAULT_STOP_TIMEOUT: 30
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-    networks:
-      - arr_network
-    logging: *default-logging
-    deploy:
-      resources:
-        limits:
-          memory: 64M
 
 networks:
   arr_network:

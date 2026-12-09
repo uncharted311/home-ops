@@ -6,8 +6,6 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    labels:
-      - "autoheal=true"
     depends_on:
       geoipupdate:
         condition: service_healthy
@@ -42,8 +40,6 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
-    labels:
-      - "autoheal=true"
     cap_add:
       - NET_ADMIN
       - SYS_MODULE
@@ -79,8 +75,6 @@ services:
     restart: always
     security_opt:
       - no-new-privileges:true
-    labels:
-      - "autoheal=true"
     env_file:
       - /opt/docker/secrets.env
     environment:
@@ -103,8 +97,6 @@ services:
     image: traefik:v3.8.1
     container_name: traefik
     restart: unless-stopped
-    labels:
-      - "autoheal=true"
     depends_on:
       crowdsec:
         condition: service_healthy
@@ -161,8 +153,6 @@ services:
       - FOWNER
       - SETGID
       - SETUID
-    labels:
-      - "autoheal=true"
     command: valkey-server --requirepass ${REDIS_PASSWORD:-} --save 60 1 --loglevel warning --maxmemory 256mb --maxmemory-policy allkeys-lru
     healthcheck:
       test: ["CMD", "valkey-cli", "-a", "${REDIS_PASSWORD:-}", "ping"]
@@ -186,8 +176,6 @@ services:
       - FOWNER
       - SETGID
       - SETUID
-    labels:
-      - "autoheal=true"
     shm_size: '1gb'
 
     environment:
@@ -229,9 +217,6 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    labels:
-      - "autoheal=true"
-
     environment:
       TZ: ${TZ:-Europe/Berlin}
       GEOIPUPDATE_ACCOUNT_ID: ${GEOIPUPDATE_ACCOUNT_ID:-}         # Account ID
@@ -254,9 +239,6 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
-    labels:
-      - "autoheal=true"
-
     environment:
       TZ: ${TZ:-Europe/Berlin}
       DISABLE_LOCAL_API: true
@@ -277,31 +259,6 @@ services:
       retries: 5
       start_period: 60s
     logging: *default-logging
-
-  auto-heal:
-    image: willfarrell/autoheal:1.2.0
-    container_name: auto-heal
-    restart: unless-stopped
-    read_only: true
-    tmpfs:
-      - /tmp
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    environment:
-      TZ: ${TZ:-Europe/Berlin}
-      AUTOHEAL_CONTAINER_LABEL: autoheal
-      AUTOHEAL_INTERVAL: 60
-      AUTOHEAL_START_PERIOD: 300
-      AUTOHEAL_DEFAULT_STOP_TIMEOUT: 30
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-    logging: *default-logging
-    deploy:
-      resources:
-        limits:
-          memory: 1000M
 
 volumes:
   pangolin-pgdata:

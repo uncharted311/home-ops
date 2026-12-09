@@ -13,8 +13,6 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    labels:
-      - "autoheal=true"
     entrypoint: ["/bin/sh", "/scripts/render-configs.sh"]
     environment:
       - TZ=${TZ:-Europe/Berlin}
@@ -89,8 +87,6 @@ services:
     entrypoint: ["/bin/bash", "/custom-scripts/entrypoint.sh"]
     security_opt:
       - no-new-privileges:true
-    labels:
-      - "autoheal=true"
     environment:
       - TZ=${TZ:-Europe/Berlin}
       - DISABLE_LOCAL_API=true
@@ -134,8 +130,6 @@ services:
         condition: service_healthy
       crowdsec:
         condition: service_healthy
-    labels:
-      - "autoheal=true"
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -145,7 +139,6 @@ services:
       - CHOWN
       - SETUID
       - SETGID
-      - DAC_OVERRIDE
     ports:
       - "80:80"
       - "443:443"
@@ -183,33 +176,6 @@ services:
       resources:
         limits:
           memory: 1024M
-
-  auto-heal:
-    image: willfarrell/autoheal:1.2.0
-    container_name: auto-heal
-    restart: unless-stopped
-    read_only: true
-    tmpfs:
-      - /tmp
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    environment:
-      - TZ=${TZ:-Europe/Berlin}
-      - AUTOHEAL_CONTAINER_LABEL=autoheal
-      - AUTOHEAL_INTERVAL=60
-      - AUTOHEAL_START_PERIOD=300
-      - AUTOHEAL_DEFAULT_STOP_TIMEOUT=30
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-    networks:
-      - proxy-net
-    logging: *default-logging
-    deploy:
-      resources:
-        limits:
-          memory: 64M
 
 networks:
   proxy-net:

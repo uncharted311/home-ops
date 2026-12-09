@@ -9,8 +9,9 @@ server {
 
     include /etc/nginx/includes/default_ssl_params.conf;
     include /etc/nginx/includes/default_header_params.conf;
+    include /etc/nginx/includes/default_error_pages.conf;
 
-    access_log /dev/stdout combined if=$loggable;
+    access_log /dev/stdout combined;
     error_log /dev/stderr warn;
 
     client_max_body_size 10M;
@@ -18,6 +19,7 @@ server {
     # Oeffentlich ueber Cloudflare Tunnel (172.16.66.20) erreichbar; Real-IP via CF-Connecting-IP.
     # AppSec Bot-Mode ist aktiv; /api/* & /.well-known/* (OIDC Backchannel) sind per Hub-Config ausgenommen.
     location / {
+        limit_conn proxy_connlimit 50;
         limit_req zone=proxy_ratelimit burst=150 nodelay;
 
         set $upstream_auth https://auth.srv.${SECRET_DOMAIN}:443;

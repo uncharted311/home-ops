@@ -5,8 +5,6 @@ services:
     image: nginx:1.31.9-alpine
     container_name: nginx
 
-    labels:
-      - "autoheal=true"
     environment:
       - TZ=Europe/Berlin
       - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME
@@ -97,8 +95,6 @@ services:
     container_name: sabnzbd
     security_opt:
       - no-new-privileges:true
-#    labels:
-#      - "autoheal=true"
     volumes:
       - /opt/docker/sabnzbd/config:/config
       - /opt/docker/sabnzbd/scripts:/scripts
@@ -136,9 +132,6 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    labels:
-      - "autoheal=true"
-
     environment:
       - TZ=Europe/Berlin
       - LOG_LEVEL=info
@@ -168,9 +161,6 @@ services:
     container_name: radarr
     security_opt:
       - no-new-privileges:true
-    labels:
-      - "autoheal=true"
-
     environment:
       - TZ=Europe/Berlin
       - PUID=3006
@@ -198,9 +188,6 @@ services:
     container_name: radarr-list
     security_opt:
       - no-new-privileges:true
-    labels:
-      - "autoheal=true"
-
     environment:
       - TZ=Europe/Berlin
       - PUID=3006
@@ -228,9 +215,6 @@ services:
     container_name: sonarr
     security_opt:
       - no-new-privileges:true
-    labels:
-      - "autoheal=true"
-
     environment:
       - TZ=Europe/Berlin
       - PUID=3006
@@ -258,8 +242,6 @@ services:
     container_name: prowlarr
     security_opt:
       - no-new-privileges:true
-    labels:
-      - "autoheal=true"
     depends_on:
       - "umlautadaptarr"
 
@@ -341,8 +323,6 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    labels:
-      - "autoheal=true"
     volumes:
       - /opt/docker/qui:/config
       - /mnt/data:/data
@@ -408,9 +388,6 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    labels:
-      - "autoheal=true"
-
     environment:
       - TZ=Europe/Berlin
       - PUID=3006
@@ -704,33 +681,6 @@ services:
       timeout: 10s
       retries: 5
       start_period: 60s
-    logging: *default-logging
-    deploy:
-      resources:
-        limits:
-          memory: 1000M
-
-  auto-heal:
-    image: willfarrell/autoheal:1.2.0
-    container_name: auto-heal
-    restart: unless-stopped
-    read_only: true
-    tmpfs:
-      - /tmp
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    environment:
-      TZ: ${TZ:-Europe/Berlin}
-      AUTOHEAL_CONTAINER_LABEL: autoheal
-      AUTOHEAL_INTERVAL: 60
-      AUTOHEAL_START_PERIOD: 300
-      AUTOHEAL_DEFAULT_STOP_TIMEOUT: 30
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-    networks:
-      - arr_network
     logging: *default-logging
     deploy:
       resources:

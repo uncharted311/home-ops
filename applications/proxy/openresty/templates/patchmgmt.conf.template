@@ -9,8 +9,9 @@ server {
 
     include /etc/nginx/includes/default_ssl_params.conf;
     include /etc/nginx/includes/default_header_params.conf;
+    include /etc/nginx/includes/default_error_pages.conf;
 
-    access_log /dev/stdout combined if=$loggable;
+    access_log /dev/stdout combined;
     error_log /dev/stderr warn;
 
     client_max_body_size 50M;
@@ -32,6 +33,7 @@ server {
     deny all;
 
     location / {
+        limit_conn proxy_connlimit 100;
         limit_req zone=proxy_ratelimit burst=150 nodelay;
 
         set $upstream_patchmgmt https://patchmgmt.srv.${SECRET_DOMAIN}:443;
