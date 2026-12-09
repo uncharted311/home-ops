@@ -18,6 +18,8 @@ tasks:
     desc: Synchronisiert SOPS-Secrets aus den Anwendungen in die Ansible-Inventory
     cmds:
       - wsl bash -c "sops updatekeys -y applications/*/secrets.sops.env"
+      - wsl bash -c "sops updatekeys -y infrastructure/ansible/inventory/group_vars/all.sops.yml"
+      - wsl bash -c "sops updatekeys -y infrastructure/ansible/inventory/group_vars/public.sops.yml"
 
   ansible:deps:
     desc: Installiert alle gepinnten Ansible Collections
@@ -65,13 +67,3 @@ tasks:
     deps: [ansible:check-ssh]
     cmds:
       - '{{.RUN_PREFIX}}ansible-playbook infrastructure/ansible/playbooks/docker_hosts.yml {{.CLI_ARGS}}'
-
-  ansible:secrets:all:
-    desc: Bearbeitet globale Ansible SOPS-Secrets
-    cmds:
-      - sops {{.ANSIBLE_DIR}}/inventory/group_vars/all.sops.yml
-
-  ansible:secrets:public:
-    desc: Bearbeitet SOPS-Secrets für Public-Hosts
-    cmds:
-      - sops {{.ANSIBLE_DIR}}/inventory/group_vars/public.sops.yml

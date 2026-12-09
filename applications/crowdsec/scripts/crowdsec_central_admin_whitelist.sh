@@ -8,8 +8,8 @@ NGINX_CONTAINER="crowdsec-nginx"
 ALLOWLIST_NAME="seifert_admin_allowlist"
 ALLOWLIST_DESC="Zentrale Infrastruktur & Admin Home IPs"
 
-NGINX_WHITELIST_FILE="/opt/crowdsec-central/nginx/admin.conf/whitelist_admin.conf"
-NGINX_MAP_FILE="/opt/crowdsec-central/nginx/admin.conf/map_whitelist.conf"
+NGINX_WHITELIST_FILE="/opt/docker/nginx/admin.conf/whitelist_admin.conf"
+NGINX_MAP_FILE="/opt/docker/nginx/admin.conf/map_whitelist.conf"
 
 CACHE_DIR="/var/lib/crowdsec-allowlist-cache"
 LOCK_FILE="/var/run/crowdsec_allowlist.lock"

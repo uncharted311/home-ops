@@ -1,3 +1,4 @@
+name: crowdsec
 services:
 
   # Nginx Reverse Proxy - https://github.com/nginx/nginx
@@ -7,19 +8,28 @@ services:
     depends_on:
       - crowdsec
       - crowdsec-certbot
-    env_file: /opt/crowdsec-central/secrets.env
     environment:
       - TZ=${TZ:-Europe/Berlin}
-      - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME PUBLIC_IPv4_ZTNA PUBLIC_IPv4_OC_ARM1 PUBLIC_IPv4_OC_ARM2 PUBLIC_IPv4_OC_AMD1 PUBLIC_IPv4_OC_AMD2 PUBLIC_IPv4_MAIL
+      - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME PUBLIC_IPv4_ZTNA PUBLIC_IPv4_OC_ARM1 PUBLIC_IPv4_OC_ARM2 PUBLIC_IPv4_OC_AMD1 PUBLIC_IPv4_OC_AMD2 PUBLIC_IPv4_MAIL PUBLIC_IPv6_ZTNA PUBLIC_IPv6_OC_ARM1 PUBLIC_IPv6_OC_ARM2 PUBLIC_IPv6_OC_AMD1 PUBLIC_IPv6_OC_AMD2 PUBLIC_IPv6_MAIL
       - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
+      - PUBLIC_IPv4_ZTNA=${PUBLIC_IPv4_ZTNA:-}
+      - PUBLIC_IPv4_OC_ARM2=${PUBLIC_IPv4_OC_ARM2:-}
+      - PUBLIC_IPv4_OC_AMD1=${PUBLIC_IPv4_OC_AMD1:-}
+      - PUBLIC_IPv4_OC_AMD2=${PUBLIC_IPv4_OC_AMD2:-}
+      - PUBLIC_IPv4_MAIL=${PUBLIC_IPv4_MAIL:-}
+      - PUBLIC_IPv6_ZTNA=${PUBLIC_IPv6_ZTNA:-}
+      - PUBLIC_IPv6_OC_ARM2=${PUBLIC_IPv6_OC_ARM2:-}
+      - PUBLIC_IPv6_OC_AMD1=${PUBLIC_IPv6_OC_AMD1:-}
+      - PUBLIC_IPv6_OC_AMD2=${PUBLIC_IPv6_OC_AMD2:-}
+      - PUBLIC_IPv6_MAIL=${PUBLIC_IPv6_MAIL:-}
     volumes:
-      - /opt/crowdsec-central/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - /opt/crowdsec-central/nginx/admin.conf:/etc/nginx/admin.conf:ro
-      - /opt/crowdsec-central/nginx/templates:/etc/nginx/templates:ro
-      - /opt/crowdsec-central/nginx/includes:/etc/nginx/includes:ro
-      - /opt/crowdsec-central/certbot/certs:/etc/letsencrypt:ro
-      - /opt/crowdsec-central/webui:/etc/nginx/auth
+      - /opt/docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - /opt/docker/nginx/admin.conf:/etc/nginx/admin.conf:ro
+      - /opt/docker/nginx/templates:/etc/nginx/templates:ro
+      - /opt/docker/nginx/includes:/etc/nginx/includes:ro
+      - /opt/docker/certbot/certs:/etc/letsencrypt:ro
+      - /opt/docker/webui:/etc/nginx/auth
     ports:
       - "8443:8443"
     networks:
@@ -58,14 +68,16 @@ services:
     image: certbot/dns-cloudflare:v5.11.0
     container_name: crowdsec-certbot
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
-    env_file: /opt/crowdsec-central/secrets.env
     environment:
       - TZ=${TZ:-Europe/Berlin}
+      - CERT_NAME=${SECRET_CERT_NAME:-}
       - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
+      - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL:-}
+      - CF_API_TOKEN=${SECRET_CLOUDFLARE_API_TOKEN:-}
     volumes:
-      - /opt/crowdsec-central/certbot/certs:/etc/letsencrypt
-      - /opt/crowdsec-central/certbot/certbot-entrypoint.sh:/entrypoint.sh:ro
+      - /opt/docker/certbot/certs:/etc/letsencrypt
+      - /opt/docker/certbot/certbot-entrypoint.sh:/entrypoint.sh:ro
     networks:
       crowdsec-net:
         ipv4_address: 172.28.0.11
@@ -96,7 +108,6 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
-    env_file: /opt/crowdsec-central/secrets.env
     environment:
       - TZ=${TZ:-Europe/Berlin}
       - GID=1000
@@ -110,8 +121,8 @@ services:
       - APPSEC_URL=0.0.0.0:7422
       - ENABLE_APPSEC=true
     volumes:
-      - /opt/crowdsec-central/crowdsec/config:/etc/crowdsec
-      - /opt/crowdsec-central/crowdsec/data:/var/lib/crowdsec/data
+      - /opt/docker/crowdsec/config:/etc/crowdsec
+      - /opt/docker/crowdsec/data:/var/lib/crowdsec/data
     networks:
       crowdsec-net:
         ipv4_address: 172.28.0.12
@@ -139,14 +150,13 @@ services:
       - SETGID
       - SETUID
     shm_size: '512mb'
-    env_file: /opt/crowdsec-central/secrets.env
     environment:
       - TZ=${TZ:-Europe/Berlin}
       - POSTGRES_USER=crowdsec
       - POSTGRES_PASSWORD=${CROWDSEC_DB_PASSWORD:-}
       - POSTGRES_DB=crowdsec
     volumes:
-      - crowdsec-db-data:/var/lib/postgresql
+      - /opt/docker/crowdsec-db:/var/lib/postgresql
     command: >
       postgres
       -c shared_buffers=512MB
@@ -192,7 +202,6 @@ services:
       - ALL
     depends_on:
       - crowdsec
-    env_file: /opt/crowdsec-central/secrets.env
     environment:
       - TZ=${TZ:-Europe/Berlin}
       - CROWDSEC_URL=http://crowdsec:8080
@@ -203,7 +212,7 @@ services:
       - CROWDSEC_LOOKBACK_PERIOD=30d
       - CONFIG_SERVER_BASE_PATH=/ui
     volumes:
-      - crowdsec-webui-data:/app/data
+      - /opt/docker/crowdsec-webui:/app/data
     networks:
       crowdsec-net:
         ipv4_address: 172.28.0.14
@@ -218,7 +227,6 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    env_file: /opt/crowdsec-central/secrets.env
     environment:
       - TZ=${TZ:-Europe/Berlin}
       - RUN_ON_START=true
@@ -264,13 +272,12 @@ services:
       - ALL
     depends_on:
       - crowdsec
-    env_file: /opt/crowdsec-central/secrets.env
     environment:
       - TZ=${TZ:-Europe/Berlin}
       - CROWDSEC_LAPI_URL=http://crowdsec:8080
       - API_KEY=${CROWDSEC_CLOUDFLARE_WORKER_API_KEY:-}
     volumes:
-      - /opt/crowdsec-central/cloudflare-worker/config:/etc/crowdsec/bouncers/
+      - /opt/docker/cloudflare-worker/config:/etc/crowdsec/bouncers/
     networks:
       crowdsec-net:
         ipv4_address: 172.28.0.16
@@ -295,7 +302,7 @@ services:
     environment:
       - TZ=${TZ:-Europe/Berlin}
     volumes:
-      - /opt/crowdsec-central/blocklist-mirror/blocklist-mirror.yaml:/etc/crowdsec/bouncers/crowdsec-blocklist-mirror.yaml:ro
+      - /opt/docker/blocklist-mirror/blocklist-mirror.yaml:/etc/crowdsec/bouncers/crowdsec-blocklist-mirror.yaml:ro
     restart: unless-stopped
     networks:
       crowdsec-net:
@@ -314,8 +321,3 @@ networks:
     ipam:
       config:
         - subnet: 172.28.0.0/16
-
-
-volumes:
-  crowdsec-db-data:
-  crowdsec-webui-data:
