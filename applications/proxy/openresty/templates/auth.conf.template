@@ -13,6 +13,9 @@ server {
 
     access_log /dev/stdout combined;
     error_log /dev/stderr warn;
+    # Bei Bedarf fuer VHost-Debugging einkommentieren (landet unter /opt/docker/openresty/logs/):
+    # access_log /var/log/openresty/auth.debug.log proxy_debug;
+    # error_log /var/log/openresty/auth.error.log info;
 
     client_max_body_size 10M;
 

@@ -167,6 +167,7 @@ services:
       - /opt/docker/openresty/includes:/etc/nginx/includes:ro
       - /opt/docker/openresty/sites:/etc/nginx/sites:ro
       - /opt/docker/openresty/sites-enabled:/etc/nginx/sites-enabled:ro
+      - /opt/docker/openresty/logs:/var/log/openresty
       - /opt/docker/certbot/certs:/etc/letsencrypt:ro
     networks:
       - proxy-net
