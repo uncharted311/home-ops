@@ -215,7 +215,7 @@ services:
 
   # Gotenberg for Paperless
   gotenberg:
-    image: gotenberg/gotenberg:8.40.0
+    image: gotenberg/gotenberg:9.13.0
     container_name: gotenberg
     environment:
       - TZ=${TZ:-Europe/Berlin}
