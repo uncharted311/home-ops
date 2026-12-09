@@ -6,8 +6,10 @@ services:
     image: nginx:1.31.9-alpine
     container_name: crowdsec-nginx
     depends_on:
-      - crowdsec
-      - crowdsec-certbot
+      crowdsec:
+        condition: service_healthy
+      crowdsec-certbot:
+        condition: service_healthy
     environment:
       - TZ=${TZ:-Europe/Berlin}
       - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME PUBLIC_IPv4_ZTNA PUBLIC_IPv4_OC_ARM1 PUBLIC_IPv4_OC_ARM2 PUBLIC_IPv4_OC_AMD1 PUBLIC_IPv4_OC_AMD2 PUBLIC_IPv4_MAIL PUBLIC_IPv6_ZTNA PUBLIC_IPv6_OC_ARM1 PUBLIC_IPv6_OC_ARM2 PUBLIC_IPv6_OC_AMD1 PUBLIC_IPv6_OC_AMD2 PUBLIC_IPv6_MAIL
@@ -118,8 +120,6 @@ services:
       - DB_HOST=crowdsec-db
       - DB_PORT=5432
       - DB_NAME=crowdsec
-      - APPSEC_URL=0.0.0.0:7422
-      - ENABLE_APPSEC=true
     volumes:
       - /opt/docker/crowdsec/config:/etc/crowdsec
       - /opt/docker/crowdsec/data:/var/lib/crowdsec/data
@@ -127,7 +127,7 @@ services:
       crowdsec-net:
         ipv4_address: 172.28.0.12
     healthcheck:
-      test: ["CMD-SHELL", "pidof crowdsec >/dev/null && ( ( [ \"$${ENABLE_APPSEC:-false}\" != \"true\" ] && ! grep -rqE '^[[:space:]]*source:[[:space:]]*appsec' /etc/crowdsec/acquis* 2>/dev/null ) || grep -qiE ':1CFE [0-9a-f]+:0000 0A ' /proc/net/tcp /proc/net/tcp6 ) && ( [ \"$${DISABLE_LOCAL_API:-false}\" = \"true\" ] || wget -q --spider http://127.0.0.1:8080/health )"]
+      test: ["CMD-SHELL", "pidof crowdsec >/dev/null && cscli lapi status >/dev/null 2>&1"]
       interval: 30s
       timeout: 10s
       retries: 5
@@ -195,13 +195,15 @@ services:
   crowdsec-webui:
     image: ghcr.io/theduffman85/crowdsec-web-ui:2026.12.3
     container_name: crowdsec-webui
+    user: "1000:1000"
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
     depends_on:
-      - crowdsec
+      crowdsec:
+        condition: service_healthy
     environment:
       - TZ=${TZ:-Europe/Berlin}
       - CROWDSEC_URL=http://crowdsec:8080
@@ -222,6 +224,9 @@ services:
   crowdsec-blocklist-import:
     image: ghcr.io/wolffcatskyy/crowdsec-blocklist-import:3.9.0
     container_name: crowdsec-blocklist-import
+    depends_on:
+      crowdsec:
+        condition: service_healthy
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
@@ -271,7 +276,8 @@ services:
     cap_drop:
       - ALL
     depends_on:
-      - crowdsec
+      crowdsec:
+        condition: service_healthy
     environment:
       - TZ=${TZ:-Europe/Berlin}
       - CROWDSEC_LAPI_URL=http://crowdsec:8080
@@ -298,7 +304,8 @@ services:
     cap_drop:
       - ALL
     depends_on:
-      - crowdsec
+      crowdsec:
+        condition: service_healthy
     environment:
       - TZ=${TZ:-Europe/Berlin}
     volumes:
