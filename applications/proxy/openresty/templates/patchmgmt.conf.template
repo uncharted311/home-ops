@@ -15,6 +15,7 @@ server {
     error_log /dev/stderr warn;
 
     client_max_body_size 50M;
+    client_body_buffer_size 1m;
 
     # AppSec Bot-Mode (JS-PoW-Challenge) deaktivieren, damit PatchMon-Agents nicht geblockt werden
     # (regulaerer AppSec-WAF fuer CVEs / Virtual Patching bleibt aktiv)
