@@ -1,0 +1,54 @@
+---
+public_backup_enabled: true
+public_backup_dir: "/var/opt/backup"
+public_backup_keep: 7
+public_backup_on_calendar: "*-*-* 03:15:00"
+public_backup_randomized_delay: "15m"
+public_backup_discord_webhook: ""
+public_backup_sops_env_file: "/etc/public-backup/secrets.sops.env"
+
+# Selektive Host- & App-Konfigurationspfade (werden nur gesichert, wenn auf dem Host vorhanden)
+public_backup_include_paths:
+  - "/opt/docker"
+  - "/etc/komodo"
+  - "/etc/docker/daemon.json"
+  - "/etc/ssh"
+  - "/etc/iptables"
+  - "/etc/netfilter-persistent"
+  - "/var/lib/fw_dns_cache"
+  - "/etc/fw_mgmt"
+  - "/etc/public-backup"
+  - "/etc/crowdsec"
+  - "/etc/newt"
+  - "/etc/wireguard"
+  - "/etc/netplan"
+  - "/etc/network"
+  - "/etc/cron.d"
+  - "/etc/systemd/system"
+  - "/opt/mailcow-dockerized/mailcow.conf"
+  - "/opt/mailcow-dockerized/data/conf"
+  - "/opt/mailcow-dockerized/data/assets/ssl"
+
+public_backup_extra_paths: []
+
+# Verzeichnisse fuer SQLite-Hot-Backups (z. B. CrowdSec LAPI DB)
+public_backup_sqlite_scan_dirs:
+  - "/opt/docker"
+  - "/var/lib/crowdsec"
+  - "/etc/crowdsec"
+
+# Ausschliessen von Caches, Logs, Hub-Downloads, Repos und Backups selbst
+public_backup_exclude_patterns:
+  - "*.log"
+  - "*.log.*"
+  - "*/log/*"
+  - "*/logs/*"
+  - "*/cache/*"
+  - "*/tmp/*"
+  - "/opt/docker/crowdsec/config/hub"
+  - "/opt/docker/geoip*"
+  - "/etc/komodo/repos"
+  - "/var/opt/backup"
+  - "*.db-wal"
+  - "*.db-shm"
+  - "*.db-journal"

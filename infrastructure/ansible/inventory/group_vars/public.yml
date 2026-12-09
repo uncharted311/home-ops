@@ -11,3 +11,9 @@ fw_mgmt_ports:
 fw_mgmt_comment: "DYN_MGMT_ACCESS"
 fw_mgmt_old_comment: "DYN_NODE_EXPORTER"
 fw_mgmt_timer_interval: "2min"
+
+# Selektives Host- & Datenbank-Backup (nur Public-/Cloud-Hosts, Ziel /var/opt/backup)
+public_backup_enabled: true
+public_backup_dir: "/var/opt/backup"
+public_backup_keep: 7
+public_backup_on_calendar: "*-*-* 03:15:00"

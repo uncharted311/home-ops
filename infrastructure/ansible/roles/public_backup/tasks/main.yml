@@ -1,0 +1,87 @@
+---
+- name: Public Backup - Prüfen ob Host ein Proxmox-Hypervisor ist
+  ansible.builtin.stat:
+    path: /etc/pve
+  register: public_backup_pve_stat
+
+- name: Public Backup - Zielsystem-Voraussetzungen prüfen (Debian/Ubuntu, kein Proxmox-Host)
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == "Debian"
+      - not (proxmox_guest | default(false) | bool)
+      - not (public_backup_pve_stat.stat.exists | default(false))
+    fail_msg: "Die Rolle public_backup ist ausschließlich für Debian/Ubuntu Nicht-Proxmox-Hosts vorgesehen."
+
+- name: Public Backup - Abhängigkeiten installieren (tar, gzip, jq, curl, sqlite3)
+  ansible.builtin.apt:
+    name:
+      - tar
+      - gzip
+      - jq
+      - curl
+      - sqlite3
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Public Backup - Backup- und Konfigurationsverzeichnisse sicherstellen
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - path: "{{ public_backup_dir }}"
+      mode: "0750"
+    - path: /var/lib/public-backup
+      mode: "0700"
+    - path: /etc/public-backup
+      mode: "0700"
+
+- name: Public Backup - Env-Datei (Webhook) ausrollen
+  ansible.builtin.template:
+    src: secrets.env.j2
+    dest: /etc/public-backup/secrets.env
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Public Backup - Backup-Skript ausrollen
+  ansible.builtin.template:
+    src: public-host-backup.sh.j2
+    dest: /usr/local/sbin/public-host-backup.sh
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Public Backup - Systemd-Service ausrollen
+  ansible.builtin.template:
+    src: public-host-backup.service.j2
+    dest: /etc/systemd/system/public-host-backup.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload Systemd Daemon
+
+- name: Public Backup - Systemd-Timer ausrollen
+  ansible.builtin.template:
+    src: public-host-backup.timer.j2
+    dest: /etc/systemd/system/public-host-backup.timer
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload Systemd Daemon
+    - Restart Public Backup Timer
+
+- name: Public Backup - Systemd-Handler vor Timer-Start ausführen
+  ansible.builtin.meta: flush_handlers
+
+- name: Public Backup - Timer aktivieren und starten
+  ansible.builtin.systemd:
+    name: public-host-backup.timer
+    daemon_reload: true
+    enabled: true
+    state: started

@@ -1,0 +1,36 @@
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name auth.${SECRET_DOMAIN};
+
+    ssl_certificate /etc/letsencrypt/live/${SECRET_CERT_NAME}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${SECRET_CERT_NAME}/privkey.pem;
+
+    include /etc/nginx/includes/default_ssl_params.conf;
+    include /etc/nginx/includes/default_header_params.conf;
+
+    access_log /dev/stdout combined if=$loggable;
+    error_log /dev/stderr warn;
+
+    client_max_body_size 10M;
+
+    # Oeffentlich ueber Cloudflare Tunnel (172.16.66.20) erreichbar; Real-IP via CF-Connecting-IP.
+    # AppSec Bot-Mode ist aktiv; /api/* & /.well-known/* (OIDC Backchannel) sind per Hub-Config ausgenommen.
+    location / {
+        limit_req zone=proxy_ratelimit burst=150 nodelay;
+
+        set $upstream_auth https://auth.srv.${SECRET_DOMAIN}:443;
+        proxy_pass $upstream_auth;
+        include /etc/nginx/includes/default_proxy_params.conf;
+
+        proxy_ssl_server_name on;
+        proxy_ssl_name auth.srv.${SECRET_DOMAIN};
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+        proxy_ssl_verify on;
+        proxy_ssl_verify_depth 3;
+
+        proxy_read_timeout 60s;
+        proxy_send_timeout 60s;
+    }
+}

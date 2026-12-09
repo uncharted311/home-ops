@@ -27,7 +27,7 @@ services:
     networks:
       - proxy-net
     healthcheck:
-      test: ["CMD-SHELL", "test -s /out/sites-enabled/00-default.conf && test -s /out/sites-enabled/patchmgmt.conf"]
+      test: ["CMD-SHELL", "test -s /out/sites-enabled/00-default.conf && test -s /out/sites-enabled/patchmgmt.conf && test -s /out/sites-enabled/auth.conf"]
       interval: 15s
       timeout: 5s
       retries: 5

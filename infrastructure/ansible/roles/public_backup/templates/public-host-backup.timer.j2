@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Selective Host and Database Backup
+
+[Timer]
+OnCalendar={{ public_backup_on_calendar }}
+RandomizedDelaySec={{ public_backup_randomized_delay }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

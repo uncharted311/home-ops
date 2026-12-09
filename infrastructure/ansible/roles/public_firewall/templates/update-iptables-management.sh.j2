@@ -1,12 +1,41 @@
 #!/bin/bash
 
 # --- KONFIGURATION ---
-ONPREM_IP="{{ fw_mgmt_ipv4_fqdn }}"
-ONPREM_IPv6="{{ fw_mgmt_ipv6_fqdn }}"
-PORTS=({{ fw_mgmt_ports | join(' ') }})
-COMMENT="{{ fw_mgmt_comment }}"
-OLD_COMMENT="{{ fw_mgmt_old_comment }}"
-DISCORD_WEBHOOK="{{ fw_mgmt_discord_webhook | default('') }}"
+ONPREM_IP="{{ public_firewall_ipv4_fqdn }}"
+ONPREM_IPv6="{{ public_firewall_ipv6_fqdn }}"
+PORTS=({{ public_firewall_ports | join(' ') }})
+COMMENT="{{ public_firewall_comment }}"
+OLD_COMMENT="{{ public_firewall_old_comment }}"
+SOPS_ENV_FILE="{{ public_firewall_sops_env_file }}"
+export SOPS_AGE_KEY_FILE="${SOPS_AGE_KEY_FILE:-/etc/sops/age/keys.txt}"
+
+# Secrets laden: 1) Ansible-Env-Datei, 2) autarke SOPS-Entschluesselung (ohne Komodo)
+if [ -f /etc/fw_mgmt/secrets.env ]; then
+    set -a
+    # shellcheck source=/dev/null
+    . /etc/fw_mgmt/secrets.env
+    set +a
+fi
+
+if [ -f "$SOPS_ENV_FILE" ] && command -v sops >/dev/null 2>&1 && [ -f "$SOPS_AGE_KEY_FILE" ]; then
+    SOPS_DECRYPTED=$(sops decrypt --input-type dotenv --output-type dotenv "$SOPS_ENV_FILE" 2>/dev/null) || {
+        echo "[ERROR] Konnte $SOPS_ENV_FILE nicht mit SOPS entschluesseln." >&2
+        exit 1
+    }
+    while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in
+            ''|\#*) continue ;;
+            *=*)
+                key="${line%%=*}"
+                val="${line#*=}"
+                export "$key=$val"
+                ;;
+        esac
+    done <<< "$SOPS_DECRYPTED"
+    unset SOPS_DECRYPTED
+fi
+
+DISCORD_WEBHOOK="${DISCORD_WEBHOOK:-${FW_MGMT_DISCORD_WEBHOOK:-}}"
 
 # Servernamen und Cache-Pfad (persistent)
 SERVER_NAME=$(hostname)
@@ -16,9 +45,11 @@ mkdir -p "$CACHE_DIR"
 # --- 1. FUNKTION FÜR DISCORD ---
 send_discord_notification() {
     local MESSAGE=$1
-    if [[ "$DISCORD_WEBHOOK" != "DEIN_WEBHOOK_URL_HIER" && -n "$DISCORD_WEBHOOK" ]]; then
-        local FULL_MESSAGE="🖥️ **Server:** \`$SERVER_NAME\`\n$MESSAGE"
-        curl -s -H "Content-Type: application/json" -X POST -d "{\"content\": \"$FULL_MESSAGE\"}" "$DISCORD_WEBHOOK" > /dev/null 2>&1
+    if [[ "$DISCORD_WEBHOOK" == http* ]]; then
+        local FULL_MESSAGE PAYLOAD
+        FULL_MESSAGE=$(printf '🖥️ **Server:** `%s`\n%b' "$SERVER_NAME" "$MESSAGE")
+        PAYLOAD=$(jq -n --arg content "$FULL_MESSAGE" '{"content": $content}')
+        curl -sS -m 10 -H "Content-Type: application/json" -X POST -d "$PAYLOAD" "$DISCORD_WEBHOOK" > /dev/null 2>&1 || true
     fi
 }
 
@@ -42,7 +73,12 @@ update_firewall() {
     local BINARY=$1    # iptables oder ip6tables
     local IP=$2        # Die aufgelöste IP
     local PROTO=$3     # "IPv4" oder "IPv6"
-    local CACHE_FILE="$CACHE_DIR/fw_$(echo $PROTO).ip"
+    local CACHE_FILE="$CACHE_DIR/fw_$(echo "$PROTO").ip"
+
+    if ! command -v "$BINARY" >/dev/null 2>&1; then
+        echo "[INFO] $BINARY nicht installiert, überspringe $PROTO."
+        return
+    fi
 
     # Alte IP aus Cache lesen
     local OLD_IP=""
@@ -135,7 +171,7 @@ update_firewall() {
 
 # --- 4. AUSFÜHRUNG ---
 
-if ! command -v jq &> /dev/null; then
+if ! command -v jq >/dev/null 2>&1; then
     echo "Fehler: 'jq' wird benötigt. Bitte mit 'apt install jq' installieren."
     exit 1
 fi

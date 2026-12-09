@@ -1,0 +1,9 @@
+---
+- name: Reload Systemd Daemon
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Restart Public Backup Timer
+  ansible.builtin.systemd:
+    name: public-host-backup.timer
+    state: restarted

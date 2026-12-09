@@ -194,3 +194,8 @@
   ansible.builtin.include_tasks: auto_reboot.yml
   tags:
     - auto_reboot
+
+- name: Bootstrap - SOPS & Host-Age-Key bereitstellen
+  ansible.builtin.include_tasks: sops.yml
+  tags:
+    - sops

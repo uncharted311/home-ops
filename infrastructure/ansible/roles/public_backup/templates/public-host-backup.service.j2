@@ -1,0 +1,11 @@
+[Unit]
+Description=Selective Host and Database Backup to /var/opt/backup
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/public-host-backup.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6

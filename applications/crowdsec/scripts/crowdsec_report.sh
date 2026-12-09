@@ -4,7 +4,7 @@
 DB_CONTAINER="crowdsec-db"
 DB_USER="crowdsec"
 DB_NAME="crowdsec"
-DISCORD_URL=$(grep '^REPORT_DISCORD_URL=' /opt/crowdsec-central/secrets.env | cut -d '=' -f2-)
+DISCORD_URL="XYXYX-Secret"
 
 exec_sql() {
     docker exec "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" -t -A -c "$1"
@@ -21,6 +21,7 @@ TOP_IPS=$(exec_sql "SELECT value || ' (' || count(*) || ')' FROM decisions WHERE
 # Top 3 Listen-Szenarien
 TOP_LISTS=$(exec_sql "SELECT scenario || ': ' || count(*) FROM decisions WHERE origin = 'blocklist-import' GROUP BY scenario ORDER BY count(*) DESC LIMIT 3;" | sed ':a;N;$!ba;s/\n/\\n• /g' | sed 's/^/• /')
 
+# JSON Payload (Exakt dein Wunsch-Layout)
 PAYLOAD=$(cat <<EOF
 {
   "username": "CrowdSec-Reporter",
@@ -39,4 +40,5 @@ PAYLOAD=$(cat <<EOF
 EOF
 )
 
+# Senden an Discord
 curl -H "Content-Type: application/json" -X POST -d "$PAYLOAD" "$DISCORD_URL"

@@ -1,0 +1,81 @@
+---
+- name: Bootstrap - SOPS - Alpine - Paket age installieren
+  community.general.apk:
+    name: age
+    state: present
+  when: ansible_facts['os_family'] == "Alpine"
+
+- name: Bootstrap - SOPS - Debian - Paket age installieren
+  ansible.builtin.apt:
+    name: age
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when: ansible_facts['os_family'] == "Debian"
+
+- name: Bootstrap - SOPS - Prüfen ob /usr/local/bin/sops ein Verzeichnis ist
+  ansible.builtin.stat:
+    path: /usr/local/bin/sops
+  register: bootstrap_sops_stat
+
+- name: Bootstrap - SOPS - Fehlerhaftes SOPS-Verzeichnis entfernen
+  ansible.builtin.file:
+    path: /usr/local/bin/sops
+    state: absent
+  when: bootstrap_sops_stat.stat.isdir | default(false)
+
+- name: Bootstrap - SOPS - Installierte SOPS-Version prüfen
+  ansible.builtin.command:
+    cmd: /usr/local/bin/sops --version
+  register: bootstrap_sops_check
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Bootstrap - SOPS - Statisches SOPS-Binary installieren
+  ansible.builtin.get_url:
+    url: "https://github.com/getsops/sops/releases/download/v{{ sops_version }}/sops-v{{ sops_version }}.linux.{{ 'arm64' if ansible_facts['architecture'] == 'aarch64' else 'amd64' }}"
+    dest: /usr/local/bin/sops
+    owner: root
+    group: root
+    mode: "0755"
+    force: true
+  when: (bootstrap_sops_stat.stat.isdir | default(false)) or (sops_version not in (bootstrap_sops_check.stdout | default('')))
+
+- name: Bootstrap - SOPS - Verzeichnis für host-spezifischen Age-Key anlegen
+  ansible.builtin.file:
+    path: /etc/sops/age
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Bootstrap - SOPS - Host-spezifischen Age-Key erzeugen (falls nicht vorhanden)
+  ansible.builtin.command:
+    cmd: age-keygen -o /etc/sops/age/keys.txt
+    creates: /etc/sops/age/keys.txt
+
+- name: Bootstrap - SOPS - Berechtigungen für Host-Age-Key sicherstellen
+  ansible.builtin.file:
+    path: /etc/sops/age/keys.txt
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Bootstrap - SOPS - Prüfen ob Host-Age-Key vorhanden ist
+  ansible.builtin.stat:
+    path: /etc/sops/age/keys.txt
+  register: bootstrap_sops_age_key_stat
+
+- name: Bootstrap - SOPS - Public Key des Hosts auslesen
+  ansible.builtin.command:
+    cmd: age-keygen -y /etc/sops/age/keys.txt
+  register: bootstrap_sops_age_public_key
+  changed_when: false
+  check_mode: false
+  when: bootstrap_sops_age_key_stat.stat.exists | default(false)
+
+- name: Bootstrap - SOPS - Host-Age-Public-Key für .sops.yaml anzeigen
+  ansible.builtin.debug:
+    msg: "{{ inventory_hostname }} -> {{ bootstrap_sops_age_public_key.stdout }}"
+  when: (bootstrap_sops_age_public_key.stdout | default('') | length) > 0

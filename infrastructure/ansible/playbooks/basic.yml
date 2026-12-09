@@ -279,7 +279,7 @@
       tags:
         - patchmon_agent
 
-- name: OS- & SSH-Hardening sowie Public-Firewall anwenden
+- name: OS- & SSH-Hardening, Public-Firewall sowie Public-Backup anwenden
   hosts: bootstrap_ready_hosts
   become: true
   gather_facts: false
@@ -287,6 +287,8 @@
     - name: System-Facts nachladen falls durch Tags übersprungen
       ansible.builtin.setup:
       when: ansible_facts['os_family'] is not defined
+      tags:
+        - always
 
     - name: LXC-Status und Check-Bedingung für Hardening bestimmen
       ansible.builtin.set_fact:
@@ -373,6 +375,17 @@
       ansible.builtin.include_role:
         name: public_firewall
       when: "'public' in group_names"
+      tags:
+        - public_firewall
+        - firewall
+
+    - name: Selektives Host- und Datenbank-Backup auf Debian Public-/Cloud-Hosts einrichten
+      ansible.builtin.include_role:
+        name: public_backup
+      when: "'public' in group_names or (public_backup_enabled | default(false) | bool)"
+      tags:
+        - public_backup
+        - backup
 
 - name: Ausstehende Server-Reboots interaktiv bestätigen und ausführen
   hosts: bootstrap_ready_hosts

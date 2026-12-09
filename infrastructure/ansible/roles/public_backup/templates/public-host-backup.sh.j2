@@ -1,0 +1,268 @@
+#!/bin/bash
+set -uo pipefail
+
+# --- KONFIGURATION ---
+BACKUP_DIR="{{ public_backup_dir }}"
+KEEP={{ public_backup_keep }}
+SOPS_ENV_FILE="{{ public_backup_sops_env_file }}"
+export SOPS_AGE_KEY_FILE="${SOPS_AGE_KEY_FILE:-/etc/sops/age/keys.txt}"
+
+INCLUDE_PATHS=(
+{% for p in (public_backup_include_paths + public_backup_extra_paths) %}
+  "{{ p }}"
+{% endfor %}
+)
+
+SQLITE_SCAN_DIRS=(
+{% for d in public_backup_sqlite_scan_dirs %}
+  "{{ d }}"
+{% endfor %}
+)
+
+EXCLUDE_PATTERNS=(
+{% for pat in public_backup_exclude_patterns %}
+  "{{ pat }}"
+{% endfor %}
+)
+
+# Secrets laden: 1) Ansible-Env-Datei, 2) autarke SOPS-Entschluesselung (ohne Komodo)
+if [ -f /etc/public-backup/secrets.env ]; then
+    set -a
+    # shellcheck source=/dev/null
+    . /etc/public-backup/secrets.env
+    set +a
+fi
+
+if [ -f "$SOPS_ENV_FILE" ] && command -v sops >/dev/null 2>&1 && [ -f "$SOPS_AGE_KEY_FILE" ]; then
+    SOPS_DECRYPTED=$(sops decrypt --input-type dotenv --output-type dotenv "$SOPS_ENV_FILE" 2>/dev/null) || {
+        echo "[ERROR] Konnte $SOPS_ENV_FILE nicht mit SOPS entschluesseln." >&2
+        exit 1
+    }
+    while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in
+            ''|\#*) continue ;;
+            *=*)
+                key="${line%%=*}"
+                val="${line#*=}"
+                export "$key=$val"
+                ;;
+        esac
+    done <<< "$SOPS_DECRYPTED"
+    unset SOPS_DECRYPTED
+fi
+
+DISCORD_WEBHOOK="${DISCORD_WEBHOOK:-${PUBLIC_BACKUP_DISCORD_WEBHOOK:-}}"
+
+TIMESTAMP=$(date +%Y-%m-%d_%H-%M-%S)
+HOSTNAME=$(hostname)
+BACKUP_NAME="${HOSTNAME}_backup_${TIMESTAMP}.tar.gz"
+
+mkdir -p "$BACKUP_DIR" /var/lib/public-backup
+STAGE_DIR=$(mktemp -d "/var/lib/public-backup/.staging.XXXXXX")
+DB_DUMP_DIR="${STAGE_DIR}/db_dumps"
+TMP_ARCHIVE="${STAGE_DIR}/${BACKUP_NAME}"
+mkdir -p "$DB_DUMP_DIR"
+
+cleanup() {
+    rm -rf "$STAGE_DIR"
+}
+trap cleanup EXIT
+
+DB_ERROR_COUNT=0
+DB_LOGS=""
+FILES_LOG=""
+INTEGRITY_STATUS="Nicht geprüft"
+
+# --- DISCORD BENACHRICHTIGUNG ---
+send_discord_message() {
+    local color=$1
+    local title=$2
+    local description=$3
+    local status_text=$4
+
+    if [[ "$DISCORD_WEBHOOK" != http* ]]; then
+        return 0
+    fi
+
+    local payload
+    payload=$(jq -n \
+        --arg title "$title" \
+        --arg desc "$description" \
+        --argjson color "$color" \
+        --arg host "$HOSTNAME" \
+        --arg status "$status_text" \
+        --arg footer "Backup-System | $HOSTNAME" \
+        --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+        '{embeds: [{
+            title: $title,
+            description: $desc,
+            color: $color,
+            fields: [
+                {name: "Server", value: $host, inline: true},
+                {name: "Status", value: $status, inline: true}
+            ],
+            footer: {text: $footer},
+            timestamp: $ts
+        }]}')
+
+    curl -sS -m 10 -H "Content-Type: application/json" -X POST -d "$payload" "$DISCORD_WEBHOOK" > /dev/null 2>&1 || true
+}
+
+echo "--- Starte Backup für $HOSTNAME: $(date) ---"
+
+# --- 1. DOCKER DATENBANK-DUMPS (modular, nur falls Docker vorhanden) ---
+if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+    while IFS=$'\t' read -r CID CNAME CIMAGE; do
+        [ -n "$CID" ] || continue
+        ENV_VARS=$(docker inspect --format '{% raw %}{{range .Config.Env}}{{println .}}{{end}}{% endraw %}' "$CID" 2>/dev/null || true)
+
+        case "${CIMAGE,,}" in
+            *postgres*)
+                PG_USER=$(printf '%s\n' "$ENV_VARS" | awk -F= '$1=="POSTGRES_USER"{sub(/^[^=]*=/, ""); print; exit}' | tr -d '\r')
+                PG_DB=$(printf '%s\n' "$ENV_VARS" | awk -F= '$1=="POSTGRES_DB"{sub(/^[^=]*=/, ""); print; exit}' | tr -d '\r')
+                PG_USER=${PG_USER:-postgres}
+                PG_DB=${PG_DB:-postgres}
+
+                echo "Dumping PostgreSQL $CNAME ($PG_DB)..."
+                ERR_FILE="${STAGE_DIR}/${CNAME}_pg.err"
+                if docker exec "$CID" pg_isready -U "$PG_USER" >/dev/null 2>&1; then
+                    docker exec "$CID" pg_dumpall -U "$PG_USER" --globals-only > "${DB_DUMP_DIR}/${CNAME}_globals.sql" 2>"$ERR_FILE" || true
+                    docker exec "$CID" pg_dump -U "$PG_USER" --clean --if-exists "$PG_DB" 2>"$ERR_FILE" | gzip -c > "${DB_DUMP_DIR}/${CNAME}_${PG_DB}.sql.gz"
+                    EXIT_CODE=${PIPESTATUS[0]}
+                else
+                    printf 'DB nicht bereit\n' > "$ERR_FILE"
+                    EXIT_CODE=1
+                fi
+
+                if [ "$EXIT_CODE" -ne 0 ] || [ ! -s "${DB_DUMP_DIR}/${CNAME}_${PG_DB}.sql.gz" ]; then
+                    DB_LOGS="${DB_LOGS}- ❌ PostgreSQL ${CNAME} (${PG_DB}): Fehler\n"
+                    DB_ERROR_COUNT=$((DB_ERROR_COUNT + 1))
+                    rm -f "${DB_DUMP_DIR}/${CNAME}_${PG_DB}.sql.gz"
+                else
+                    DB_LOGS="${DB_LOGS}- ✅ PostgreSQL ${CNAME} (${PG_DB}): OK\n"
+                fi
+                ;;
+
+            *mariadb*|*mysql*)
+                DB_ROOT_PW=$(printf '%s\n' "$ENV_VARS" | awk -F= '$1=="MARIADB_ROOT_PASSWORD"||$1=="MYSQL_ROOT_PASSWORD"{sub(/^[^=]*=/, ""); print; exit}' | tr -d '\r')
+                DB_USER=$(printf '%s\n' "$ENV_VARS" | awk -F= '$1=="MARIADB_USER"||$1=="MYSQL_USER"{sub(/^[^=]*=/, ""); print; exit}' | tr -d '\r')
+                DB_PW=$(printf '%s\n' "$ENV_VARS" | awk -F= '$1=="MARIADB_PASSWORD"||$1=="MYSQL_PASSWORD"{sub(/^[^=]*=/, ""); print; exit}' | tr -d '\r')
+                DB_NAME=$(printf '%s\n' "$ENV_VARS" | awk -F= '$1=="MARIADB_DATABASE"||$1=="MYSQL_DATABASE"{sub(/^[^=]*=/, ""); print; exit}' | tr -d '\r')
+
+                DUMP_BIN="mysqldump"
+                docker exec "$CID" sh -c 'command -v mariadb-dump >/dev/null 2>&1' && DUMP_BIN="mariadb-dump"
+
+                echo "Dumping MySQL/MariaDB $CNAME..."
+                ERR_FILE="${STAGE_DIR}/${CNAME}_mysql.err"
+                EXIT_CODE=1
+                if [ -n "$DB_ROOT_PW" ]; then
+                    docker exec -e MYSQL_PWD="$DB_ROOT_PW" "$CID" "$DUMP_BIN" -u root --single-transaction --routines --triggers --all-databases 2>"$ERR_FILE" | gzip -c > "${DB_DUMP_DIR}/${CNAME}_all.sql.gz"
+                    EXIT_CODE=${PIPESTATUS[0]}
+                    OUT_FILE="${DB_DUMP_DIR}/${CNAME}_all.sql.gz"
+                    LABEL="all"
+                elif [ -n "$DB_USER" ] && [ -n "$DB_PW" ] && [ -n "$DB_NAME" ]; then
+                    docker exec -e MYSQL_PWD="$DB_PW" "$CID" "$DUMP_BIN" -u "$DB_USER" --single-transaction --routines --triggers "$DB_NAME" 2>"$ERR_FILE" | gzip -c > "${DB_DUMP_DIR}/${CNAME}_${DB_NAME}.sql.gz"
+                    EXIT_CODE=${PIPESTATUS[0]}
+                    OUT_FILE="${DB_DUMP_DIR}/${CNAME}_${DB_NAME}.sql.gz"
+                    LABEL="$DB_NAME"
+                else
+                    printf 'Keine DB-Credentials im Container gefunden\n' > "$ERR_FILE"
+                    OUT_FILE=""
+                    LABEL="unknown"
+                fi
+
+                if [ "$EXIT_CODE" -ne 0 ] || [ -z "$OUT_FILE" ] || [ ! -s "$OUT_FILE" ]; then
+                    DB_LOGS="${DB_LOGS}- ❌ MariaDB/MySQL ${CNAME} (${LABEL}): Fehler\n"
+                    DB_ERROR_COUNT=$((DB_ERROR_COUNT + 1))
+                    [ -n "$OUT_FILE" ] && rm -f "$OUT_FILE"
+                else
+                    DB_LOGS="${DB_LOGS}- ✅ MariaDB/MySQL ${CNAME} (${LABEL}): OK\n"
+                fi
+                ;;
+        esac
+    done < <(docker ps --format '{% raw %}{{.ID}}\t{{.Names}}\t{{.Image}}{% endraw %}')
+fi
+
+# --- 2. SQLITE HOT-BACKUPS (z. B. CrowdSec LAPI / Host-DBs) ---
+if command -v sqlite3 >/dev/null 2>&1; then
+    for SCAN_DIR in "${SQLITE_SCAN_DIRS[@]}"; do
+        [ -d "$SCAN_DIR" ] || continue
+        while IFS= read -r DB_FILE; do
+            [ -f "$DB_FILE" ] || continue
+            MAGIC=$(head -c 15 "$DB_FILE" 2>/dev/null || true)
+            [ "$MAGIC" = "SQLite format 3" ] || continue
+            SAFE_NAME=$(printf '%s' "$DB_FILE" | sed 's#^/##; s#/#_#g')
+            OUT_SQLITE="${DB_DUMP_DIR}/sqlite_${SAFE_NAME}"
+            echo "Dumping SQLite $DB_FILE..."
+            if sqlite3 "$DB_FILE" ".timeout 5000" ".backup '${OUT_SQLITE}'" >/dev/null 2>&1 && [ -s "$OUT_SQLITE" ]; then
+                DB_LOGS="${DB_LOGS}- ✅ SQLite $(basename "$DB_FILE"): OK\n"
+            else
+                DB_LOGS="${DB_LOGS}- ❌ SQLite $(basename "$DB_FILE"): Fehler\n"
+                DB_ERROR_COUNT=$((DB_ERROR_COUNT + 1))
+                rm -f "$OUT_SQLITE"
+            fi
+        done < <(find "$SCAN_DIR" -maxdepth 4 -type f \( -name '*.db' -o -name '*.sqlite' -o -name '*.sqlite3' \) ! -path '*/cache/*' ! -path '*/tmp/*' 2>/dev/null | sort)
+    done
+fi
+
+[ -n "$DB_LOGS" ] || DB_LOGS="- ℹ️ Keine Datenbanken erkannt\n"
+
+# --- 3. SELEKTIVE HOST- & STACK-PFADE ERMITTELN ---
+TAR_TARGETS=()
+for P in "${INCLUDE_PATHS[@]}"; do
+    if [ -e "$P" ]; then
+        TAR_TARGETS+=("$P")
+        FILES_LOG="${FILES_LOG}- ${P}\n"
+    fi
+done
+TAR_TARGETS+=("$DB_DUMP_DIR")
+
+TAR_EXCLUDES=()
+for PAT in "${EXCLUDE_PATTERNS[@]}"; do
+    TAR_EXCLUDES+=(--exclude="$PAT")
+done
+
+# --- 4. ARCHIVIERUNG, INTEGRITÄTSPRÜFUNG & ATOMARE ABLAGE ---
+echo "Erstelle Archiv ${TMP_ARCHIVE}..."
+tar "${TAR_EXCLUDES[@]}" -zcp -f "$TMP_ARCHIVE" "${TAR_TARGETS[@]}" 2>/dev/null
+TAR_EXIT=$?
+
+if [ "$TAR_EXIT" -le 1 ]; then
+    echo "Prüfe Archiv-Integrität..."
+    if tar -tzf "$TMP_ARCHIVE" > /dev/null 2>&1; then
+        mv -f "$TMP_ARCHIVE" "${BACKUP_DIR}/${BACKUP_NAME}"
+        chmod 0640 "${BACKUP_DIR}/${BACKUP_NAME}"
+        INTEGRITY_STATUS="✅ Bestanden"
+        echo "Integritätsprüfung erfolgreich."
+    else
+        INTEGRITY_STATUS="❌ BESCHÄDIGT"
+        echo "Integritätsprüfung FEHLGESCHLAGEN!"
+        TAR_EXIT=2
+    fi
+else
+    INTEGRITY_STATUS="🚫 Fehlgeschlagen (Tar Error $TAR_EXIT)"
+fi
+
+# --- 5. ROTATION & BENACHRICHTIGUNG ---
+ls -1t "${BACKUP_DIR}/${HOSTNAME}_backup_"*.tar.gz 2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm -f
+
+FILE_SIZE=$(du -sh "${BACKUP_DIR}/${BACKUP_NAME}" 2>/dev/null | cut -f1)
+FILE_SIZE=${FILE_SIZE:-0}
+DISK_USAGE=$(df -h "$BACKUP_DIR" | awk 'NR==2 {print $5}')
+
+if [ "$TAR_EXIT" -le 1 ] && [ "$DB_ERROR_COUNT" -eq 0 ]; then
+    MSG=$(printf '**Größe:** %s | **Disk:** %s\n**Integrität:** %s\n**Ziel:** `%s/%s`\n\n**Datenbanken:**\n%b\n**Gesicherte Pfade:**\n%b' \
+        "$FILE_SIZE" "$DISK_USAGE" "$INTEGRITY_STATUS" "$BACKUP_DIR" "$BACKUP_NAME" "$DB_LOGS" "$FILES_LOG")
+    send_discord_message 3066993 "📦 Backup erfolgreich: $HOSTNAME" "$MSG" "Vollständig"
+elif [ "$TAR_EXIT" -le 1 ] && [ "$DB_ERROR_COUNT" -gt 0 ]; then
+    MSG=$(printf '**Warnung:** DB-Fehler (%d)!\n**Größe:** %s | **Integrität:** %s\n\n**Datenbanken:**\n%b\n**Gesicherte Pfade:**\n%b' \
+        "$DB_ERROR_COUNT" "$FILE_SIZE" "$INTEGRITY_STATUS" "$DB_LOGS" "$FILES_LOG")
+    send_discord_message 16753920 "⚠️ Backup teilweise: $HOSTNAME" "$MSG" "Teilweise"
+else
+    MSG=$(printf '❌ **Backup fehlgeschlagen!**\n**Integrität:** %s\nTar-Code: %s\n\n**Datenbanken:**\n%b' \
+        "$INTEGRITY_STATUS" "$TAR_EXIT" "$DB_LOGS")
+    send_discord_message 15158332 "🚨 Backup fehlgeschlagen: $HOSTNAME" "$MSG" "Fehler"
+    exit 1
+fi
+
+echo "--- Backup-Skript Ende: $(date) ---"
