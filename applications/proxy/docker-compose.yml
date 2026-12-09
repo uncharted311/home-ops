@@ -147,6 +147,7 @@ services:
       - API_URL=${CROWDSEC_LAPI_URL:-}
       - API_KEY=${CROWDSEC_BOUNCER_KEY:-}
       - MODE=stream
+      - UPDATE_FREQUENCY=30
       - BOUNCING_ON_TYPE=all
       - FALLBACK_REMEDIATION=ban
       - CAPTCHA_PROVIDER=turnstile
