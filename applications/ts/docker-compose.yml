@@ -1,0 +1,29 @@
+services:
+   teamspeak:
+    image: teamspeak:3.13.9
+    container_name: teamspeak
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+      TS3SERVER_LICENSE: accept
+      TS3SERVER_SERVERADMIN_PASSWORD: ${SECRET_TS3SERVER_SERVERADMIN_PASSWORD}
+    ports:
+      - 9987:9987/udp
+      - 10011:10011
+      - 30033:30033
+    volumes:
+      - /opt/docker/teamspeak:/var/ts3server
+    networks:
+      - ts-net
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  ts-net:
+    name: ts-net
+    external: false
