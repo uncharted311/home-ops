@@ -147,7 +147,12 @@ services:
       - API_URL=${CROWDSEC_LAPI_URL:-}
       - API_KEY=${CROWDSEC_BOUNCER_KEY:-}
       - MODE=stream
-      - BOUNCING_ON_TYPE=ban
+      - BOUNCING_ON_TYPE=all
+      - FALLBACK_REMEDIATION=ban
+      - CAPTCHA_PROVIDER=turnstile
+      - SITE_KEY=${TURNSTILE_SITE_KEY:-}
+      - SECRET_KEY=${TURNSTILE_SECRET_KEY:-}
+      - CAPTCHA_EXPIRATION=3600
       - APPSEC_URL=http://crowdsec:7422
       - APPSEC_FAILURE_ACTION=deny
       - APPSEC_CONNECT_TIMEOUT=200
