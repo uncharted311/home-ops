@@ -155,7 +155,7 @@ services:
     logging: *default-logging
 
   redis:
-    image: docker.io/valkey/valkey:9.2.1-alpine
+    image: docker.io/valkey/valkey:9.2.2-alpine
     container_name: redis
     restart: unless-stopped
     environment:
