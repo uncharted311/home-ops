@@ -1,0 +1,7 @@
+---
+# NFS-Konfiguration für paperless
+bootstrap_nfs_enabled: true
+bootstrap_nfs_mounts:
+  - src: "172.16.10.5:/mnt/hddstore/paperless"
+    path: "/mnt/paperless"
+    fstype: "nfs"

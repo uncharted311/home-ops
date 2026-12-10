@@ -1,12 +1,10 @@
+name: honeypot64
 services:
-   honeypot64:
+  honeypot64:
     image: ghcr.io/ipv64net/node64:1.7.21
     container_name: honeypot64
     network_mode: host
     restart: unless-stopped
-    env_file:
-      - .env
-      - /opt/docker/secrets.env
     read_only: true
     tmpfs:
       - /tmp

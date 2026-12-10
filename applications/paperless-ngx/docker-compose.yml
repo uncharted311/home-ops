@@ -1,13 +1,15 @@
+name: paperless-ngx
 services:
 
   # Nginx Reverse Proxy - https://github.com/nginx/nginx
   nginx:
     image: nginx:1.31.9-alpine
     container_name: nginx
-    # ToDo: Fixen der DependsOn
-    #depends_on:
-    #  paperless:
-    #    condition: service_healthy
+    depends_on:
+      certbot:
+        condition: service_healthy
+      paperless:
+        condition: service_healthy
     environment:
       - TZ=${TZ:-Europe/Berlin}
       - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME
@@ -66,7 +68,7 @@ services:
       - /opt/docker/certbot/certs:/etc/letsencrypt
       - /opt/docker/certbot/certbot-entrypoint.sh:/entrypoint.sh:ro
     networks:
-      - patchmon-internal
+      - localhost
     restart: unless-stopped
     read_only: true
     tmpfs:
@@ -136,7 +138,7 @@ services:
       PAPERLESS_EMAIL_HOST_USER: ${PAPERLESS_EMAIL_HOST_USER:-}
       PAPERLESS_EMAIL_HOST_PASSWORD: ${PAPERLESS_EMAIL_HOST_PASSWORD:-}
       PAPERLESS_EMAIL_FROM: ${PAPERLESS_EMAIL_FROM:-}
-      PAPLERESS_EMAIL_USE_TLS: true
+      PAPERLESS_EMAIL_USE_TLS: true
       USERMAP_UID: 3002
       USERMAP_GID: 3003
     expose:
@@ -168,7 +170,7 @@ services:
       - SETGID
       - SETUID
     volumes:
-      - /opt/docker/patchmgmt/redis:/data
+      - /opt/docker/paperless/redis:/data
     networks:
       - localhost
     restart: unless-stopped
@@ -195,13 +197,12 @@ services:
       - SETGID
       - SETUID
     volumes:
-      - /opt/docker/patchmgmt/postgres:/var/lib/postgresql
+      - /opt/docker/paperless/postgres:/var/lib/postgresql
     environment:
       TZ: ${TZ:-Europe/Berlin}
       POSTGRES_DB: paperless
       POSTGRES_USER: paperless
       POSTGRES_PASSWORD: paperless
-      POSTGRES_BACKUP_SCHEDULE: "0 3 * * *"
     networks:
       - localhost
     restart: unless-stopped
@@ -271,7 +272,7 @@ services:
       - no-new-privileges:true
 
     environment:
-      TZ: Europe/Berlin
+      TZ: ${TZ:-Europe/Berlin}
       ENROLL_TAGS: docker
       GID: "1000"
       DISABLE_LOCAL_API: true
@@ -282,10 +283,10 @@ services:
       PARSERS: crowdsecurity/whitelists
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
-      - /opt/docker/crowdsec/acquis.d:/etc/crowdsec/acquis.d
+      - /opt/docker/crowdsec/acquis.d:/etc/crowdsec/acquis.d:ro
       - /opt/docker/crowdsec/data:/var/lib/crowdsec/data
     healthcheck:
-      test: ["CMD-SHELL", "pidof crowdsec >/dev/null && ( ( [ \"$${ENABLE_APPSEC:-false}\" != \"true\" ] && ! grep -rqE '^[[:space:]]*source:[[:space:]]*appsec' /etc/crowdsec/acquis* 2>/dev/null ) || grep -qiE ':1CFE [0-9a-f]+:0000 0A ' /proc/net/tcp /proc/net/tcp6 ) && ( [ \"$${DISABLE_LOCAL_API:-false}\" = \"true\" ] || wget -q --spider http://127.0.0.1:8080/health )"]
+      test: ["CMD-SHELL", "pidof crowdsec >/dev/null && ( ! grep -rqE '^[[:space:]]*source:[[:space:]]*appsec' /etc/crowdsec/acquis* 2>/dev/null || grep -qiE ':1CFE [0-9a-f]+:0000 0A ' /proc/net/tcp /proc/net/tcp6 )"]
       interval: 30s
       timeout: 10s
       retries: 5
@@ -293,6 +294,6 @@ services:
     logging: *default-logging
 
 networks:
-    localhost:
-        name: localhost
-        external: true
+  localhost:
+    name: localhost
+    external: false

@@ -48,6 +48,12 @@ creation_rules:
       age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
       age1377wfkjpr3kp8y7x5pqfsryp9g03903ex8kuxalhpmx2k99j3axsppsvju
 
+  - path_regex: ^applications/ts/secrets\.sops\.env$
+    input_type: dotenv
+    age: >-
+      age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
+      age1ajryl5n3xrkxf9v07kszz8nsgpua2s72w7lyt4ecnx8nsthjw35qke0fx5
+
   - path_regex: ^applications/dns01/secrets\.sops\.env$
     input_type: dotenv
     age: >-
@@ -83,6 +89,12 @@ creation_rules:
     age: >-
       age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
       age1pzn8rxfqr2nvm027pnvmklfkpu922hmwjukfw8pjjg8lazvnk5dsh902y5
+
+  - path_regex: ^applications/paperless-ngx/secrets\.sops\.env$
+    input_type: dotenv
+    age: >-
+      age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
+      age1mj7caud2d8y8rnh8wlxc00mxkl83c32ksqd9pw5psxnpthcvm45qf67628
 
   - path_regex: ^applications/ztna/secrets\.sops\.env$
     input_type: dotenv

@@ -109,6 +109,19 @@
     group: root
     mode: "0644"
 
+- name: Komodo Periphery - Bestehende Systemd-Dienste für Legacy-Check einlesen
+  ansible.builtin.service_facts:
+  when: ansible_facts['service_mgr'] == "systemd"
+
+- name: Komodo Periphery - Legacy Systemd-Dienst periphery stoppen und deaktivieren
+  ansible.builtin.systemd:
+    name: periphery.service
+    enabled: false
+    state: stopped
+  when:
+    - ansible_facts['service_mgr'] == "systemd"
+    - "'periphery.service' in (ansible_facts.services | default({}))"
+
 - name: Komodo Periphery - Stack starten und aktuell halten
   ansible.builtin.command:
     cmd: docker compose up -d --remove-orphans

@@ -1,5 +1,6 @@
 server {
     listen 443 ssl;
+    listen [::]:443 ssl;
     server_name paperless.srv.${SECRET_DOMAIN};
 
     ssl_certificate /etc/letsencrypt/live/${SECRET_CERT_NAME}/fullchain.pem;
@@ -8,6 +9,7 @@ server {
     include /etc/nginx/includes/default_ssl_params.conf;
     include /etc/nginx/includes/default_reverse_proxys.conf;
     include /etc/nginx/includes/default_header_params.conf;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 
     access_log /dev/stdout combined if=$loggable;
     error_log /dev/stderr;
@@ -18,9 +20,6 @@ server {
         include /etc/nginx/includes/default_proxy_params.conf;
 
         # Paperless Customization
-        add_header Referrer-Policy "strict-origin-when-cross-origin";
-        add_header P3P 'CP=""';
         client_max_body_size 50M;
-
     }
 }
