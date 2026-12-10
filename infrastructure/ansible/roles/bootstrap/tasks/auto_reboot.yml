@@ -82,12 +82,12 @@
     group: root
     mode: "0755"
 
-- name: Bootstrap - Cronjob für automatischen Neustart (Mo & Do 05:00 Uhr + Zufalls-Delay) einrichten
+- name: Bootstrap - Cronjob für automatischen Neustart (Mo & Do, gestaffelt + Zufalls-Delay) einrichten
   ansible.builtin.cron:
     name: "Automated maintenance reboot check"
     user: root
-    minute: "{{ bootstrap_auto_reboot_cron_minute }}"
-    hour: "{{ bootstrap_auto_reboot_cron_hour }}"
-    weekday: "{{ bootstrap_auto_reboot_cron_weekday }}"
+    minute: "{{ bootstrap_auto_reboot_cron_minute | string }}"
+    hour: "{{ bootstrap_auto_reboot_cron_hour | string }}"
+    weekday: "{{ bootstrap_auto_reboot_cron_weekday | string }}"
     job: "/usr/local/sbin/auto-reboot.sh >/dev/null 2>&1"
     state: "{{ 'present' if bootstrap_auto_reboot_enabled else 'absent' }}"

@@ -14,27 +14,13 @@
     state: present
     update_cache: true
 
-- name: Public Firewall - Debian - Cache- und Konfigurationsverzeichnisse sicherstellen
+- name: Public Firewall - Debian - Cache-Verzeichnis sicherstellen
   ansible.builtin.file:
-    path: "{{ item.path }}"
+    path: /var/lib/fw_dns_cache
     state: directory
     owner: root
     group: root
-    mode: "{{ item.mode }}"
-  loop:
-    - path: /var/lib/fw_dns_cache
-      mode: "0750"
-    - path: /etc/fw_mgmt
-      mode: "0700"
-
-- name: Public Firewall - Debian - Env-Datei (Webhook) ausrollen
-  ansible.builtin.template:
-    src: secrets.env.j2
-    dest: /etc/fw_mgmt/secrets.env
-    owner: root
-    group: root
-    mode: "0600"
-  no_log: true
+    mode: "0750"
 
 - name: Public Firewall - Debian - Skript update-iptables-management.sh ausrollen
   ansible.builtin.template:
@@ -42,7 +28,8 @@
     dest: /usr/local/bin/update-iptables-management.sh
     owner: root
     group: root
-    mode: "0750"
+    mode: "0700"
+  no_log: true
 
 - name: Public Firewall - Debian - Systemd-Service ausrollen
   ansible.builtin.template:

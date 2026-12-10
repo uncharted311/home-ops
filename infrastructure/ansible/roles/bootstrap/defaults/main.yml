@@ -3,12 +3,12 @@ bootstrap_proxmox_guest: "{{ proxmox_guest | default(false) }}"
 bootstrap_is_lxc: "{{ (proxmox_type | default('') | string | lower) == 'lxc' or (ansible_facts['virtualization_type'] | default('') | string | lower) == 'lxc' }}"
 bootstrap_node_exporter_enabled: "{{ not (bootstrap_is_lxc | bool) }}"
 
-# Automatischer Wartungs-Neustart (Mo & Do 05:00 Uhr + Zufalls-Delay)
+# Automatischer Wartungs-Neustart (Mo & Do, pro Host dynamisch zwischen 05:00–05:54 Uhr + max. 5 Min Jitter)
 bootstrap_auto_reboot_enabled: true
-bootstrap_auto_reboot_cron_minute: "0"
+bootstrap_auto_reboot_cron_minute: "{{ (range(0, 55) | random(seed=inventory_hostname)) | string }}"
 bootstrap_auto_reboot_cron_hour: "5"
 bootstrap_auto_reboot_cron_weekday: "1,4"
-bootstrap_auto_reboot_max_delay_seconds: 3000
+bootstrap_auto_reboot_max_delay_seconds: 300
 bootstrap_auto_reboot_discord_webhook_url: "{{ discord_reboot_webhook_url | default('') }}"
 bootstrap_reboot_required: false
 

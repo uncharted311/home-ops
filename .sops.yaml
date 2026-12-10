@@ -90,15 +90,6 @@ creation_rules:
       age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
       age1es5m3zamp25vqwc47zlx9thp0268zfpyelgmhh89uqh5k075cdpqf7wmha
 
-  - path_regex: ^infrastructure/ansible/inventory/group_vars/public.sops.yml$
-    input_type: dotenv
-    age: >-
-      age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
-      age1aa0n45650srmm2vgeske7r8zj66n84aymwrxn2whqlc6jt4qn30qvn0tn3,
-      age1pzn8rxfqr2nvm027pnvmklfkpu922hmwjukfw8pjjg8lazvnk5dsh902y5,
-      age1ajryl5n3xrkxf9v07kszz8nsgpua2s72w7lyt4ecnx8nsthjw35qke0fx5,
-      age1es5m3zamp25vqwc47zlx9thp0268zfpyelgmhh89uqh5k075cdpqf7wmha
-
   # Fallback für alle übrigen .env-Secrets (nur Root-Key)
   - path_regex: .*[/\\]?.*(secrets\.env|sops\.env)$
     input_type: dotenv

@@ -6,36 +6,7 @@ ONPREM_IPv6="{{ public_firewall_ipv6_fqdn }}"
 PORTS=({{ public_firewall_ports | join(' ') }})
 COMMENT="{{ public_firewall_comment }}"
 OLD_COMMENT="{{ public_firewall_old_comment }}"
-SOPS_ENV_FILE="{{ public_firewall_sops_env_file }}"
-export SOPS_AGE_KEY_FILE="${SOPS_AGE_KEY_FILE:-/etc/sops/age/keys.txt}"
-
-# Secrets laden: 1) Ansible-Env-Datei, 2) autarke SOPS-Entschluesselung (ohne Komodo)
-if [ -f /etc/fw_mgmt/secrets.env ]; then
-    set -a
-    # shellcheck source=/dev/null
-    . /etc/fw_mgmt/secrets.env
-    set +a
-fi
-
-if [ -f "$SOPS_ENV_FILE" ] && command -v sops >/dev/null 2>&1 && [ -f "$SOPS_AGE_KEY_FILE" ]; then
-    SOPS_DECRYPTED=$(sops decrypt --input-type dotenv --output-type dotenv "$SOPS_ENV_FILE" 2>/dev/null) || {
-        echo "[ERROR] Konnte $SOPS_ENV_FILE nicht mit SOPS entschluesseln." >&2
-        exit 1
-    }
-    while IFS= read -r line || [ -n "$line" ]; do
-        case "$line" in
-            ''|\#*) continue ;;
-            *=*)
-                key="${line%%=*}"
-                val="${line#*=}"
-                export "$key=$val"
-                ;;
-        esac
-    done <<< "$SOPS_DECRYPTED"
-    unset SOPS_DECRYPTED
-fi
-
-DISCORD_WEBHOOK="${DISCORD_WEBHOOK:-${FW_MGMT_DISCORD_WEBHOOK:-}}"
+DISCORD_WEBHOOK="{{ public_firewall_discord_webhook | default('') }}"
 
 # Servernamen und Cache-Pfad (persistent)
 SERVER_NAME=$(hostname)

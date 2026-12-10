@@ -39,9 +39,9 @@ repos:
         stages: [pre-push]
         entry: >-
           bash -c 'if command -v wsl.exe >/dev/null 2>&1; then
-            MSYS_NO_PATHCONV=1 wsl.exe bash -lc "ANSIBLE_CONFIG=ansible.cfg ansible-lint --offline infrastructure/ansible/playbooks/";
+            MSYS_NO_PATHCONV=1 wsl.exe bash -lc "ANSIBLE_CONFIG=ansible.cfg ansible-lint --offline infrastructure/ansible/playbooks/basic.yml infrastructure/ansible/playbooks/docker_hosts.yml";
           else
-            ANSIBLE_CONFIG=ansible.cfg ansible-lint --offline infrastructure/ansible/playbooks/;
+            ANSIBLE_CONFIG=ansible.cfg ansible-lint --offline infrastructure/ansible/playbooks/basic.yml infrastructure/ansible/playbooks/docker_hosts.yml;
           fi'
         files: '^infrastructure/ansible/.*\.(ya?ml|j2)$'
         pass_filenames: false

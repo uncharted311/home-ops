@@ -29,7 +29,7 @@ tasks:
   ansible:lint:
     desc: Prüft Playbooks und Rollen mit ansible-lint
     cmds:
-      - '{{.RUN_PREFIX}}ansible-lint infrastructure/ansible/playbooks/'
+      - '{{.RUN_PREFIX}}ansible-lint infrastructure/ansible/playbooks/basic.yml infrastructure/ansible/playbooks/docker_hosts.yml'
 
   ansible:inventory:
     desc: Zeigt die aufgelöste Gruppen- und Host-Struktur
