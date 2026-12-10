@@ -161,7 +161,7 @@ services:
           memory: 1024M
 
   redis:
-    image: docker.io/valkey/valkey:9.2.1-alpine
+    image: docker.io/valkey/valkey:9.2.2-alpine
     container_name: redis
     environment:
       - TZ=${TZ:-Europe/Berlin}

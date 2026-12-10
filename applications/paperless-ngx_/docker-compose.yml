@@ -154,7 +154,7 @@ services:
   # Redis Cache
   redis:
     container_name: redis
-    image: docker.io/valkey/valkey:9.2.1-alpine
+    image: docker.io/valkey/valkey:9.2.2-alpine
     environment:
       - TZ=${TZ:-Europe/Berlin}
     security_opt:

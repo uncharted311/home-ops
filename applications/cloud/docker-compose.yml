@@ -165,7 +165,7 @@ services:
 
   redis:
     container_name: redis
-    image: docker.io/valkey/valkey:9.2.1-alpine
+    image: docker.io/valkey/valkey:9.2.2-alpine
     restart: unless-stopped
     environment:
       TZ: ${TZ:-Europe/Berlin}
