@@ -102,6 +102,12 @@ creation_rules:
       age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
       age1es5m3zamp25vqwc47zlx9thp0268zfpyelgmhh89uqh5k075cdpqf7wmha
 
+  - path_regex: ^applications/emby/secrets\.sops\.env$
+    input_type: dotenv
+    age: >-
+      age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
+      age1kmy3tedjmqarey4xcsd0e2ld3zsl76ulxmsa04z5phkn36pxcufqx4pasw
+
   # Fallback für alle übrigen .env-Secrets (nur Root-Key)
   - path_regex: .*[/\\]?.*(secrets\.env|sops\.env)$
     input_type: dotenv
