@@ -89,7 +89,7 @@ services:
   # Paperless
   paperless:
     container_name: paperless
-    image: paperlessngx/paperless-ngx:3.5.1
+    image: paperlessngx/paperless-ngx:3.6.0
     security_opt:
       - no-new-privileges:true
     depends_on:
