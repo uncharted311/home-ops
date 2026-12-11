@@ -81,7 +81,7 @@ services:
     logging: *default-logging
 
   nextcloud:
-    image: nextcloud:35.0.3-apache
+    image: nextcloud:35.0.4-apache
     container_name: nextcloud
     depends_on:
       - postgres
@@ -137,7 +137,7 @@ services:
     logging: *default-logging
 
   nextcloud-cron:
-    image: nextcloud:35.0.3-apache
+    image: nextcloud:35.0.4-apache
     container_name: nextcloud-cron
     restart: unless-stopped
     environment:
