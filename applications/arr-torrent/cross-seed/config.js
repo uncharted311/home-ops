@@ -2,7 +2,11 @@
 
 function env(name, fallback = "") {
 	const value = process.env[name];
-	return typeof value === "string" ? value.trim() : fallback;
+	if (typeof value !== "string") {
+		return fallback;
+	}
+	// Strip accidental surrounding quotes preserved by dotenv/SOPS interpolation
+	return value.trim().replace(/^(['"])(.*)\1$/, "$2").trim();
 }
 
 function splitCsv(value, defaultValues = []) {
