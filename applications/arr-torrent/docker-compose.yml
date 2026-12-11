@@ -204,7 +204,7 @@ services:
           memory: 32M
 
   cross-seed:
-    image: ghcr.io/cross-seed/cross-seed:6.13.9
+    image: ghcr.io/cross-seed/cross-seed:6.13.10
     container_name: cross-seed
     depends_on:
       arr-torrent-config-generator:
