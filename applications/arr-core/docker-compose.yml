@@ -152,7 +152,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 512M
+          memory: 1024M
 
   # Radarr-List - https://hub.docker.com/r/linuxserver/radarr
   radarr-list:
@@ -183,7 +183,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 512M
+          memory: 1024M
 
   # Sonarr - https://hub.docker.com/r/linuxserver/sonarr
   sonarr:
@@ -214,7 +214,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 512M
+          memory: 1024M
 
     # Sonarr - https://hub.docker.com/r/linuxserver/sonarr
   sonarr-anime:
@@ -245,7 +245,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 512M
+          memory: 1024M
 
   # Prowlarr - Indexer Management - https://github.com/Prowlarr/Prowlarr
   prowlarr:
@@ -276,7 +276,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 384M
+          memory: 512M
 
   # Clonarr - Sync, build and manage quality profiles and custom formats for Radarr and Sonarr
   clonarr:
