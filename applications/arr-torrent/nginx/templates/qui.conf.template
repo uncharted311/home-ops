@@ -1,6 +1,6 @@
 server {
     listen 443 ssl;
-    server_name qui-new.${SECRET_CERT_NAME};
+    server_name qui.${SECRET_CERT_NAME};
 
     ssl_certificate /etc/letsencrypt/live/${SECRET_CERT_NAME}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/${SECRET_CERT_NAME}/privkey.pem;
@@ -17,5 +17,8 @@ server {
         set $upstream_backend http://qui:7476;
         proxy_pass $upstream_backend;
         include /etc/nginx/includes/default_proxy_params.conf;
+
+        # Qui Customization
+        proxy_buffering off;
     }
 }
