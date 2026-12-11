@@ -1,7 +1,7 @@
 name: honeypot64
 services:
   honeypot64:
-    image: ghcr.io/ipv64net/node64:1.7.21
+    image: ghcr.io/ipv64net/node64:1.7.23
     container_name: honeypot64
     network_mode: host
     restart: unless-stopped
