@@ -127,8 +127,6 @@ services:
       APP_URL: https://auth.${SECRET_DOMAIN:-}
       TRUST_PROXY: true
       MAXMIND_LICENSE_KEY: ${MAXMIND_LICENSE_KEY:-}
-      PUID: 1000
-      PGID: 1000
       ANALYTICS_DISABLED: true
       VERSION_CHECK_DISABLED: true
       ALLOW_DOWNGRADE: true
@@ -136,16 +134,11 @@ services:
       - auth-net
     volumes:
       - "/opt/docker/pocket-id/data:/app/data"
+      - "pocket-id-cache:/app/cache"
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    cap_add:
-      - CHOWN
-      - DAC_OVERRIDE
-      - FOWNER
-      - SETGID
-      - SETUID
     healthcheck:
       test: [ "CMD", "/app/pocket-id", "healthcheck" ]
       interval: 1m30s
@@ -189,3 +182,6 @@ networks:
   auth-net:
     name: auth-net
     external: false
+
+volumes:
+  pocket-id-cache:
