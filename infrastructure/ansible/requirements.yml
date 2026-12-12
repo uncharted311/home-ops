@@ -3,10 +3,10 @@ collections:
   - name: devsec.hardening
     version: "11.0.0"
   - name: community.docker
-    version: "5.4.1"
+    version: "5.4.2"
   - name: community.general
     version: "14.1.0"
   - name: community.sops
-    version: "2.5.1"
+    version: "2.5.2"
   - name: ansible.posix
     version: "2.2.2"
