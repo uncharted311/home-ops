@@ -193,7 +193,7 @@ services:
 
   # Crowdsec Webui - https://github.com/TheDuffman85/crowdsec-web-ui
   crowdsec-webui:
-    image: ghcr.io/theduffman85/crowdsec-web-ui:2026.12.4
+    image: ghcr.io/theduffman85/crowdsec-web-ui:2026.12.5
     container_name: crowdsec-webui
     user: "1000:1000"
     restart: unless-stopped
