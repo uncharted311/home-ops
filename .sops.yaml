@@ -106,7 +106,7 @@ creation_rules:
     input_type: dotenv
     age: >-
       age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
-      age1kmy3tedjmqarey4xcsd0e2ld3zsl76ulxmsa04z5phkn36pxcufqx4pasw
+      age1dxqgal062c8mv5kp8nmvnd6c5sl6v85s8ltc9uafstq8h06mdgwsut7ktl
 
   # Fallback für alle übrigen .env-Secrets (nur Root-Key)
   - path_regex: .*[/\\]?.*(secrets\.env|sops\.env)$
