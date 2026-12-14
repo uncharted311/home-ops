@@ -190,6 +190,15 @@
   tags:
     - network
 
+- name: Bootstrap - Hardware-Watchdog (i6300esb) für Proxmox-VMs einrichten
+  ansible.builtin.include_tasks: watchdog.yml
+  when:
+    - bootstrap_hardware_watchdog_enabled | bool
+    - bootstrap_proxmox_guest | bool
+    - not (bootstrap_is_lxc | bool)
+  tags:
+    - watchdog
+
 - name: Bootstrap - Automatischen Wartungs-Neustart einrichten
   ansible.builtin.include_tasks: auto_reboot.yml
   tags:

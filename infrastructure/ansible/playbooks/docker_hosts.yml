@@ -1,19 +1,24 @@
 ---
-- name: Docker & Komodo Periphery auf Docker-Hosts ausrollen
+- name: Docker Engine auf Docker-Hosts ausrollen
   hosts: docker_hosts
   become: true
   roles:
     - role: docker
       tags:
         - docker
-    - role: komodo_periphery
-      tags:
-        - komodo_periphery
 
-- name: Komodo Core Stack ausrollen und aktuell halten
+- name: Komodo Core Stack vor den Periphery-Hosts ausrollen und aktuell halten
   hosts: komodo_core
   become: true
   roles:
     - role: komodo_core
       tags:
         - komodo_core
+
+- name: Komodo Periphery auf Docker-Hosts ausrollen
+  hosts: docker_hosts
+  become: true
+  roles:
+    - role: komodo_periphery
+      tags:
+        - komodo_periphery

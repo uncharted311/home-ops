@@ -134,3 +134,63 @@
     'Pulling' in (komodo_periphery_compose_up.stdout ~ komodo_periphery_compose_up.stderr) or
     'Pulled' in (komodo_periphery_compose_up.stdout ~ komodo_periphery_compose_up.stderr)
   when: not ansible_check_mode
+
+- name: Komodo Periphery - Verzeichnis /usr/local/sbin sicherstellen
+  ansible.builtin.file:
+    path: /usr/local/sbin
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Komodo Periphery - Hilfsskript für Docker-Socket-Check ausrollen
+  ansible.builtin.copy:
+    src: komodo-periphery-socket-check.sh
+    dest: /usr/local/sbin/komodo-periphery-socket-check
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Komodo Periphery - Systemd Drop-in-Verzeichnis für Docker anlegen
+  ansible.builtin.file:
+    path: /etc/systemd/system/docker.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: ansible_facts['service_mgr'] == "systemd"
+
+- name: Komodo Periphery - Socket-Refresh nach Docker-Neustart per Systemd Drop-in einrichten
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/docker.service.d/20-komodo-periphery-socket.conf
+    content: |
+      [Service]
+      ExecStartPost=-/usr/local/sbin/komodo-periphery-socket-check
+    owner: root
+    group: root
+    mode: "0644"
+  register: komodo_periphery_systemd_dropin
+  when: ansible_facts['service_mgr'] == "systemd"
+
+- name: Komodo Periphery - Systemd Daemon nach Drop-in neu laden
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when:
+    - ansible_facts['service_mgr'] == "systemd"
+    - komodo_periphery_systemd_dropin.changed | default(false)
+    - not ansible_check_mode
+
+- name: Komodo Periphery - Watchdog-Cronjob für Docker-Socket-Check einrichten
+  ansible.builtin.cron:
+    name: "Komodo Periphery Docker socket check"
+    user: root
+    minute: "*/5"
+    job: "/usr/local/sbin/komodo-periphery-socket-check >/dev/null 2>&1"
+    state: present
+
+- name: Komodo Periphery - Bestehende Docker-Socket-Verbindung sofort prüfen
+  ansible.builtin.command:
+    cmd: /usr/local/sbin/komodo-periphery-socket-check
+  register: komodo_periphery_socket_check
+  changed_when: "'RESTARTED' in komodo_periphery_socket_check.stdout"
+  when: not ansible_check_mode

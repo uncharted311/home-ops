@@ -1,0 +1,80 @@
+---
+- name: Bootstrap - Watchdog - Kernelmodul i6300esb beim Boot laden
+  ansible.builtin.copy:
+    dest: /etc/modules-load.d/watchdog.conf
+    content: "i6300esb\n"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Bootstrap - Watchdog - Kernelmodul i6300esb sofort laden
+  community.general.modprobe:
+    name: i6300esb
+    state: present
+  failed_when: false
+  when: not ansible_check_mode
+
+- name: Bootstrap - Watchdog - Prüfen ob virtuelles Gerät /dev/watchdog vorhanden ist
+  ansible.builtin.stat:
+    path: /dev/watchdog
+  register: bootstrap_watchdog_device
+
+- name: Bootstrap - Watchdog - Alpine - busybox-openrc sicherstellen
+  community.general.apk:
+    name: busybox-openrc
+    state: present
+  when: ansible_facts['os_family'] == "Alpine"
+
+- name: Bootstrap - Watchdog - Alpine - BusyBox-Watchdog-Parameter setzen (15s Heartbeat, 60s Reset-Timeout)
+  ansible.builtin.copy:
+    dest: /etc/conf.d/watchdog
+    content: |
+      # Managed by Ansible (abgestimmt auf Proxmox i6300esb + pve_agent_watchdog.sh)
+      WATCHDOG_DEV="/dev/watchdog"
+      WATCHDOG_OPTS="-t 15 -T 60"
+    owner: root
+    group: root
+    mode: "0644"
+  register: bootstrap_alpine_watchdog_conf
+  when: ansible_facts['os_family'] == "Alpine"
+
+- name: Bootstrap - Watchdog - Alpine - Dienst aktivieren und starten (wenn /dev/watchdog existiert)
+  ansible.builtin.service:
+    name: watchdog
+    enabled: true
+    state: "{{ 'restarted' if (bootstrap_alpine_watchdog_conf.changed | default(false)) else 'started' }}"
+  when:
+    - ansible_facts['os_family'] == "Alpine"
+    - bootstrap_watchdog_device.stat.exists | default(false)
+    - not ansible_check_mode
+
+- name: Bootstrap - Watchdog - Debian - Systemd-Drop-in-Verzeichnis anlegen
+  ansible.builtin.file:
+    path: /etc/systemd/system.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: ansible_facts['os_family'] == "Debian"
+
+- name: Bootstrap - Watchdog - Debian - Systemd Hardware-Watchdog konfigurieren (30s Runtime-Ping)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system.conf.d/99-watchdog.conf
+    content: |
+      # Managed by Ansible (abgestimmt auf Proxmox i6300esb + pve_agent_watchdog.sh)
+      [Manager]
+      RuntimeWatchdogSec=30s
+      RebootWatchdogSec=10min
+    owner: root
+    group: root
+    mode: "0644"
+  register: bootstrap_debian_watchdog_conf
+  when: ansible_facts['os_family'] == "Debian"
+
+- name: Bootstrap - Watchdog - Debian - Systemd neu einlesen (falls Watchdog-Config geändert)
+  ansible.builtin.systemd:
+    daemon_reexec: true
+  when:
+    - ansible_facts['os_family'] == "Debian"
+    - bootstrap_debian_watchdog_conf.changed | default(false)
+    - not ansible_check_mode

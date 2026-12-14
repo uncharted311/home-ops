@@ -3,3 +3,17 @@
   ansible.builtin.service:
     name: docker
     state: restarted
+
+- name: Komodo Periphery Socket-Hilfsskript nach Docker-Neustart prüfen
+  listen: Restart Docker
+  ansible.builtin.stat:
+    path: /usr/local/sbin/komodo-periphery-socket-check
+  register: docker_periphery_socket_script
+
+- name: Komodo Periphery bei veraltetem Docker-Socket neu starten
+  listen: Restart Docker
+  ansible.builtin.command:
+    cmd: /usr/local/sbin/komodo-periphery-socket-check
+  register: docker_periphery_socket_refresh
+  changed_when: "'RESTARTED' in docker_periphery_socket_refresh.stdout"
+  when: docker_periphery_socket_script.stat.exists | default(false)
