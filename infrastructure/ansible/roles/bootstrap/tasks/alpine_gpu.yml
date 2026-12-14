@@ -1,0 +1,97 @@
+---
+- name: Bootstrap - Alpine GPU - LTS-Kernel und Intel-GPU-Firmware installieren
+  community.general.apk:
+    name:
+      - linux-lts
+      - linux-firmware-intel
+      - linux-firmware-i915
+      - linux-firmware-xe
+    state: present
+  register: bootstrap_alpine_gpu_pkgs
+
+- name: Bootstrap - Alpine GPU - Kernelmodul mei_gsc für Boot hinterlegen
+  ansible.builtin.copy:
+    dest: /etc/modules-load.d/intel-gpu.conf
+    content: "mei_gsc\n"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Bootstrap - Alpine GPU - OpenRC-Dienst modules aktivieren
+  ansible.builtin.service:
+    name: modules
+    enabled: true
+  when: not ansible_check_mode
+
+- name: Bootstrap - Alpine GPU - Installierte LTS-Kernel-Module suchen
+  ansible.builtin.find:
+    paths: /lib/modules
+    patterns: "*-lts"
+    file_type: directory
+  register: bootstrap_lts_modules_dirs
+
+- name: Bootstrap - Alpine GPU - Initramfs für LTS-Kernel mit GPU-Firmware neu bauen
+  ansible.builtin.command:
+    cmd: "mkinitfs {{ bootstrap_lts_modules_dirs.files[0].path | basename }}"
+  changed_when: true
+  when:
+    - bootstrap_alpine_gpu_pkgs.changed | bool
+    - (bootstrap_lts_modules_dirs.files | default([])) | length > 0
+    - not ansible_check_mode
+
+- name: Bootstrap - Alpine GPU - LTS-Kernel, Initramfs und Limine-Konfiguration prüfen
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /boot/vmlinuz-lts
+    - /boot/initramfs-lts
+    - /boot/limine/limine.conf
+  register: bootstrap_gpu_boot_stats
+
+- name: Bootstrap - Alpine GPU - Vorhandene Limine-Konfiguration auslesen
+  ansible.builtin.slurp:
+    src: /boot/limine/limine.conf
+  register: bootstrap_limine_slurp
+  when: bootstrap_gpu_boot_stats.results[2].stat.exists | bool
+
+- name: Bootstrap - Alpine GPU - Limine-Bootloader auf linux-lts umstellen
+  ansible.builtin.replace:
+    path: /boot/limine/limine.conf
+    regexp: "{{ item.regexp }}"
+    replace: "{{ item.replace }}"
+  loop:
+    - regexp: '^(\s*path:\s*boot\(\):/)vmlinuz-virt$'
+      replace: '\1vmlinuz-lts'
+    - regexp: '^(\s*module_path:\s*boot\(\):/)initramfs-virt$'
+      replace: '\1initramfs-lts'
+  when:
+    - bootstrap_gpu_boot_stats.results[0].stat.exists | bool
+    - bootstrap_gpu_boot_stats.results[1].stat.exists | bool
+    - bootstrap_gpu_boot_stats.results[2].stat.exists | bool
+    - "'vmlinuz-lts' not in (bootstrap_limine_slurp.content | default('') | b64decode)"
+
+- name: Bootstrap - Alpine GPU - Reboot vormerken solange noch kein LTS-Kernel aktiv ist
+  ansible.builtin.set_fact:
+    bootstrap_reboot_required: true
+  when: not (ansible_facts['kernel'] is search('-lts$'))
+
+- name: Bootstrap - Alpine GPU - Nicht mehr benötigten linux-virt Kernel entfernen
+  community.general.apk:
+    name: linux-virt
+    state: absent
+  when: ansible_facts['kernel'] is search('-lts$')
+
+- name: Bootstrap - Alpine GPU - Prüfen ob mei_gsc bereits geladen ist
+  ansible.builtin.stat:
+    path: /sys/module/mei_gsc
+  register: bootstrap_mei_gsc_loaded
+  when: ansible_facts['kernel'] is search('-lts$')
+
+- name: Bootstrap - Alpine GPU - Kernelmodul mei_gsc sofort laden
+  ansible.builtin.command:
+    cmd: modprobe mei_gsc
+  changed_when: true
+  when:
+    - ansible_facts['kernel'] is search('-lts$')
+    - not (bootstrap_mei_gsc_loaded.stat.exists | default(true))
+    - not ansible_check_mode

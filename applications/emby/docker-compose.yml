@@ -97,7 +97,7 @@ services:
       - TZ=${TZ:-Europe/Berlin}
       - PUID=3006
       - PGID=3006
-      - GIDLIST=100,3006,44,992
+      - GIDLIST=27,44,100,992,3006
     volumes:
       - /opt/docker/emby/config:/config    # Configuration directory
       - /mnt/data/content:/data/content            # Media Content
@@ -152,6 +152,33 @@ services:
       retries: 5
       start_period: 60s
     logging: *default-logging
+
+  # Intel/AMD GPU Prometheus Exporter - https://github.com/home-operations/drm-exporter
+  drm-exporter:
+    image: ghcr.io/home-operations/drm-exporter:latest
+    container_name: drm-exporter
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_add:
+      - PERFMON
+      - SYS_RAWIO
+    group_add:
+      - "27" # Alpine video group für /dev/dri/card*
+    devices:
+      - /dev/dri:/dev/dri
+    volumes:
+      - /sys:/sys:ro
+    ports:
+      - "8081:8081"
+    networks:
+      - localhost
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 64M
 
 networks:
   localhost:

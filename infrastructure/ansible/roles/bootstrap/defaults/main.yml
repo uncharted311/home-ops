@@ -3,6 +3,7 @@ bootstrap_proxmox_guest: "{{ proxmox_guest | default(false) }}"
 bootstrap_is_lxc: "{{ (proxmox_type | default('') | string | lower) == 'lxc' or (ansible_facts['virtualization_type'] | default('') | string | lower) == 'lxc' }}"
 bootstrap_node_exporter_enabled: "{{ not (bootstrap_is_lxc | bool) }}"
 bootstrap_hardware_watchdog_enabled: true
+bootstrap_alpine_gpu_enabled: false
 
 # Automatischer Wartungs-Neustart (Mo & Do, pro Host dynamisch zwischen 05:00–05:54 Uhr + max. 5 Min Jitter)
 bootstrap_auto_reboot_enabled: true

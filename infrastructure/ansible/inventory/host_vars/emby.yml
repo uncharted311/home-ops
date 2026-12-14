@@ -1,4 +1,7 @@
 ---
+# GPU-Passthrough (Intel Arc A310 -> linux-lts, Firmware & Limine)
+bootstrap_alpine_gpu_enabled: true
+
 # NFS-Konfiguration für emby
 bootstrap_nfs_enabled: true
 bootstrap_nfs_mounts:

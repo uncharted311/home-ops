@@ -101,6 +101,12 @@
     - "'docker_hosts' in group_names"
     - not (bootstrap_is_lxc | bool)
 
+- name: Bootstrap - Alpine - GPU-VM Setup (linux-lts, Intel-Firmware & Limine) einrichten
+  ansible.builtin.include_tasks: alpine_gpu.yml
+  when:
+    - bootstrap_alpine_gpu_enabled | bool
+    - not (bootstrap_is_lxc | bool)
+
 - name: Bootstrap - Alpine - Prüfen ob Kernel-Module zum laufenden Kernel passen
   ansible.builtin.stat:
     path: "/lib/modules/{{ ansible_facts['kernel'] }}"
@@ -113,3 +119,4 @@
   when:
     - not (bootstrap_is_lxc | bool)
     - not (bootstrap_kernel_modules_dir.stat.exists | default(true))
+    - not (bootstrap_reboot_required | default(false) | bool)

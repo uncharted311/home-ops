@@ -172,9 +172,20 @@
       #!/bin/sh
       case "$-" in
         *i*)
-          if command -v fastfetch >/dev/null 2>&1; then
+          _motd_skip=0
+          if [ -n "${SUDO_USER:-}" ]; then
+            _motd_skip=1
+          elif [ -r "/proc/${PPID}/comm" ]; then
+            IFS= read -r _motd_ppid_comm < "/proc/${PPID}/comm"
+            case "${_motd_ppid_comm}" in
+              su|sudo|doas) _motd_skip=1 ;;
+            esac
+            unset _motd_ppid_comm
+          fi
+          if [ "${_motd_skip}" -eq 0 ] && command -v fastfetch >/dev/null 2>&1; then
             fastfetch
           fi
+          unset _motd_skip
           ;;
       esac
 

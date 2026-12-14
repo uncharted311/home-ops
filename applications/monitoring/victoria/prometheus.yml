@@ -35,6 +35,9 @@ scrape_configs:
       - targets: ['172.16.10.20:9100']
         labels:
           host: komodo
+      - targets: ['172.16.10.235:9100']
+        labels:
+          host: emby
       - targets: ['172.16.10.251:9100']
         labels:
           host: monitoring
@@ -105,6 +108,13 @@ scrape_configs:
         target_label: instance
       - target_label: __address__
         replacement: blackbox-exporter:9115
+
+  # GPU-Auslastung, VRAM, Takt, Power & Temp via drm-exporter
+  - job_name: 'drm_exporter'
+    static_configs:
+      - targets: ['172.16.10.235:8081']
+        labels:
+          host: emby
 
   # Proxmox VE Exporter (PVE-Host-IP(s) eintragen und einkommentieren)
   # - job_name: 'pve'
