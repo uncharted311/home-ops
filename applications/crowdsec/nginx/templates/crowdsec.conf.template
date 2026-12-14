@@ -11,7 +11,7 @@ server {
     ssl_certificate /etc/letsencrypt/live/${SECRET_CERT_NAME}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/${SECRET_CERT_NAME}/privkey.pem;
 
-    include /etc/nginx/includes/default_ssl_params.conf;
+    include /etc/nginx/includes/public_ssl_params.conf;
     include /etc/nginx/includes/default_reverse_proxys.conf;
     include /etc/nginx/includes/default_header_params.conf;
 
