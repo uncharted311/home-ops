@@ -68,13 +68,17 @@ if [ -z "$PATCHMON_USER" ] || [ -z "$PATCHMON_PASS" ]; then
 fi
 
 COOKIE_JAR=$(mktemp /tmp/patchmon-cookies.XXXXXX)
+HOSTS_FILE=$(mktemp /tmp/patchmon-hosts.XXXXXX)
 PACKAGES_FILE=$(mktemp /tmp/patchmon-packages.XXXXXX)
+POLICIES_FILE=$(mktemp /tmp/patchmon-policies.XXXXXX)
 POST_RUNS_FILE=$(mktemp /tmp/patchmon-runs.XXXXXX)
 TRIGGERED_FILE=$(mktemp /tmp/patchmon-triggered.XXXXXX)
 FAILED_FILE=$(mktemp /tmp/patchmon-failed.XXXXXX)
-trap 'rm -f "$COOKIE_JAR" "$PACKAGES_FILE" "$POST_RUNS_FILE" "$TRIGGERED_FILE" "$FAILED_FILE"' EXIT INT TERM
+trap 'rm -f "$COOKIE_JAR" "$HOSTS_FILE" "$PACKAGES_FILE" "$POLICIES_FILE" "$POST_RUNS_FILE" "$TRIGGERED_FILE" "$FAILED_FILE"' EXIT INT TERM
 
+printf '[]\n' > "$HOSTS_FILE"
 printf '[]\n' > "$PACKAGES_FILE"
+printf '[]\n' > "$POLICIES_FILE"
 printf '[]\n' > "$POST_RUNS_FILE"
 
 resolve_public_origin() {
@@ -201,12 +205,28 @@ has_active_run() {
   printf '%s\n' "$ACTIVE_HOST_IDS" | grep -Fxq "$1"
 }
 
-# 3. Hosts & ausstehende Pakete abfragen
+# 3. Hosts, ausstehende Pakete & Patching-Policies abfragen
 HOSTS_JSON=$(call_curl get "/api/v1/dashboard/hosts")
+printf '%s\n' "$HOSTS_JSON" > "$HOSTS_FILE"
 if call_curl get "/api/v1/dashboard/packages" > "${PACKAGES_FILE}.tmp" 2>/dev/null && jq -e . "${PACKAGES_FILE}.tmp" >/dev/null 2>&1; then
   mv "${PACKAGES_FILE}.tmp" "$PACKAGES_FILE"
 else
   rm -f "${PACKAGES_FILE}.tmp"
+fi
+
+POLICY_IDS=$(call_curl get "/api/v1/patching/policies" 2>/dev/null | jq -r '(if type == "array" then . else (.policies // .data // []) end)[].id // empty' 2>/dev/null || true)
+if [ -n "$POLICY_IDS" ]; then
+  : > "${POLICIES_FILE}.ndjson"
+  for PID in $POLICY_IDS; do
+    call_curl get "/api/v1/patching/policies/${PID}" >> "${POLICIES_FILE}.ndjson" 2>/dev/null || true
+    printf '\n' >> "${POLICIES_FILE}.ndjson"
+  done
+  if jq -s '.' "${POLICIES_FILE}.ndjson" > "${POLICIES_FILE}.tmp" 2>/dev/null; then
+    mv "${POLICIES_FILE}.tmp" "$POLICIES_FILE"
+  else
+    rm -f "${POLICIES_FILE}.tmp"
+  fi
+  rm -f "${POLICIES_FILE}.ndjson"
 fi
 
 if [ "$DRY_RUN" = "true" ]; then
@@ -335,7 +355,9 @@ if [ -n "$WEBHOOK_URL" ] && { [ "$TRIGGERED" -gt 0 ] || [ "$FAILED" -gt 0 ]; }; 
     log "DRY-RUN: Discord-Benachrichtigung übersprungen (zum Testen zusätzlich --notify angeben)."
   else
     DISCORD_PAYLOAD=$(jq -nc \
+      --slurpfile hosts "$HOSTS_FILE" \
       --slurpfile pkgs "$PACKAGES_FILE" \
+      --slurpfile policies "$POLICIES_FILE" \
       --slurpfile post_runs "$POST_RUNS_FILE" \
       --rawfile triggered "$TRIGGERED_FILE" \
       --rawfile failed "$FAILED_FILE" \
@@ -365,37 +387,79 @@ if [ -n "$WEBHOOK_URL" ] && { [ "$TRIGGERED" -gt 0 ] || [ "$FAILED" -gt 0 ]; }; 
             end
         end;
 
-      def fmt_window($now_ep):
-        if (. == null or . == "") then
-          if ($dry_run == "true") then {label: "Gemäß Host-Policy (Dry-Run)", sort: 9999999998}
-          else {label: "Sofort / Warteschlange", sort: 0}
-          end
+      def fmt_rel($mins):
+        if $mins <= 1 then "sofort"
+        elif $mins < 90 then "in ~\($mins)m"
         else
-          (try (sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) catch null) as $ep
-          | if $ep == null then {label: ., sort: 9999999999}
-            else
-              (($ep - $now_ep) / 60) as $mins_raw
-              | (($mins_raw + 0.5) | floor) as $mins
-              | (if $mins <= 1 then "sofort"
-                 elif $mins < 90 then "in ~\($mins)m"
-                 else
-                   (($mins / 60) | floor) as $hrs
-                   | ($mins - ($hrs * 60)) as $rem
-                   | if $rem >= 45 then "in ~\($hrs + 1)h"
-                     elif $rem <= 15 then "in ~\($hrs)h"
-                     else "in ~\($hrs)h \($rem)m"
-                     end
-                 end) as $rel
-              | ($now_ep | strflocaltime("%Y-%m-%d")) as $today
-              | (($now_ep + 86400) | strflocaltime("%Y-%m-%d")) as $tomorrow
-              | ($ep | strflocaltime("%Y-%m-%d")) as $day
-              | ($ep | strflocaltime("%H:%M")) as $hm
-              | (if $day == $today then "Heute, \($hm) Uhr"
-                 elif $day == $tomorrow then "Morgen, \($hm) Uhr"
-                 else ($ep | strflocaltime("%d.%m., %H:%M Uhr"))
-                 end) as $day_str
-              | {label: "\($day_str) (\($rel))", sort: $ep}
+          (($mins / 60) | floor) as $hrs
+          | ($mins - ($hrs * 60)) as $rem
+          | if $rem >= 45 then "in ~\($hrs + 1)h"
+            elif $rem <= 15 then "in ~\($hrs)h"
+            else "in ~\($hrs)h \($rem)m"
             end
+        end;
+
+      def fmt_epoch_window($ep; $now_ep):
+        ((($ep - $now_ep) / 60 + 0.5) | floor) as $mins
+        | fmt_rel($mins) as $rel
+        | ($now_ep | strflocaltime("%Y-%m-%d")) as $today
+        | (($now_ep + 86400) | strflocaltime("%Y-%m-%d")) as $tomorrow
+        | ($ep | strflocaltime("%Y-%m-%d")) as $day
+        | ($ep | strflocaltime("%H:%M")) as $hm
+        | (if $day == $today then "Heute, \($hm) Uhr"
+           elif $day == $tomorrow then "Morgen, \($hm) Uhr"
+           else ($ep | strflocaltime("%d.%m., %H:%M Uhr"))
+           end) as $day_str
+        | {label: "\($day_str) (\($rel))", sort: $ep};
+
+      def resolve_policy($hid; $hosts_arr; $policies_arr):
+        ([ $hosts_arr[] | select(.id == $hid) ][0] // {}) as $h
+        | [ ($h.host_group_memberships // [])[] | (.host_groups.id // .host_group_id // .id // empty) ] as $gids
+        | [ $policies_arr[]
+            | . as $pol
+            | (($pol.exclusions // []) | map(.target_id // .host_id // empty)) as $excl
+            | select((($excl | index($hid)) == null) and (any($gids[]; . as $g | ($excl | index($g)) != null) | not))
+            | [ ($pol.assignments // [])[]
+                | select(
+                    (.target_type == "host" and .target_id == $hid)
+                    or (.target_type == "host_group" and ((.target_id as $tid | $gids | index($tid)) != null))
+                  )
+              ] as $hits
+            | select(($hits | length) > 0)
+            | {
+                policy: $pol,
+                prio: (if any($hits[]; .target_type == "host") then 0 else 1 end)
+              }
+          ]
+        | sort_by(.prio)
+        | .[0].policy // null;
+
+      def fmt_policy_window($pol; $now_ep):
+        if $pol == null then
+          {label: (if ($dry_run == "true") then "Sofort / Keine Policy (Dry-Run)" else "Sofort / Warteschlange" end), sort: 0}
+        elif ($pol.patch_delay_type == "delayed") then
+          ($pol.delay_minutes // 0) as $d
+          | fmt_epoch_window($now_ep + ($d * 60); $now_ep)
+        elif ($pol.patch_delay_type == "fixed_time" and (($pol.fixed_time_utc // "") != "")) then
+          ($pol.fixed_time_utc | split(":")) as $hm_parts
+          | ($hm_parts[0] | tonumber? // 0) as $th
+          | ($hm_parts[1] | tonumber? // 0) as $tm
+          | (($now_ep | strflocaltime("%H") | tonumber) * 60 + ($now_ep | strflocaltime("%M") | tonumber)) as $cur_m
+          | ($th * 60 + $tm) as $tgt_m
+          | (if $tgt_m > $cur_m then ($tgt_m - $cur_m) else (1440 - $cur_m + $tgt_m) end) as $delta_m
+          | fmt_epoch_window($now_ep + ($delta_m * 60); $now_ep)
+        else
+          {label: ($pol.name // "Gemäß Policy"), sort: 9999999998}
+        end;
+
+      def fmt_window($sched; $pol; $now_ep):
+        if ($sched != null and $sched != "") then
+          (try ($sched | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) catch null) as $ep
+          | if $ep != null then fmt_epoch_window($ep; $now_ep)
+            else {label: $sched, sort: 9999999999}
+            end
+        else
+          fmt_policy_window($pol; $now_ep)
         end;
 
       def fmt_pkg:
@@ -406,6 +470,8 @@ if [ -n "$WEBHOOK_URL" ] && { [ "$TRIGGERED" -gt 0 ] || [ "$FAILED" -gt 0 ]; }; 
         );
 
       (now | floor) as $now_ep
+      | (($hosts[0] // []) | if type == "array" then . else (.hosts // .data // []) end) as $hosts_arr
+      | ($policies[0] // []) as $policies_arr
       | ($post_runs[0] // []) as $runs_list
       | ($triggered
           | split("\n")
@@ -427,12 +493,14 @@ if [ -n "$WEBHOOK_URL" ] && { [ "$TRIGGERED" -gt 0 ] || [ "$FAILED" -gt 0 ]; }; 
                    ][0] // ""
                  )
                  end) as $sched
-              | ($sched | fmt_window($now_ep)) as $win
+              | resolve_policy($hid; $hosts_arr; $policies_arr) as $pol
+              | fmt_window($sched; $pol; $now_ep) as $win
               | {
                   host_id: $hid,
                   name: ($cols[1] // "unknown"),
                   updates: (($cols[2] // "0") | tonumber? // 0),
                   sec_updates: (($cols[3] // "0") | tonumber? // 0),
+                  policy_name: ($pol.name // ""),
                   window_label: $win.label,
                   window_sort: $win.sort
                 }
@@ -463,13 +531,13 @@ if [ -n "$WEBHOOK_URL" ] && { [ "$TRIGGERED" -gt 0 ] || [ "$FAILED" -gt 0 ]; }; 
       | ($norm_pkgs | map(fmt_pkg) | truncate_lines(980; "Pakete")) as $norm_val
       | (
           $trig
-          | sort_by(.window_sort, .name)
+          | sort_by(.window_sort, .policy_name, .name)
           | reduce .[] as $item (
               [];
-              if (length > 0 and .[-1].label == $item.window_label) then
+              if (length > 0 and .[-1].label == $item.window_label and .[-1].policy == $item.policy_name) then
                 .[-1].items += [$item]
               else
-                . + [{label: $item.window_label, sort: $item.window_sort, items: [$item]}]
+                . + [{label: $item.window_label, policy: $item.policy_name, sort: $item.window_sort, items: [$item]}]
               end
             )
           | .[0:12]
@@ -479,7 +547,7 @@ if [ -n "$WEBHOOK_URL" ] && { [ "$TRIGGERED" -gt 0 ] || [ "$FAILED" -gt 0 ]; }; 
                   "• `\(.name)` (\(.updates) " + (if .updates == 1 then "Pkg" else "Pkgs" end) + (if .sec_updates > 0 then ", 🛡️ \(.sec_updates) Sec" else "" end) + ")"
                 ) | truncate_lines(980; "Hosts")) as $val
               | {
-                  name: "🕒 \($grp.label) • \($grp.items | length) " + (if ($grp.items | length) == 1 then "Host" else "Hosts" end),
+                  name: "🕒 \($grp.label)" + (if $grp.policy != "" then " • \($grp.policy)" else "" end) + " • \($grp.items | length) " + (if ($grp.items | length) == 1 then "Host" else "Hosts" end),
                   value: $val,
                   inline: false
                 }
