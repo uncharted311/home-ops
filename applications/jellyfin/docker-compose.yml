@@ -102,7 +102,7 @@ services:
       - "27" # Alpine video group für /dev/dri/card*
     volumes:
       - /opt/docker/jellyfin/config:/config    # Configuration & Transcode-Cache
-      - /mnt/data/content:/data/content       # Media Content (NFS)
+      - /mnt/data/content:/data/content:ro    # Media Content (NFS, read-only)
     ports:
       - "8096:8096"     # HTTP port
       #- "8920:8920"    # HTTPS port
