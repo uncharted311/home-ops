@@ -22,13 +22,87 @@ fi
 COOKIE_JAR=$(mktemp /tmp/patchmon-cookies.XXXXXX)
 trap 'rm -f "$COOKIE_JAR"' EXIT INT TERM
 
+resolve_public_origin() {
+  if [ -n "${PATCHMON_ORIGIN:-}" ]; then
+    printf '%s\n' "${PATCHMON_ORIGIN%/}"
+    return
+  fi
+
+  if [ -n "${CORS_ORIGIN:-}" ]; then
+    old_ifs="$IFS"
+    IFS=','
+    for entry in $CORS_ORIGIN; do
+      entry=$(printf '%s' "$entry" | tr -d '[:space:]"')
+      case "$entry" in
+        ""|*"*"*) continue ;;
+        http://*|https://*)
+          IFS="$old_ifs"
+          printf '%s\n' "${entry%/}"
+          return
+          ;;
+        *)
+          IFS="$old_ifs"
+          printf 'https://%s\n' "${entry%/}"
+          return
+          ;;
+      esac
+    done
+    IFS="$old_ifs"
+  fi
+
+  if [ -n "${SECRET_DOMAIN:-}" ]; then
+    printf 'https://patchmgmt.%s\n' "$SECRET_DOMAIN"
+    return
+  fi
+}
+
+PATCHMON_ORIGIN=$(resolve_public_origin || true)
+if [ -z "${PATCHMON_HOST:-}" ] && [ -n "${PATCHMON_ORIGIN:-}" ]; then
+  PATCHMON_HOST=$(printf '%s' "$PATCHMON_ORIGIN" | sed -e 's|^https\{0,1\}://||' -e 's|/.*$||')
+fi
+PATCHMON_HOST="${PATCHMON_HOST:-}"
+if [ -z "$PATCHMON_HOST" ]; then
+  log "WARN: Weder CORS_ORIGIN noch SECRET_DOMAIN gesetzt; verwende Standard-Host aus PATCHMON_URL."
+fi
+
+call_curl() {
+  _mode="$1"
+  _path="$2"
+  _body="${3:-}"
+
+  set -- -sS -m 20
+  if [ -n "$PATCHMON_HOST" ]; then
+    set -- "$@" -H "Host: ${PATCHMON_HOST}" -H "X-Forwarded-Host: ${PATCHMON_HOST}"
+  fi
+  if [ -n "$PATCHMON_ORIGIN" ]; then
+    set -- "$@" -H "Origin: ${PATCHMON_ORIGIN}"
+  fi
+
+  case "$_mode" in
+    login)
+      set -- "$@" -c "$COOKIE_JAR" \
+        -H "Content-Type: application/json" \
+        -H "X-Device-ID: patchmon-autopatch" \
+        -d "$_body"
+      ;;
+    get)
+      set -- "$@" -f -b "$COOKIE_JAR" \
+        -H "Authorization: Bearer ${TOKEN}"
+      ;;
+    post)
+      set -- "$@" -w '\n%{http_code}' -b "$COOKIE_JAR" \
+        -H "Authorization: Bearer ${TOKEN}" \
+        -H "Content-Type: application/json" \
+        -d "$_body"
+      ;;
+  esac
+
+  curl "$@" "${PATCHMON_URL}${_path}"
+}
+
 # 1. Login am internen PatchMon-Backend
 LOGIN_PAYLOAD=$(jq -nc --arg u "$PATCHMON_USER" --arg p "$PATCHMON_PASS" '{username: $u, password: $p}')
-LOGIN_RESP=$(curl -sS -m 15 -c "$COOKIE_JAR" \
-  -H "Content-Type: application/json" \
-  -H "X-Device-ID: patchmon-autopatch" \
-  -d "$LOGIN_PAYLOAD" \
-  "${PATCHMON_URL}/api/v1/auth/login")
+LOGIN_RESP=$(call_curl login "/api/v1/auth/login" "$LOGIN_PAYLOAD")
 
 if [ -z "$LOGIN_RESP" ]; then
   log "ERROR: Leere Antwort bei /api/v1/auth/login."
@@ -52,23 +126,9 @@ if [ -z "$TOKEN" ]; then
   exit 1
 fi
 
-api_get() {
-  curl -fsS -m 20 -b "$COOKIE_JAR" \
-    -H "Authorization: Bearer ${TOKEN}" \
-    "${PATCHMON_URL}$1"
-}
-
-api_post() {
-  curl -sS -m 20 -w '\n%{http_code}' -b "$COOKIE_JAR" \
-    -H "Authorization: Bearer ${TOKEN}" \
-    -H "Content-Type: application/json" \
-    -d "$2" \
-    "${PATCHMON_URL}$1"
-}
-
 # 2. Bereits geplante / laufende Runs laden (Duplikate vermeiden)
-ACTIVE_RUNS_JSON=$(api_get "/api/v1/patching/runs/active" 2>/dev/null || printf '[]')
-ALL_RUNS_JSON=$(api_get "/api/v1/patching/runs?limit=200" 2>/dev/null || printf '[]')
+ACTIVE_RUNS_JSON=$(call_curl get "/api/v1/patching/runs/active" 2>/dev/null || printf '[]')
+ALL_RUNS_JSON=$(call_curl get "/api/v1/patching/runs?limit=200" 2>/dev/null || printf '[]')
 
 ACTIVE_HOST_IDS=$(printf '%s\n%s\n' "$ACTIVE_RUNS_JSON" "$ALL_RUNS_JSON" | jq -s -r '
   [ .[]
@@ -83,11 +143,11 @@ has_active_run() {
 }
 
 # 3. Hosts inkl. Update-Status abfragen
-HOSTS_JSON=$(api_get "/api/v1/dashboard/hosts")
+HOSTS_JSON=$(call_curl get "/api/v1/dashboard/hosts")
 
 if [ "$DRY_RUN" = "true" ]; then
   SAMPLE_KEYS=$(printf '%s' "$HOSTS_JSON" | jq -c '(if type == "array" then . else (.hosts // .data // []) end)[0] // {} | keys_unsorted')
-  log "DRY-RUN aktiv. Beispiel-Felder eines Hosts: ${SAMPLE_KEYS}"
+  log "DRY-RUN aktiv (Host=${PATCHMON_HOST:-<default>}). Beispiel-Felder eines Hosts: ${SAMPLE_KEYS}"
 fi
 
 # Host-Zeilen als TSV: id | name | os_type | updates | status
@@ -152,7 +212,7 @@ for ROW in $HOST_ROWS; do
     continue
   fi
 
-  RESP_WITH_CODE=$(api_post "/api/v1/patching/trigger" "$TRIGGER_BODY")
+  RESP_WITH_CODE=$(call_curl post "/api/v1/patching/trigger" "$TRIGGER_BODY")
   HTTP_CODE=$(printf '%s\n' "$RESP_WITH_CODE" | tail -n1)
   RESP_BODY=$(printf '%s\n' "$RESP_WITH_CODE" | sed '$d')
 

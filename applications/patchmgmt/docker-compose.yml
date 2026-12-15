@@ -232,6 +232,8 @@ services:
     environment:
       - TZ=${TZ:-Europe/Berlin}
       - PATCHMON_URL=http://patchmon:3000
+      - CORS_ORIGIN=${CORS_ORIGIN:-}
+      - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - AUTOPATCHING_USERNAME=${AUTOPATCHING_USERNAME:-}
       - AUTOPATCHING_USERPASSWORD=${AUTOPATCHING_USERPASSWORD:-}
       - AUTOPATCH_CRON=${AUTOPATCH_CRON:-0 1 * * *}
