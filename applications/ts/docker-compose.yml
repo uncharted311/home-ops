@@ -6,7 +6,7 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      TZ: ${TZ:-Europe/Berlin}
+      TZ: Europe/Berlin
       TS3SERVER_LICENSE: accept
       TS3SERVER_SERVERADMIN_PASSWORD: ${SECRET_TS3SERVER_SERVERADMIN_PASSWORD:-}
     ports:

@@ -8,7 +8,7 @@ services:
       certbot:
         condition: service_healthy
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME
       - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
@@ -60,7 +60,7 @@ services:
     container_name: certbot
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - CERT_NAME=${SECRET_CERT_NAME:-}
       - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
@@ -101,7 +101,7 @@ services:
     #security_opt:
     #  - no-new-privileges:true
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - LOG_LEVEL=info
       - PORT=5055
     expose:
@@ -130,7 +130,7 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - PUID=3006
       - PGID=3006
       - UMASK=002
@@ -161,7 +161,7 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - PUID=3006
       - PGID=3006
       - UMASK=002
@@ -192,7 +192,7 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - PUID=3006
       - PGID=3006
       - UMASK=002
@@ -223,7 +223,7 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - PUID=3006
       - PGID=3006
       - UMASK=002
@@ -256,7 +256,7 @@ services:
     depends_on:
       - "umlautadaptarrex"
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - PUID=3006
       - PGID=3006
     volumes:
@@ -285,7 +285,7 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - PORT=6060
     volumes:
       - /opt/docker/clonarr/config:/config
@@ -307,7 +307,7 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - UMLAUTADAPTARREX_LEGACYAPI_PORT=${UMLAUTADAPTARREX_LEGACYAPI_PORT:-5005}
       - UMLAUTADAPTARREX_WEBUI_PORT=${UMLAUTADAPTARREX_WEBUI_PORT:-5007}
       - UMLAUTADAPTARREX_PROXY_PORT=${UMLAUTADAPTARREX_PROXY_PORT:-5006}
@@ -336,7 +336,7 @@ services:
     depends_on:
       - "sonarr"
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - SONARR_URL=http://sonarr:8989
       - SONARR_API_KEY=${SONARR_API_KEY:-}
       - TMDB_API_KEY=${TMDB_API_KEY:-}
@@ -378,7 +378,7 @@ services:
     cap_drop:
       - ALL
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - LOG_LEVEL=${LOG_LEVEL:-info}
       - TIMEZONE=Europe/Berlin
     networks:
@@ -402,7 +402,7 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      TZ: ${TZ:-Europe/Berlin}
+      TZ: Europe/Berlin
       ENROLL_TAGS: docker
       GID: "1000"
       DISABLE_LOCAL_API: true

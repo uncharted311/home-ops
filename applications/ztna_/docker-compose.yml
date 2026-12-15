@@ -13,7 +13,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
 
     volumes:
       - /opt/docker/pangolin/config:/app/config
@@ -54,7 +54,7 @@ services:
       - --generateAndSaveKeyTo=/var/config/key
       - --remoteConfig=http://pangolin:3001/api/v1/
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
     volumes:
       - /opt/docker/gerbil/config:/var/config
     depends_on:
@@ -78,7 +78,7 @@ services:
     env_file:
       - /opt/docker/secrets.env
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
     volumes:
       - /opt/docker/traefik/config/dynamic/:/mnt/config/
     command: >
@@ -116,7 +116,7 @@ services:
       - DAC_OVERRIDE
 
     environment:
-      TZ: ${TZ:-Europe/Berlin}
+      TZ: Europe/Berlin
       CLOUDFLARE_DNS_API_TOKEN: ${CLOUDFLARE_DNS_API_TOKEN:-}  # Cloudflare ACME API TOKEN
       TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_ACME_EMAIL: ${SECRET_ADMIN_EMAIL:-}
     command:
@@ -142,7 +142,7 @@ services:
     container_name: redis
     restart: unless-stopped
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -179,7 +179,7 @@ services:
     shm_size: '1gb'
 
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - POSTGRES_USER=pangolin
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-}
       - POSTGRES_DB=pangolin
@@ -218,7 +218,7 @@ services:
     cap_drop:
       - ALL
     environment:
-      TZ: ${TZ:-Europe/Berlin}
+      TZ: Europe/Berlin
       GEOIPUPDATE_ACCOUNT_ID: ${GEOIPUPDATE_ACCOUNT_ID:-}         # Account ID
       GEOIPUPDATE_LICENSE_KEY: ${GEOIPUPDATE_LICENSE_KEY:-}       # API key
       GEOIPUPDATE_EDITION_IDS: GeoLite2-Country GeoLite2-ASN    # Which dbs should be downloaded
@@ -240,7 +240,7 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      TZ: ${TZ:-Europe/Berlin}
+      TZ: Europe/Berlin
       DISABLE_LOCAL_API: true
       LOCAL_API_URL: ${CROWDSEC_LAPI_URL:-}                   # Crowdsec Central LAPI URL https://example.com:8443
       AGENT_USERNAME: ${CROWDSEC_LAPI_USERNAME:-}             # Crowdsec Maschine Username

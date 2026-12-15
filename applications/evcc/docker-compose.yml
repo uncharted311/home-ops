@@ -9,7 +9,7 @@ services:
       evcc:
         condition: service_healthy
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME
       - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
@@ -57,7 +57,7 @@ services:
     container_name: certbot
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
       - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL:-}
@@ -89,7 +89,7 @@ services:
     image: evcc/evcc:0.321.0
     container_name: evcc
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
     volumes:
       - /opt/docker/evcc/.evcc:/root/.evcc
     expose:

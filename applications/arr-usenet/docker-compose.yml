@@ -8,7 +8,7 @@ services:
       certbot:
         condition: service_healthy
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME
       - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
@@ -60,7 +60,7 @@ services:
     container_name: certbot
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - CERT_NAME=${SECRET_CERT_NAME:-}
       - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
@@ -104,7 +104,7 @@ services:
       - /opt/docker/sabnzbd/scripts:/scripts
       - /mnt/data/usenet:/data/usenet
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - PUID=3006
       - PGID=3006
       - UMASK=002
@@ -132,7 +132,7 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - PUID=3006
       - PGID=3006
       - DOWNLOAD_INCOMPLETE_PATH=/data/mediathek/incomplete

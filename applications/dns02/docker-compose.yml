@@ -9,7 +9,7 @@ services:
       certbot:
         condition: service_healthy
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME
       - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
@@ -55,7 +55,7 @@ services:
     container_name: certbot
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
       - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL:-}
@@ -92,7 +92,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - DNS_SERVER_DOMAIN=dns02.seifert.internal
       - DNS_SERVER_ADMIN_PASSWORD=${TECHNITIUM_ADMIN_PASSWORD:-} #DNS web console admin user password.
       # - DNS_SERVER_ADMIN_PASSWORD_FILE=password.txt #The path to a file that contains a plain text password for the DNS web console admin user.

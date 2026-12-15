@@ -5,7 +5,7 @@ services:
     container_name: nginx
 
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME
       - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
@@ -53,7 +53,7 @@ services:
     container_name: certbot
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
       - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL:-}
@@ -89,7 +89,7 @@ services:
     restart: unless-stopped
 
     environment:
-      TZ: ${TZ:-Europe/Berlin}
+      TZ: Europe/Berlin
       POSTGRES_HOST: postgres
       POSTGRES_DB: nextcloud
       POSTGRES_USER: nextcloud
@@ -141,7 +141,7 @@ services:
     container_name: nextcloud-cron
     restart: unless-stopped
     environment:
-      TZ: ${TZ:-Europe/Berlin}
+      TZ: Europe/Berlin
     entrypoint: /cron.sh
     depends_on:
       - postgres
@@ -168,7 +168,7 @@ services:
     image: docker.io/valkey/valkey:9.2.2-alpine
     restart: unless-stopped
     environment:
-      TZ: ${TZ:-Europe/Berlin}
+      TZ: Europe/Berlin
     command: >
       sh -c "
       mkdir -p /redis &&
@@ -210,7 +210,7 @@ services:
       - nextcloud.db-data:/var/lib/postgresql
 
     environment:
-      TZ: ${TZ:-Europe/Berlin}
+      TZ: Europe/Berlin
       POSTGRES_DB: nextcloud
       POSTGRES_USER: nextcloud
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
@@ -241,7 +241,7 @@ services:
     restart: unless-stopped
 
     environment:
-      TZ: ${TZ:-Europe/Berlin}
+      TZ: Europe/Berlin
       ENROLL_TAGS: docker
       GID: "1000"
       DISABLE_LOCAL_API: true

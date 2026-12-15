@@ -11,7 +11,7 @@ services:
       crowdsec-certbot:
         condition: service_healthy
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME PUBLIC_IPv4_ZTNA PUBLIC_IPv4_OC_ARM1 PUBLIC_IPv4_OC_ARM2 PUBLIC_IPv4_OC_AMD1 PUBLIC_IPv4_OC_AMD2 PUBLIC_IPv4_MAIL PUBLIC_IPv6_ZTNA PUBLIC_IPv6_OC_ARM1 PUBLIC_IPv6_OC_ARM2 PUBLIC_IPv6_OC_AMD1 PUBLIC_IPv6_OC_AMD2 PUBLIC_IPv6_MAIL
       - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
@@ -71,7 +71,7 @@ services:
     container_name: crowdsec-certbot
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - CERT_NAME=${SECRET_CERT_NAME:-}
       - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
@@ -111,7 +111,7 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - GID=1000
       - COLLECTIONS=crowdsecurity/linux crowdsecurity/sshd crowdsecurity/nginx crowdsecurity/traefik crowdsecurity/http-cve crowdsecurity/whitelist-good-actors crowdsecurity/iptables crowdsecurity/teamspeak3 crowdsecurity/postfix crowdsecurity/dovecot crowdsecurity/proftpd crowdsecurity/nextcloud LePresidente/emby LePresidente/jellyfin andreasbrett/paperless-ngx corvese/apache-guacamole
       - DB_ENGINE=postgres
@@ -151,7 +151,7 @@ services:
       - SETUID
     shm_size: '512mb'
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - POSTGRES_USER=crowdsec
       - POSTGRES_PASSWORD=${CROWDSEC_DB_PASSWORD:-}
       - POSTGRES_DB=crowdsec
@@ -205,7 +205,7 @@ services:
       crowdsec:
         condition: service_healthy
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - CROWDSEC_URL=http://crowdsec:8080
       - CONFIG_INSTANCE_METRICS_URL=http://crowdsec:6060/metrics
       - CROWDSEC_USER=${CROWDSEC_WEBUI_MACHINE_ID:-}
@@ -233,7 +233,7 @@ services:
     cap_drop:
       - ALL
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - RUN_ON_START=true
       - LOG_LEVEL=INFO
       - INTERVAL=43200
@@ -279,7 +279,7 @@ services:
       crowdsec:
         condition: service_healthy
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - CROWDSEC_LAPI_URL=http://crowdsec:8080
       - API_KEY=${CROWDSEC_CLOUDFLARE_WORKER_API_KEY:-}
     volumes:
@@ -307,7 +307,7 @@ services:
       crowdsec:
         condition: service_healthy
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
     volumes:
       - /opt/docker/blocklist-mirror/blocklist-mirror.yaml:/etc/crowdsec/bouncers/crowdsec-blocklist-mirror.yaml:ro
     restart: unless-stopped

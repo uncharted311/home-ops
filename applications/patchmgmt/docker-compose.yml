@@ -10,7 +10,7 @@ services:
       certbot:
         condition: service_healthy
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME
       - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
@@ -57,7 +57,7 @@ services:
     container_name: certbot
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
       - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL:-}
@@ -94,7 +94,7 @@ services:
       redis:
         condition: service_healthy
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - CORS_ORIGIN=${CORS_ORIGIN:-}
       - JWT_SECRET=${JWT_SECRET:-}
       - SESSION_SECRET=${SESSION_SECRET:-}
@@ -128,7 +128,7 @@ services:
     container_name: database
     restart: unless-stopped
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-}
       - POSTGRES_USER=patchmon_user
       - POSTGRES_DB=patchmon_db
@@ -159,7 +159,7 @@ services:
     container_name: redis
     restart: unless-stopped
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - REDIS_PASSWORD=${REDIS_PASSWORD:-}
       - REDIS_HOST=redis
       - REDIS_PORT=6379
@@ -191,7 +191,7 @@ services:
     container_name: guacd
     restart: unless-stopped
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
     network_mode: "service:patchmon"
     depends_on:
       patchmon:
@@ -221,7 +221,7 @@ services:
       start_period: 10s
     logging: *default-logging
 
-  # Automatischer Patch-Trigger (täglich 01:00 Uhr -> nutzt PatchMon Maintenance-Policies)
+  # Automatischer Patch-Trigger (alle 4h: 01:00, 05:00, 09:00, 13:00, 17:00, 21:00 -> nutzt PatchMon Maintenance-Policies)
   patchmon-autopatch:
     image: alpine:3.25
     container_name: patchmon-autopatch
@@ -230,19 +230,20 @@ services:
       patchmon:
         condition: service_healthy
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - PATCHMON_URL=http://patchmon:3000
       - CORS_ORIGIN=${CORS_ORIGIN:-}
       - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - AUTOPATCHING_USERNAME=${AUTOPATCHING_USERNAME:-}
       - AUTOPATCHING_USERPASSWORD=${AUTOPATCHING_USERPASSWORD:-}
-      - AUTOPATCH_CRON=${AUTOPATCH_CRON:-0 1 * * *}
+      - AUTOPATCHING_DISCORD_WEBHOOK=${AUTOPATCHING_DISCORD_WEBHOOK:-}
+      - AUTOPATCH_CRON=${AUTOPATCH_CRON:-0 1,5,9,13,17,21 * * *}
     volumes:
       - ./scripts/autopatch.sh:/autopatch.sh:ro
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
-        apk add --no-cache curl jq tzdata >/dev/null
+        apk add --no-cache curl jq tzdata ca-certificates >/dev/null
         chmod +x /autopatch.sh 2>/dev/null || true
         printf '%s /bin/sh /autopatch.sh >> /proc/1/fd/1 2>&1\n' "$$AUTOPATCH_CRON" > /etc/crontabs/root
         echo "[patchmon-autopatch] Cron aktiv: $$AUTOPATCH_CRON (TZ=$$TZ)"

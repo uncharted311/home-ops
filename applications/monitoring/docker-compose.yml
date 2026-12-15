@@ -7,7 +7,7 @@ services:
       certbot:
         condition: service_healthy
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME
       - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
@@ -60,7 +60,7 @@ services:
     container_name: certbot
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
       - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL:-}
@@ -98,7 +98,7 @@ services:
     image: victoriametrics/vmagent:v1.158.0
     container_name: vmagent
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
     depends_on:
       - "victoriametrics"
     volumes:
@@ -131,7 +131,7 @@ services:
     image: victoriametrics/victoria-metrics:v1.158.0
     container_name: victoriametrics
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
     volumes:
       - /opt/docker/victoria/vmdata:/storage
     command:
@@ -172,7 +172,7 @@ services:
     image: victoriametrics/vmalert:v1.158.0
     container_name: vmalert
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
     depends_on:
       - "victoriametrics"
       - "alertmanager"
@@ -213,7 +213,7 @@ services:
     restart: unless-stopped
     entrypoint: ["/bin/sh", "/render-configs.sh"]
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - ALERTMANAGER_DISCORD_WEBHOOK_URL=${ALERTMANAGER_DISCORD_WEBHOOK_URL:-}
       - MKTXP_HOST=${MKTXP_HOST:-172.16.10.1}
       - MKTXP_PORT=${MKTXP_PORT:-8728}
@@ -251,7 +251,7 @@ services:
       monitoring-config-generator:
         condition: service_healthy
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
     volumes:
       - alertmanager-config:/config:ro
     command:
@@ -280,7 +280,7 @@ services:
     image: prompve/prometheus-pve-exporter:3.12.0
     container_name: prometheus-pve-exporter
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - PVE_USER=${PVE_USER:-}
       - PVE_TOKEN_NAME=${PVE_TOKEN_NAME:-}
       - PVE_TOKEN_VALUE=${PVE_TOKEN_VALUE:-}
@@ -309,7 +309,7 @@ services:
     image: prom/snmp-exporter:v0.31.0
     container_name: prometheus-snmp-exporter
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
     #expose:
     #  - 9116
     ports:
@@ -336,7 +336,7 @@ services:
     image: sfudeus/isg_exporter:1.5.38
     container_name: isg-exporter
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - ISG_URL=http://172.16.20.245
       - ISG_USER=admin
       - ISG_PASSWORD=${ISG_PASSWORD:-}
@@ -362,7 +362,7 @@ services:
       monitoring-config-generator:
         condition: service_healthy
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
     volumes:
       - mktxp-config:/home/mktxp/mktxp/
     expose:
@@ -388,7 +388,7 @@ services:
     image: prom/blackbox-exporter:v0.30.0
     container_name: blackbox-exporter
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
     command:
       - '--config.file=/etc/blackbox/blackbox.yml'
     volumes:

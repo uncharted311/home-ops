@@ -11,7 +11,7 @@ services:
       paperless:
         condition: service_healthy
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME
       - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
@@ -59,7 +59,7 @@ services:
     container_name: certbot
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
       - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL:-}
@@ -158,7 +158,7 @@ services:
     container_name: redis
     image: docker.io/valkey/valkey:9.2.2-alpine
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -199,7 +199,7 @@ services:
     volumes:
       - /opt/docker/paperless/postgres:/var/lib/postgresql
     environment:
-      TZ: ${TZ:-Europe/Berlin}
+      TZ: Europe/Berlin
       POSTGRES_DB: paperless
       POSTGRES_USER: paperless
       POSTGRES_PASSWORD: paperless
@@ -219,7 +219,7 @@ services:
     image: gotenberg/gotenberg:8.40.0
     container_name: gotenberg
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -244,7 +244,7 @@ services:
     image: apache/tika:3.3.3.1
     container_name: tika
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -272,7 +272,7 @@ services:
       - no-new-privileges:true
 
     environment:
-      TZ: ${TZ:-Europe/Berlin}
+      TZ: Europe/Berlin
       ENROLL_TAGS: docker
       GID: "1000"
       DISABLE_LOCAL_API: true

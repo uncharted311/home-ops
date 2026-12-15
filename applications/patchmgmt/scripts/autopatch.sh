@@ -4,14 +4,62 @@ set -eu
 PATCHMON_URL="${PATCHMON_URL:-http://patchmon:3000}"
 PATCHMON_USER="${AUTOPATCHING_USERNAME:-}"
 PATCHMON_PASS="${AUTOPATCHING_USERPASSWORD:-}"
+WEBHOOK_URL="${AUTOPATCHING_DISCORD_WEBHOOK:-}"
 DRY_RUN="${AUTOPATCH_DRY_RUN:-false}"
+FORCE_NOTIFY="${AUTOPATCH_FORCE_NOTIFY:-false}"
 
-if [ "${1:-}" = "--dry-run" ]; then
-  DRY_RUN="true"
-fi
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run) DRY_RUN="true" ;;
+    --notify)  FORCE_NOTIFY="true" ;;
+  esac
+done
 
 log() {
   printf '%s [patchmon-autopatch] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"
+}
+
+send_webhook_payload() {
+  _payload="$1"
+  if [ -z "$WEBHOOK_URL" ]; then
+    return 0
+  fi
+
+  _resp=$(curl -sS -m 15 -w '\n%{http_code}' \
+    -H "Content-Type: application/json" \
+    -d "$_payload" \
+    "$WEBHOOK_URL" 2>&1 || printf '\n000')
+  _code=$(printf '%s\n' "$_resp" | tail -n1)
+  _body=$(printf '%s\n' "$_resp" | sed '$d')
+
+  if [ "$_code" -ge 200 ] 2>/dev/null && [ "$_code" -lt 300 ] 2>/dev/null; then
+    log "Discord-Webhook gesendet (HTTP ${_code})."
+  else
+    log "WARN: Discord-Webhook fehlgeschlagen (HTTP ${_code}): ${_body}"
+  fi
+}
+
+send_error_webhook() {
+  _err_msg="$1"
+  if [ -z "$WEBHOOK_URL" ]; then
+    return 0
+  fi
+  if [ "$DRY_RUN" = "true" ] && [ "$FORCE_NOTIFY" != "true" ]; then
+    return 0
+  fi
+  _err_payload=$(jq -nc \
+    --arg msg "$_err_msg" \
+    --arg ts "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" \
+    '{
+      embeds: [{
+        title: "❌ PatchMon Autopatch: Fehler",
+        description: $msg,
+        color: 15158332,
+        footer: { text: "PatchMon Autopatch" },
+        timestamp: $ts
+      }]
+    }')
+  send_webhook_payload "$_err_payload"
 }
 
 if [ -z "$PATCHMON_USER" ] || [ -z "$PATCHMON_PASS" ]; then
@@ -20,7 +68,14 @@ if [ -z "$PATCHMON_USER" ] || [ -z "$PATCHMON_PASS" ]; then
 fi
 
 COOKIE_JAR=$(mktemp /tmp/patchmon-cookies.XXXXXX)
-trap 'rm -f "$COOKIE_JAR"' EXIT INT TERM
+PACKAGES_FILE=$(mktemp /tmp/patchmon-packages.XXXXXX)
+POST_RUNS_FILE=$(mktemp /tmp/patchmon-runs.XXXXXX)
+TRIGGERED_FILE=$(mktemp /tmp/patchmon-triggered.XXXXXX)
+FAILED_FILE=$(mktemp /tmp/patchmon-failed.XXXXXX)
+trap 'rm -f "$COOKIE_JAR" "$PACKAGES_FILE" "$POST_RUNS_FILE" "$TRIGGERED_FILE" "$FAILED_FILE"' EXIT INT TERM
+
+printf '[]\n' > "$PACKAGES_FILE"
+printf '[]\n' > "$POST_RUNS_FILE"
 
 resolve_public_origin() {
   if [ -n "${PATCHMON_ORIGIN:-}" ]; then
@@ -102,27 +157,31 @@ call_curl() {
 
 # 1. Login am internen PatchMon-Backend
 LOGIN_PAYLOAD=$(jq -nc --arg u "$PATCHMON_USER" --arg p "$PATCHMON_PASS" '{username: $u, password: $p}')
-LOGIN_RESP=$(call_curl login "/api/v1/auth/login" "$LOGIN_PAYLOAD")
+LOGIN_RESP=$(call_curl login "/api/v1/auth/login" "$LOGIN_PAYLOAD" || true)
 
 if [ -z "$LOGIN_RESP" ]; then
   log "ERROR: Leere Antwort bei /api/v1/auth/login."
+  send_error_webhook "Leere Antwort beim Login an PatchMon (\`/api/v1/auth/login\`)."
   exit 1
 fi
 
 if printf '%s' "$LOGIN_RESP" | jq -e '.requiresTfa == true' >/dev/null 2>&1; then
   log "ERROR: Account '${PATCHMON_USER}' verlangt 2FA/TOTP – bitte für Service-User deaktivieren."
+  send_error_webhook "Login für \`${PATCHMON_USER}\` verlangt 2FA/TOTP – bitte für den Service-User deaktivieren."
   exit 1
 fi
 
 if printf '%s' "$LOGIN_RESP" | jq -e '.tfaEnrolmentRequired == true or .passwordChangeRequired == true' >/dev/null 2>&1; then
   log "ERROR: Account '${PATCHMON_USER}' erfordert noch Initial-Setup/Passwortwechsel in der UI."
+  send_error_webhook "Account \`${PATCHMON_USER}\` erfordert noch Initial-Setup oder Passwortwechsel in PatchMon."
   exit 1
 fi
 
-TOKEN=$(printf '%s' "$LOGIN_RESP" | jq -r '.token // .accessToken // empty')
+TOKEN=$(printf '%s' "$LOGIN_RESP" | jq -r '.token // .accessToken // empty' 2>/dev/null || printf '')
 if [ -z "$TOKEN" ]; then
   ERR_MSG=$(printf '%s' "$LOGIN_RESP" | jq -r '.error // .message // "Unbekannter Login-Fehler"' 2>/dev/null || printf '%s' "$LOGIN_RESP")
   log "ERROR: Login fehlgeschlagen: ${ERR_MSG}"
+  send_error_webhook "Login fehlgeschlagen: ${ERR_MSG}"
   exit 1
 fi
 
@@ -133,7 +192,7 @@ ALL_RUNS_JSON=$(call_curl get "/api/v1/patching/runs?limit=200" 2>/dev/null || p
 ACTIVE_HOST_IDS=$(printf '%s\n%s\n' "$ACTIVE_RUNS_JSON" "$ALL_RUNS_JSON" | jq -s -r '
   [ .[]
     | (if type == "array" then . else (.runs // .data // []) end)[]
-    | select((.status // "") | IN("scheduled", "pending", "queued", "running", "awaiting_approval", "pending_approval"))
+    | select((.status // "" | ascii_downcase) | IN("scheduled", "pending", "queued", "running", "awaiting_approval", "pending_approval"))
     | (.host_id // .hosts.id // empty)
   ] | unique | .[]
 ')
@@ -142,15 +201,20 @@ has_active_run() {
   printf '%s\n' "$ACTIVE_HOST_IDS" | grep -Fxq "$1"
 }
 
-# 3. Hosts inkl. Update-Status abfragen
+# 3. Hosts & ausstehende Pakete abfragen
 HOSTS_JSON=$(call_curl get "/api/v1/dashboard/hosts")
+if call_curl get "/api/v1/dashboard/packages" > "${PACKAGES_FILE}.tmp" 2>/dev/null && jq -e . "${PACKAGES_FILE}.tmp" >/dev/null 2>&1; then
+  mv "${PACKAGES_FILE}.tmp" "$PACKAGES_FILE"
+else
+  rm -f "${PACKAGES_FILE}.tmp"
+fi
 
 if [ "$DRY_RUN" = "true" ]; then
   SAMPLE_KEYS=$(printf '%s' "$HOSTS_JSON" | jq -c '(if type == "array" then . else (.hosts // .data // []) end)[0] // {} | keys_unsorted')
   log "DRY-RUN aktiv (Host=${PATCHMON_HOST:-<default>}). Beispiel-Felder eines Hosts: ${SAMPLE_KEYS}"
 fi
 
-# Host-Zeilen als TSV: id | name | os_type | updates | status
+# Host-Zeilen als TSV: id | name | os_type | updates | security_updates | status
 HOST_ROWS=$(printf '%s' "$HOSTS_JSON" | jq -r '
   (if type == "array" then . else (.hosts // .data // []) end)[]
   | {
@@ -158,10 +222,11 @@ HOST_ROWS=$(printf '%s' "$HOSTS_JSON" | jq -r '
       name: (.friendly_name // .hostname // .id // "unknown"),
       os: ((.os_type // .osType // "linux") | ascii_downcase),
       updates: ((.updatesCount // .updates_count // .outdatedCount // .outdated_count // .pendingUpdates // .pending_updates // .stats.updatesCount // .stats.updates_count // 0) | tonumber? // 0),
-      status: ((.effective_status // .status // "active") | ascii_downcase)
+      sec_updates: ((.securityUpdatesCount // .security_updates_count // .stats.securityUpdatesCount // .stats.security_updates_count // 0) | tonumber? // 0),
+      status: ((.effectiveStatus // .effective_status // .status // "active") | ascii_downcase)
     }
   | select(.id != null and .id != "")
-  | [.id, .name, .os, (.updates | tostring), .status]
+  | [.id, .name, .os, (.updates | tostring), (.sec_updates | tostring), .status]
   | @tsv
 ')
 
@@ -169,6 +234,10 @@ if [ -z "$HOST_ROWS" ]; then
   log "Keine Hosts gefunden."
   exit 0
 fi
+
+sanitize_tsv() {
+  printf '%s' "$1" | tr '\t\r\n' '   '
+}
 
 TRIGGERED=0
 SKIPPED_ACTIVE=0
@@ -183,7 +252,8 @@ for ROW in $HOST_ROWS; do
   HOST_NAME=$(printf '%s' "$ROW" | cut -f2)
   HOST_OS=$(printf '%s' "$ROW" | cut -f3)
   UPDATES=$(printf '%s' "$ROW" | cut -f4)
-  STATUS=$(printf '%s' "$ROW" | cut -f5)
+  SEC_UPDATES=$(printf '%s' "$ROW" | cut -f5)
+  STATUS=$(printf '%s' "$ROW" | cut -f6)
 
   if [ "$STATUS" = "pending" ] || [ "$STATUS" = "inactive" ]; then
     continue
@@ -207,27 +277,262 @@ for ROW in $HOST_ROWS; do
   fi
 
   if [ "$DRY_RUN" = "true" ]; then
-    log "DRY-RUN: würde patch_all triggern für ${HOST_NAME} (${HOST_ID}, ${UPDATES} Updates)"
+    log "DRY-RUN: würde patch_all triggern für ${HOST_NAME} (${HOST_ID}, ${UPDATES} Updates, ${SEC_UPDATES} Security)"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' \
+      "$(sanitize_tsv "$HOST_ID")" \
+      "$(sanitize_tsv "$HOST_NAME")" \
+      "$UPDATES" \
+      "$SEC_UPDATES" \
+      "dry-run" \
+      "" >> "$TRIGGERED_FILE"
     TRIGGERED=$((TRIGGERED + 1))
     continue
   fi
 
-  RESP_WITH_CODE=$(call_curl post "/api/v1/patching/trigger" "$TRIGGER_BODY")
+  RESP_WITH_CODE=$(call_curl post "/api/v1/patching/trigger" "$TRIGGER_BODY" || printf '\n000')
   HTTP_CODE=$(printf '%s\n' "$RESP_WITH_CODE" | tail -n1)
   RESP_BODY=$(printf '%s\n' "$RESP_WITH_CODE" | sed '$d')
 
-  if [ "$HTTP_CODE" -ge 200 ] && [ "$HTTP_CODE" -lt 300 ]; then
-    RUN_ID=$(printf '%s' "$RESP_BODY" | jq -r '.runId // .id // .run.id // "ok"' 2>/dev/null || printf 'ok')
-    log "TRIGGERED ${HOST_NAME} (${UPDATES} Updates) -> Run ${RUN_ID}"
+  if [ "$HTTP_CODE" -ge 200 ] 2>/dev/null && [ "$HTTP_CODE" -lt 300 ] 2>/dev/null; then
+    RUN_ID=$(printf '%s' "$RESP_BODY" | jq -r '.runId // .id // .run.id // .job_id // "ok"' 2>/dev/null || printf 'ok')
+    SCHEDULED_AT=$(printf '%s' "$RESP_BODY" | jq -r '.scheduled_at // .scheduledAt // .run.scheduled_at // .run.scheduledAt // ""' 2>/dev/null || printf '')
+    log "TRIGGERED ${HOST_NAME} (${UPDATES} Updates) -> Run ${RUN_ID}${SCHEDULED_AT:+ (geplant: ${SCHEDULED_AT})}"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' \
+      "$(sanitize_tsv "$HOST_ID")" \
+      "$(sanitize_tsv "$HOST_NAME")" \
+      "$UPDATES" \
+      "$SEC_UPDATES" \
+      "$(sanitize_tsv "$RUN_ID")" \
+      "$(sanitize_tsv "$SCHEDULED_AT")" >> "$TRIGGERED_FILE"
     TRIGGERED=$((TRIGGERED + 1))
   else
     log "ERROR bei ${HOST_NAME} (HTTP ${HTTP_CODE}): ${RESP_BODY}"
+    printf '%s\t%s\t%s\n' \
+      "$(sanitize_tsv "$HOST_NAME")" \
+      "$HTTP_CODE" \
+      "$(sanitize_tsv "$RESP_BODY" | cut -c1-180)" >> "$FAILED_FILE"
     FAILED=$((FAILED + 1))
   fi
 done
 IFS="$OLD_IFS"
 
 log "Zusammenfassung: triggered=${TRIGGERED}, bereits_geplant=${SKIPPED_ACTIVE}, aktuell=${SKIPPED_UPTODATE}, fehler=${FAILED}"
+
+# 4. Geplante Ausführungszeiten aus aktiven Runs nachladen (falls Trigger-Antwort kein scheduled_at enthielt)
+if [ "$DRY_RUN" != "true" ] && [ "$TRIGGERED" -gt 0 ]; then
+  POST_ACTIVE=$(call_curl get "/api/v1/patching/runs/active" 2>/dev/null || printf '[]')
+  POST_RECENT=$(call_curl get "/api/v1/patching/runs?limit=100" 2>/dev/null || printf '[]')
+  printf '%s\n%s\n' "$POST_ACTIVE" "$POST_RECENT" | jq -s '
+    [ .[]
+      | (if type == "array" then . else (.runs // .data // []) end)[]
+    ]
+  ' > "$POST_RUNS_FILE" 2>/dev/null || printf '[]\n' > "$POST_RUNS_FILE"
+fi
+
+# 5. Discord-Benachrichtigung senden (nur bei neuen Patch-Jobs oder Fehlern)
+if [ -n "$WEBHOOK_URL" ] && { [ "$TRIGGERED" -gt 0 ] || [ "$FAILED" -gt 0 ]; }; then
+  if [ "$DRY_RUN" = "true" ] && [ "$FORCE_NOTIFY" != "true" ]; then
+    log "DRY-RUN: Discord-Benachrichtigung übersprungen (zum Testen zusätzlich --notify angeben)."
+  else
+    DISCORD_PAYLOAD=$(jq -nc \
+      --slurpfile pkgs "$PACKAGES_FILE" \
+      --slurpfile post_runs "$POST_RUNS_FILE" \
+      --rawfile triggered "$TRIGGERED_FILE" \
+      --rawfile failed "$FAILED_FILE" \
+      --arg dry_run "$DRY_RUN" \
+      --arg skipped_active "$SKIPPED_ACTIVE" \
+      --arg skipped_uptodate "$SKIPPED_UPTODATE" \
+      --arg origin "${PATCHMON_ORIGIN:-}" '
+      def truncate_lines($limit; $label):
+        if length == 0 then ""
+        else
+          . as $all
+          | reduce range(0; $all | length) as $i (
+              {txt: "", cut: 0};
+              if .cut > 0 then
+                .cut += 1
+              else
+                $all[$i] as $line
+                | (if .txt == "" then $line else .txt + "\n" + $line end) as $cand
+                | if (($cand | length) <= ($limit - 32)) then .txt = $cand
+                  else .cut += 1
+                  end
+              end
+            )
+          | if .cut > 0 then
+              (if .txt == "" then ($all[0][0:($limit - 32)]) else .txt end) + "\n… (+\(.cut) weitere \($label))"
+            else .txt
+            end
+        end;
+
+      def fmt_window($now_ep):
+        if (. == null or . == "") then
+          if ($dry_run == "true") then {label: "Gemäß Host-Policy (Dry-Run)", sort: 9999999998}
+          else {label: "Sofort / Warteschlange", sort: 0}
+          end
+        else
+          (try (sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) catch null) as $ep
+          | if $ep == null then {label: ., sort: 9999999999}
+            else
+              (($ep - $now_ep) / 60) as $mins_raw
+              | (($mins_raw + 0.5) | floor) as $mins
+              | (if $mins <= 1 then "sofort"
+                 elif $mins < 90 then "in ~\($mins)m"
+                 else
+                   (($mins / 60) | floor) as $hrs
+                   | ($mins - ($hrs * 60)) as $rem
+                   | if $rem >= 45 then "in ~\($hrs + 1)h"
+                     elif $rem <= 15 then "in ~\($hrs)h"
+                     else "in ~\($hrs)h \($rem)m"
+                     end
+                 end) as $rel
+              | ($now_ep | strflocaltime("%Y-%m-%d")) as $today
+              | (($now_ep + 86400) | strflocaltime("%Y-%m-%d")) as $tomorrow
+              | ($ep | strflocaltime("%Y-%m-%d")) as $day
+              | ($ep | strflocaltime("%H:%M")) as $hm
+              | (if $day == $today then "Heute, \($hm) Uhr"
+                 elif $day == $tomorrow then "Morgen, \($hm) Uhr"
+                 else ($ep | strflocaltime("%d.%m., %H:%M Uhr"))
+                 end) as $day_str
+              | {label: "\($day_str) (\($rel))", sort: $ep}
+            end
+        end;
+
+      def fmt_pkg:
+        "• `\(.name)` (`\(.version)`) — " + (
+          if .count <= 3 then (.hosts | map(split(".")[0]) | join(", "))
+          else "\(.count) Hosts"
+          end
+        );
+
+      (now | floor) as $now_ep
+      | ($post_runs[0] // []) as $runs_list
+      | ($triggered
+          | split("\n")
+          | map(select(length > 0) | split("\t"))
+          | map(
+              . as $cols
+              | ($cols[0]) as $hid
+              | ($cols[4] // "") as $rid
+              | ($cols[5] // "") as $sched_raw
+              | (if ($sched_raw != "") then $sched_raw
+                 else (
+                   [ $runs_list[]
+                     | select(
+                         (($rid != "" and $rid != "ok" and $rid != "dry-run") and (.id == $rid or .job_id == $rid))
+                         or (.host_id == $hid and ((.status // "" | ascii_downcase) | IN("scheduled", "pending", "queued", "running")))
+                       )
+                     | .scheduled_at // empty
+                     | select(. != "")
+                   ][0] // ""
+                 )
+                 end) as $sched
+              | ($sched | fmt_window($now_ep)) as $win
+              | {
+                  host_id: $hid,
+                  name: ($cols[1] // "unknown"),
+                  updates: (($cols[2] // "0") | tonumber? // 0),
+                  sec_updates: (($cols[3] // "0") | tonumber? // 0),
+                  window_label: $win.label,
+                  window_sort: $win.sort
+                }
+            )
+        ) as $trig
+      | ($failed
+          | split("\n")
+          | map(select(length > 0) | split("\t"))
+          | map({name: .[0], code: (.[1] // "?"), msg: (.[2] // "")})
+        ) as $errs
+      | ($trig | map(.host_id)) as $t_ids
+      | (($pkgs[0] // []) | if type == "array" then . else (.packages // .data // []) end) as $pkgs_arr
+      | [ $pkgs_arr[]
+          | . as $p
+          | [ ($p.affectedHosts // [])[] | select(.hostId as $hid | $t_ids | index($hid)) ] as $matching
+          | select(($matching | length) > 0)
+          | {
+              name: ($p.name // "unknown"),
+              version: ($p.latestVersion // ($matching[0].availableVersion // "?")),
+              is_sec: (($p.isSecurityUpdate == true) or any($matching[]; .isSecurityUpdate == true)),
+              count: ($matching | length),
+              hosts: ($matching | map(.friendlyName // .hostId) | sort)
+            }
+        ] as $matched_pkgs
+      | ($matched_pkgs | map(select(.is_sec == true)) | sort_by(-.count, .name)) as $sec_pkgs
+      | ($matched_pkgs | map(select(.is_sec != true)) | sort_by(-.count, .name)) as $norm_pkgs
+      | ($sec_pkgs | map(fmt_pkg) | truncate_lines(980; "Security-Pakete")) as $sec_val
+      | ($norm_pkgs | map(fmt_pkg) | truncate_lines(980; "Pakete")) as $norm_val
+      | (
+          $trig
+          | sort_by(.window_sort, .name)
+          | reduce .[] as $item (
+              [];
+              if (length > 0 and .[-1].label == $item.window_label) then
+                .[-1].items += [$item]
+              else
+                . + [{label: $item.window_label, sort: $item.window_sort, items: [$item]}]
+              end
+            )
+          | .[0:12]
+          | map(
+              . as $grp
+              | ($grp.items | sort_by(.name) | map(
+                  "• `\(.name)` (\(.updates) " + (if .updates == 1 then "Pkg" else "Pkgs" end) + (if .sec_updates > 0 then ", 🛡️ \(.sec_updates) Sec" else "" end) + ")"
+                ) | truncate_lines(980; "Hosts")) as $val
+              | {
+                  name: "🕒 \($grp.label) • \($grp.items | length) " + (if ($grp.items | length) == 1 then "Host" else "Hosts" end),
+                  value: $val,
+                  inline: false
+                }
+            )
+        ) as $host_fields
+      | ($errs | map("• `\(.name)`: HTTP \(.code)" + (if .msg != "" then " — \(.msg)" else "" end)) | truncate_lines(980; "Fehler")) as $err_val
+      | ($trig | length) as $t_cnt
+      | ($errs | length) as $e_cnt
+      | ($sec_pkgs | length) as $sec_cnt
+      | ($norm_pkgs | length) as $norm_cnt
+      | (
+          if ($dry_run == "true") then "🧪 [DRY-RUN] PatchMon: \($t_cnt) " + (if $t_cnt == 1 then "Host würde" else "Hosts würden" end) + " gepatcht"
+          elif ($t_cnt == 0 and $e_cnt > 0) then "❌ PatchMon Autopatch: Fehler beim Einplanen"
+          elif ($e_cnt > 0) then "⚠️ PatchMon: \($t_cnt) Hosts eingeplant (\($e_cnt) Fehler)"
+          else "🔄 PatchMon: \($t_cnt) " + (if $t_cnt == 1 then "Host" else "Hosts" end) + " ins Patching eingeplant"
+          end
+        ) as $title
+      | (
+          (if $t_cnt > 0 then
+            "**\($t_cnt)** " + (if $t_cnt == 1 then "Host" else "Hosts" end) + " für `patch_all` eingeplant"
+            + (if ($sec_cnt + $norm_cnt) > 0 then " (**\($sec_cnt)** Security, **\($norm_cnt)** Normal)" else "" end)
+           else "**\($e_cnt)** Fehler beim Auslösen der Patch-Läufe."
+           end)
+          + "\nBereits geplant: **\($skipped_active)** • Aktuell: **\($skipped_uptodate)**"
+          + (if $origin != "" then " • [PatchMon öffnen](\($origin)/patching)" else "" end)
+        ) as $desc
+      | (
+          if $e_cnt > 0 then 15158332
+          elif ($dry_run == "true") then 9807270
+          elif $sec_cnt > 0 then 15105570
+          else 3447003
+          end
+        ) as $color
+      | (
+          (if $sec_val != "" then [{name: "🛡️ Security-Patches (\($sec_cnt))", value: $sec_val, inline: false}] else [] end)
+          + (if $norm_val != "" then [{name: "📦 Normale Pakete (\($norm_cnt))", value: $norm_val, inline: false}] else [] end)
+          + $host_fields
+          + (if $err_val != "" then [{name: "⚠️ Fehler (\($e_cnt))", value: $err_val, inline: false}] else [] end)
+        ) as $fields
+      | {
+          embeds: [{
+            title: $title,
+            description: $desc,
+            color: $color,
+            fields: $fields,
+            footer: { text: "PatchMon Autopatch" },
+            timestamp: ($now_ep | strftime("%Y-%m-%dT%H:%M:%SZ"))
+          }]
+        }
+    ')
+    send_webhook_payload "$DISCORD_PAYLOAD"
+  fi
+fi
 
 if [ "$FAILED" -gt 0 ]; then
   exit 1

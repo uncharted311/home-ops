@@ -9,7 +9,7 @@ services:
       immich:
         condition: service_healthy
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME
       - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
@@ -57,7 +57,7 @@ services:
     container_name: certbot
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
       - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL:-}
@@ -94,7 +94,7 @@ services:
       database:
         condition: service_healthy
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - PUID=3007
       - PGID=3007
       - UMASK=002
@@ -133,7 +133,7 @@ services:
     image: ghcr.io/immich-app/immich-machine-learning:v3.4.2
     container_name: immich-machine-learning
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - MACHINE_LEARNING_MODEL_REVISION=v2
       - MACHINE_LEARNING_MODEL_TTL=30
       - MACHINE_LEARNING_WORKERS=1
@@ -164,7 +164,7 @@ services:
     image: docker.io/valkey/valkey:9.2.2-alpine
     container_name: redis
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
     env_file:
       - /opt/docker/.env
     networks:
@@ -192,7 +192,7 @@ services:
     image: ghcr.io/immich-app/postgres:18-vectorchord1.1.1-pgvector0.8.7
     container_name: database
     environment:
-      TZ: ${TZ:-Europe/Berlin}
+      TZ: Europe/Berlin
       POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-}
       POSTGRES_USER: ${DATABASE_USERNAME:-}
       POSTGRES_DB: ${DATABASE_NAME:-}

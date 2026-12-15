@@ -12,7 +12,7 @@ services:
     cap_drop:
       - ALL
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - LOG_LEVEL=INFO
       - PANGOLIN_ENDPOINT=https://${ZTNA_ENDPOINT:-}
       - NEWT_ID=${NEWT_ID:-}

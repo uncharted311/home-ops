@@ -8,7 +8,7 @@ services:
       certbot:
         condition: service_healthy
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME
       - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
@@ -60,7 +60,7 @@ services:
     container_name: certbot
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - CERT_NAME=${SECRET_CERT_NAME:-}
       - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
@@ -102,7 +102,7 @@ services:
     cap_add:
       - NET_ADMIN
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - PUID=3006
       - PGID=3006
       - UMASK=002
@@ -149,7 +149,7 @@ services:
       - /opt/docker/qui:/config
       - /mnt/data:/data
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - PUID=3006
       - PGID=3006
     expose:
@@ -183,7 +183,7 @@ services:
       - ALL
     entrypoint: ["/bin/sh", "/scripts/render-configs.sh"]
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
     volumes:
       - ./scripts:/scripts:ro
       - ./cross-seed:/templates/cross-seed:ro
@@ -214,7 +214,7 @@ services:
     command: daemon
     user: "3006:3006"
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - PUID=3006
       - PGID=3006
       - CROSS_SEED_API_KEY=${CROSS_SEED_API_KEY:-}
@@ -260,7 +260,7 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      - TZ=${TZ:-Europe/Berlin}
+      - TZ=Europe/Berlin
       - PUID=3006
       - PGID=3006
     volumes:
