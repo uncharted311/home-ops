@@ -1,0 +1,14 @@
+---
+# GPU-Passthrough (Intel UHD 770 SR-IOV vGPU von pve-hpe -> linux-lts, xe & Limine)
+bootstrap_alpine_gpu_enabled: true
+bootstrap_alpine_gpu_cmdline: "i915.force_probe=!4690 xe.force_probe=4690"
+bootstrap_alpine_gpu_modprobe_options:
+  - "options i915 force_probe=!4690"
+  - "options xe force_probe=4690"
+
+# NFS-Konfiguration für jellyfin
+bootstrap_nfs_enabled: true
+bootstrap_nfs_mounts:
+  - src: "172.16.10.5:/mnt/hddstore/media"
+    path: "/mnt/data"
+    fstype: "nfs"

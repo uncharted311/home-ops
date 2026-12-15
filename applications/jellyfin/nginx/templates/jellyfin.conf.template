@@ -1,0 +1,38 @@
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name jellyfin.srv.${SECRET_DOMAIN};
+
+    ssl_certificate /etc/letsencrypt/live/${SECRET_CERT_NAME}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${SECRET_CERT_NAME}/privkey.pem;
+
+    include /etc/nginx/includes/default_ssl_params.conf;
+    include /etc/nginx/includes/default_reverse_proxys.conf;
+    include /etc/nginx/includes/default_header_params.conf;
+
+    access_log off;
+    error_log /dev/stderr;
+
+    location / {
+        set $upstream_backend http://jellyfin:8096;
+        proxy_pass $upstream_backend;
+        include /etc/nginx/includes/default_proxy_params.conf;
+
+        # Jellyfin Streaming & Transcoding Optimization
+        proxy_buffering off;
+        proxy_request_buffering off;
+        client_max_body_size 0;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+        proxy_set_header X-Accel-Buffering "no";
+    }
+
+    location /socket {
+        set $upstream_backend http://jellyfin:8096;
+        proxy_pass $upstream_backend;
+        include /etc/nginx/includes/default_proxy_params.conf;
+        proxy_buffering off;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+}

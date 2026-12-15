@@ -17,6 +17,16 @@
     group: root
     mode: "0644"
 
+- name: Bootstrap - Alpine GPU - Optionale Modprobe-Optionen hinterlegen
+  ansible.builtin.copy:
+    dest: /etc/modprobe.d/intel-gpu.conf
+    content: "{{ bootstrap_alpine_gpu_modprobe_options | join('\n') ~ '\n' }}"
+    owner: root
+    group: root
+    mode: "0644"
+  register: bootstrap_alpine_gpu_modprobe
+  when: (bootstrap_alpine_gpu_modprobe_options | default([])) | length > 0
+
 - name: Bootstrap - Alpine GPU - OpenRC-Dienst modules aktivieren
   ansible.builtin.service:
     name: modules
@@ -35,7 +45,7 @@
     cmd: "mkinitfs {{ bootstrap_lts_modules_dirs.files[0].path | basename }}"
   changed_when: true
   when:
-    - bootstrap_alpine_gpu_pkgs.changed | bool
+    - (bootstrap_alpine_gpu_pkgs.changed | bool) or (bootstrap_alpine_gpu_modprobe.changed | default(false) | bool)
     - (bootstrap_lts_modules_dirs.files | default([])) | length > 0
     - not ansible_check_mode
 
@@ -70,10 +80,21 @@
     - bootstrap_gpu_boot_stats.results[2].stat.exists | bool
     - "'vmlinuz-lts' not in (bootstrap_limine_slurp.content | default('') | b64decode)"
 
-- name: Bootstrap - Alpine GPU - Reboot vormerken solange noch kein LTS-Kernel aktiv ist
+- name: Bootstrap - Alpine GPU - Zusätzliche Kernel-Parameter in Limine hinterlegen
+  ansible.builtin.replace:
+    path: /boot/limine/limine.conf
+    regexp: '^(\s*cmdline:\s*.*)$'
+    replace: '\1 {{ bootstrap_alpine_gpu_cmdline | trim }}'
+  register: bootstrap_limine_cmdline_update
+  when:
+    - bootstrap_gpu_boot_stats.results[2].stat.exists | bool
+    - (bootstrap_alpine_gpu_cmdline | default('') | trim | length) > 0
+    - (bootstrap_alpine_gpu_cmdline | default('') | trim) not in (bootstrap_limine_slurp.content | default('') | b64decode)
+
+- name: Bootstrap - Alpine GPU - Reboot vormerken bei ausstehendem LTS-Kernel oder Cmdline-Update
   ansible.builtin.set_fact:
     bootstrap_reboot_required: true
-  when: not (ansible_facts['kernel'] is search('-lts$'))
+  when: (not (ansible_facts['kernel'] is search('-lts$'))) or (bootstrap_limine_cmdline_update.changed | default(false) | bool)
 
 - name: Bootstrap - Alpine GPU - Nicht mehr benötigten linux-virt Kernel entfernen
   community.general.apk:

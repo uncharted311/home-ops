@@ -221,6 +221,36 @@ services:
       start_period: 10s
     logging: *default-logging
 
+  # Automatischer Patch-Trigger (täglich 01:00 Uhr -> nutzt PatchMon Maintenance-Policies)
+  patchmon-autopatch:
+    image: alpine:3.25
+    container_name: patchmon-autopatch
+    restart: unless-stopped
+    depends_on:
+      patchmon:
+        condition: service_healthy
+    environment:
+      - TZ=${TZ:-Europe/Berlin}
+      - PATCHMON_URL=http://patchmon:3000
+      - AUTOPATCHING_USERNAME=${AUTOPATCHING_USERNAME:-}
+      - AUTOPATCHING_USERPASSWORD=${AUTOPATCHING_USERPASSWORD:-}
+      - AUTOPATCH_CRON=${AUTOPATCH_CRON:-0 1 * * *}
+    volumes:
+      - ./scripts/autopatch.sh:/autopatch.sh:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        apk add --no-cache curl jq tzdata >/dev/null
+        chmod +x /autopatch.sh 2>/dev/null || true
+        printf '%s /bin/sh /autopatch.sh >> /proc/1/fd/1 2>&1\n' "$$AUTOPATCH_CRON" > /etc/crontabs/root
+        echo "[patchmon-autopatch] Cron aktiv: $$AUTOPATCH_CRON (TZ=$$TZ)"
+        exec crond -f -l 8
+    networks:
+      - patchmon-internal
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+
 networks:
   patchmon-internal:
     driver: bridge

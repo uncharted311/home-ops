@@ -168,3 +168,15 @@
     reload: true
   loop: "{{ custom_sysctl_settings | dict2items }}"
   when: not (bootstrap_is_lxc | bool)
+
+- name: Bootstrap - Debian - Sysctl-Overrides (z.B. IP-Forwarding) auch in /etc/sysctl.conf anwenden
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_set: true
+    state: present
+    reload: true
+  loop: "{{ (sysctl_overwrite | default({})) | dict2items }}"
+  when:
+    - (sysctl_overwrite | default({})) | length > 0
+    - not (bootstrap_is_lxc | bool)
