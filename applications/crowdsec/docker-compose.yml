@@ -67,7 +67,7 @@ services:
 
   # Certbot - https://github.com/cloudflare/certbot-dns-cloudflare
   crowdsec-certbot:
-    image: certbot/dns-cloudflare:v5.11.0
+    image: certbot/dns-cloudflare:v5.12.0
     container_name: crowdsec-certbot
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     environment:
