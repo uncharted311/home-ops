@@ -6,5 +6,6 @@
 - name: Restart prometheus-node-exporter
   ansible.builtin.systemd:
     name: prometheus-node-exporter
+    daemon_reload: true
     state: restarted
   when: not ansible_check_mode

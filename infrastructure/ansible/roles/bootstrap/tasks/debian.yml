@@ -114,6 +114,29 @@
   notify: Restart prometheus-node-exporter
   when: bootstrap_node_exporter_enabled | bool
 
+- name: Bootstrap - Debian - Drop-in-Verzeichnis für Prometheus Node Exporter sicherstellen
+  ansible.builtin.file:
+    path: /etc/systemd/system/prometheus-node-exporter.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: bootstrap_node_exporter_enabled | bool
+
+- name: Bootstrap - Debian - Standard-ExecStart für Prometheus Node Exporter per Drop-in erzwingen
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/prometheus-node-exporter.service.d/10-ansible-execstart.conf
+    content: |
+      [Service]
+      EnvironmentFile=-/etc/default/prometheus-node-exporter
+      ExecStart=
+      ExecStart=/usr/bin/prometheus-node-exporter $ARGS
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart prometheus-node-exporter
+  when: bootstrap_node_exporter_enabled | bool
+
 - name: Bootstrap - Debian - QEMU Guest Agent auf Proxmox-VM installieren
   ansible.builtin.apt:
     name: qemu-guest-agent
@@ -167,6 +190,7 @@
 - name: Bootstrap - Debian - Prometheus Node Exporter aktivieren und starten
   ansible.builtin.systemd:
     name: prometheus-node-exporter
+    daemon_reload: true
     enabled: true
     state: started
   when: bootstrap_node_exporter_enabled | bool
