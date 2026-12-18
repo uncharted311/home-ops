@@ -29,17 +29,11 @@
     owner: root
     group: root
     mode: "0700"
-  register: public_firewall_script
+  notify: Reset Public Firewall DNS Cache
   no_log: true
 
-- name: Public Firewall - Debian - Cache bei Skript-/Port-Änderung zurücksetzen (bereinigt veraltete Port-Regeln)
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: absent
-  loop:
-    - /var/lib/fw_dns_cache/last_ipv4
-    - /var/lib/fw_dns_cache/last_ipv6
-  when: public_firewall_script.changed | default(false)
+- name: Public Firewall - Debian - Cache-Reset Handler sofort anwenden
+  ansible.builtin.meta: flush_handlers
 
 - name: Public Firewall - Debian - Systemd-Service ausrollen
   ansible.builtin.template:

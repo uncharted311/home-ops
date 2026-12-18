@@ -12,3 +12,11 @@
   ansible.builtin.systemd:
     name: update-iptables-management.service
     state: started
+
+- name: Reset Public Firewall DNS Cache
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /var/lib/fw_dns_cache/last_ipv4
+    - /var/lib/fw_dns_cache/last_ipv6
