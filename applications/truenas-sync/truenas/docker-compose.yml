@@ -5,7 +5,7 @@ services:
     restart: "no"
     environment:
       - TZ=Europe/Berlin
-      - VM_INGEST_PASSWORD=<VM_INGEST_PASSWORD>
+      - VM_INGEST_PASSWORD_B64=<VM_INGEST_PASSWORD_B64>
     volumes:
       - vmagent-config:/out
     entrypoint: ["/bin/sh", "-c"]
@@ -30,7 +30,7 @@ services:
                 labels:
                   host: nas
         EOF
-        printf '%s' "$$VM_INGEST_PASSWORD" > /out/vm-ingest-password
+        printf '%s' "$$VM_INGEST_PASSWORD_B64" | base64 -d > /out/vm-ingest-password
         chmod 644 /out/prometheus.yml
         chmod 600 /out/vm-ingest-password
 

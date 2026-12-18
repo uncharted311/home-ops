@@ -175,11 +175,17 @@ class TrueNASWebSocketClient:
 
 def render_compose(template_path: Path, ingest_user: str, ingest_password: str) -> str:
     content = template_path.read_text(encoding="utf-8")
-    rendered = content.replace("<VM_INGEST_USER>", ingest_user).replace(
-        "<VM_INGEST_PASSWORD>", ingest_password
+    user_escaped = ingest_user.replace("$", "$$")
+    password_b64 = base64.b64encode(ingest_password.encode("utf-8")).decode("ascii")
+    password_escaped = ingest_password.replace("$", "$$")
+    rendered = (
+        content.replace("<VM_INGEST_USER>", user_escaped)
+        .replace("<VM_INGEST_PASSWORD_B64>", password_b64)
+        .replace("<VM_INGEST_PASSWORD>", password_escaped)
     )
-    if "<VM_INGEST_USER>" in rendered or "<VM_INGEST_PASSWORD>" in rendered:
-        raise ValueError("Unreplaced placeholder left in rendered compose YAML")
+    for token in ("<VM_INGEST_USER>", "<VM_INGEST_PASSWORD_B64>", "<VM_INGEST_PASSWORD>"):
+        if token in rendered:
+            raise ValueError(f"Unreplaced placeholder {token} left in rendered compose YAML")
     return rendered
 
 
