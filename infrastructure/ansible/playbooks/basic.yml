@@ -374,6 +374,10 @@
     - name: Dynamische Management-Firewall auf Public-Hosts einrichten
       ansible.builtin.include_role:
         name: public_firewall
+        apply:
+          tags:
+            - public_firewall
+            - firewall
       when: "'public' in group_names"
       tags:
         - public_firewall
@@ -382,6 +386,11 @@
     - name: Public-Host-Metriken via lokalem vmagent (TLS Push zu vm-ingest) einrichten
       ansible.builtin.include_role:
         name: public_vmagent
+        apply:
+          tags:
+            - public_vmagent
+            - vmagent
+            - monitoring
       when: "'public' in group_names"
       tags:
         - public_vmagent
@@ -391,6 +400,10 @@
     - name: Zentrale Log-Sammlung via Vector (TLS Push zu VictoriaLogs) einrichten
       ansible.builtin.include_role:
         name: log_shipper
+        apply:
+          tags:
+            - log_shipper
+            - logging
       when: log_shipper_enabled | default(false) | bool
       tags:
         - log_shipper
@@ -399,6 +412,10 @@
     - name: Selektives Host- und Datenbank-Backup auf Debian Public-/Cloud-Hosts einrichten
       ansible.builtin.include_role:
         name: public_backup
+        apply:
+          tags:
+            - public_backup
+            - backup
       when: "'public' in group_names or (public_backup_enabled | default(false) | bool)"
       tags:
         - public_backup
