@@ -185,7 +185,7 @@ services:
       - "--notifier.url=http://alertmanager:9093/"
       - "--rule=/etc/alerts/*.yml"
       # display source of alerts in grafana
-      - "--external.url=http://grafana.srv.${SECRET_DOMAIN:-}:3000" #grafana outside container
+      - "--external.url=https://grafana.srv.${SECRET_DOMAIN:-}"
       - '--external.alert.source=explore?orgId=1&left={"datasource":"VictoriaMetrics","queries":[{"expr":{{.Expr|jsonEscape|queryEscape}},"refId":"A"}],"range":{"from":"{{ .ActiveAt.UnixMilli }}","to":"now"}}'
     expose:
       - 8880

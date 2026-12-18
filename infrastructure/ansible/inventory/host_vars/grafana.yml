@@ -1,0 +1,5 @@
+---
+komodo_periphery_stack_directories:
+  - path: "/opt/docker/grafana/data"
+    owner: "472"
+    group: "472"

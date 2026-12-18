@@ -114,6 +114,12 @@ creation_rules:
       age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
       age1ncfuj2xc7k3mmz4rryg4rgsxly6ghlzjy3g4nupmh2fjhm0h6peqjqu5p2
 
+  - path_regex: ^applications/grafana/secrets\.sops\.env$
+    input_type: dotenv
+    age: >-
+      age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
+      age1kpl5kfqkwvgfdnva2rrpez77rwdsd98remxr3yp8nv05tm68c3wqgd50zh
+
   # Fallback für alle übrigen .env-Secrets (nur Root-Key)
   - path_regex: .*[/\\]?.*(secrets\.env|sops\.env)$
     input_type: dotenv

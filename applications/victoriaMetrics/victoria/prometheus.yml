@@ -41,6 +41,9 @@ scrape_configs:
       - targets: ['172.16.10.236:9100']
         labels:
           host: jellyfin
+      - targets: ['172.16.10.244:9100']
+        labels:
+          host: grafana
       - targets: ['172.16.10.251:9100']
         labels:
           host: monitoring

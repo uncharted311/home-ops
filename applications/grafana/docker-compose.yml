@@ -1,0 +1,172 @@
+name: grafana
+services:
+
+  # Nginx Reverse Proxy - https://github.com/nginx/nginx
+  nginx:
+    image: nginx:1.31.9-alpine
+    container_name: nginx
+    depends_on:
+      certbot:
+        condition: service_healthy
+      grafana:
+        condition: service_healthy
+    environment:
+      - TZ=Europe/Berlin
+      - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME
+      - SECRET_DOMAIN=${SECRET_DOMAIN:-}
+      - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
+    volumes:
+      - /opt/docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - /opt/docker/nginx/templates:/etc/nginx/templates:ro
+      - /opt/docker/nginx/includes:/etc/nginx/includes:ro
+      - /opt/docker/certbot/certs:/etc/letsencrypt:ro
+    ports:
+      - "80:80"
+      - "443:443"
+    networks:
+      - grafana-internal
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+      - /var/run
+      - /etc/nginx/conf.d
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - CHOWN
+      - SETUID
+      - SETGID
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/healthz || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    logging: &default-logging
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Certbot - https://github.com/cloudflare/certbot-dns-cloudflare
+  certbot:
+    image: certbot/dns-cloudflare:v5.12.0
+    container_name: certbot
+    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+    environment:
+      - TZ=Europe/Berlin
+      - SECRET_DOMAIN=${SECRET_DOMAIN:-}
+      - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
+      - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL:-}
+      - SECRET_CLOUDFLARE_API_TOKEN=${SECRET_CLOUDFLARE_API_TOKEN:-}
+    volumes:
+      - /opt/docker/certbot/certs:/etc/letsencrypt
+      - /opt/docker/certbot/certbot-entrypoint.sh:/entrypoint.sh:ro
+    networks:
+      - grafana-internal
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/log/letsencrypt
+      - /var/lib/letsencrypt
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD-SHELL", "openssl x509 -checkend 604800 -noout -in /etc/letsencrypt/live/${SECRET_CERT_NAME:-${SECRET_DOMAIN:-}}/fullchain.pem || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+    logging: *default-logging
+
+  # GitOps Dashboard-Wrapper (validiert & normalisiert ./dashboards/*.json für Grafana-Provisioning)
+  grafana-dashboard-sync:
+    image: alpine:3.25
+    container_name: grafana-dashboard-sync
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - TZ=Europe/Berlin
+      - SYNC_INTERVAL_SECONDS=60
+      - VM_DATASOURCE_UID=victoriametrics
+      - VL_DATASOURCE_UID=victorialogs
+    volumes:
+      - ./dashboards:/src/dashboards:ro
+      - ./scripts/sync-dashboards.sh:/sync-dashboards.sh:ro
+      - grafana-dashboards:/out/dashboards
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        apk add --no-cache jq tzdata >/dev/null
+        exec /bin/sh /sync-dashboards.sh
+    networks:
+      - grafana-internal
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/.sync-ready && test -d /out/dashboards || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+
+  # Grafana - https://github.com/grafana/grafana
+  grafana:
+    image: grafana/grafana:13.4.0
+    container_name: grafana
+    depends_on:
+      grafana-dashboard-sync:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      - TZ=Europe/Berlin
+      - SECRET_DOMAIN=${SECRET_DOMAIN:-}
+      - GF_SERVER_ROOT_URL=https://grafana.srv.${SECRET_DOMAIN:-}
+      - GF_SERVER_DOMAIN=grafana.srv.${SECRET_DOMAIN:-}
+      - GF_SECURITY_ADMIN_USER=${GF_SECURITY_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GF_SECURITY_ADMIN_PASSWORD:-}
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_ANALYTICS_REPORTING_ENABLED=false
+      - GF_ANALYTICS_CHECK_FOR_UPDATES=false
+      - GF_INSTALL_PLUGINS=victoriametrics-logs-datasource,victoriametrics-metrics-datasource
+    volumes:
+      - /opt/docker/grafana/data:/var/lib/grafana
+      - ./provisioning:/etc/grafana/provisioning:ro
+      - grafana-dashboards:/etc/grafana/dashboards:ro
+    expose:
+      - 3000
+    networks:
+      - grafana-internal
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+networks:
+  grafana-internal:
+    driver: bridge
+
+volumes:
+  grafana-dashboards: {}
