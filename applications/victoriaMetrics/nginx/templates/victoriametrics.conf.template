@@ -1,3 +1,5 @@
+include /etc/nginx/auth/ingest_token.conf;
+
 server {
     listen 443 ssl;
     server_name victoriametrics.srv.${SECRET_DOMAIN};
@@ -14,11 +16,21 @@ server {
 
     client_max_body_size 50M;
 
-    # Ingest-Endpunkte (nur POST, separater Ingest-User fuer vm-ingest / Public-Hosts)
+    location = /_auth_ingest_token {
+        internal;
+        if ($vm_ingest_token_valid = 1) {
+            return 204;
+        }
+        return 401;
+    }
+
+    # Ingest-Endpunkte (nur POST, Basic Auth oder InfluxDB 1.8 Token fuer Node-RED)
     location ~ ^/(api/v1/write|api/v1/import(/prometheus)?|api/v2/write|write)$ {
         if ($request_method != POST) {
             return 405;
         }
+        satisfy any;
+        auth_request /_auth_ingest_token;
         auth_basic "VictoriaMetrics Ingest";
         auth_basic_user_file /etc/nginx/auth/vm_ingest.htpasswd;
 

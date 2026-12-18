@@ -95,8 +95,37 @@ write_ingest_htpasswd() {
   finalize_htpasswd "$tmp_file" "$out_file"
 }
 
+write_ingest_token_map() {
+  out_file="$1"
+  token_user="${VM_INGEST_NODERED_USER:-}"
+  token_pass="${VM_INGEST_NODERED_PASSWORD:-}"
+  tmp_file="${out_file}.tmp"
+  {
+    echo 'map $http_authorization $vm_ingest_token_valid {'
+    echo '    default 0;'
+    if [ -n "$token_user" ] && [ -n "$token_pass" ]; then
+      # Escape every byte as \xHH so PCRE/nginx never interprets $, quotes, or regex chars
+      token_regex=$(printf '%s:%s' "$token_user" "$token_pass" | awk '
+        BEGIN {
+          for (i = 1; i < 256; i++) hex[sprintf("%c", i)] = sprintf("\\x%02x", i)
+        }
+        {
+          out = ""
+          n = length($0)
+          for (i = 1; i <= n; i++) out = out hex[substr($0, i, 1)]
+          printf "%s", out
+        }
+      ')
+      printf "    '~^Token %s\\\\z' 1;\n" "$token_regex"
+    fi
+    echo '}'
+  } > "$tmp_file"
+  finalize_htpasswd "$tmp_file" "$out_file"
+}
+
 write_htpasswd /out/nginx-auth/vm_read.htpasswd "${VM_GRAFANA_USER:-}" "${VM_GRAFANA_PASSWORD:-}" "VM_GRAFANA"
 write_ingest_htpasswd /out/nginx-auth/vm_ingest.htpasswd
+write_ingest_token_map /out/nginx-auth/ingest_token.conf
 chown 101:101 /out/nginx-auth
 chmod 755 /out/nginx-auth
 

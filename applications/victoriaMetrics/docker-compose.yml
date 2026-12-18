@@ -257,7 +257,7 @@ services:
     security_opt:
       - no-new-privileges:true
     healthcheck:
-      test: ["CMD-SHELL", "test -s /out/alertmanager/alertmanager.yml && test -s /out/mktxp/mktxp.conf && test -s /out/mktxp/_mktxp.conf && test -s /out/victoria/prometheus.yml && test -e /out/nginx-auth/vm_read.htpasswd && test -e /out/nginx-auth/vm_ingest.htpasswd"]
+      test: ["CMD-SHELL", "test -s /out/alertmanager/alertmanager.yml && test -s /out/mktxp/mktxp.conf && test -s /out/mktxp/_mktxp.conf && test -s /out/victoria/prometheus.yml && test -e /out/nginx-auth/vm_read.htpasswd && test -e /out/nginx-auth/vm_ingest.htpasswd && test -s /out/nginx-auth/ingest_token.conf"]
       interval: 30s
       timeout: 5s
       retries: 5
