@@ -39,24 +39,64 @@ if ! command -v openssl >/dev/null 2>&1; then
   apk add --no-cache openssl >/dev/null
 fi
 
+append_htpasswd_entry() {
+  target_file="$1"
+  entry_user="$2"
+  entry_pass="$3"
+  [ -n "$entry_user" ] && [ -n "$entry_pass" ] || return 1
+  hash=$(printf '%s' "$entry_pass" | openssl passwd -6 -stdin)
+  printf '%s:%s\n' "$entry_user" "$hash" >> "$target_file"
+  return 0
+}
+
+finalize_htpasswd() {
+  tmp_file="$1"
+  out_file="$2"
+  mv -f "$tmp_file" "$out_file"
+  chown 101:101 "$out_file"
+  chmod 640 "$out_file"
+}
+
 write_htpasswd() {
   out_file="$1"
   user="$2"
   pass="$3"
   label="$4"
-  if [ -n "$user" ] && [ -n "$pass" ]; then
-    hash=$(printf '%s' "$pass" | openssl passwd -6 -stdin)
-    printf '%s:%s\n' "$user" "$hash" > "$out_file"
-  else
+  tmp_file="${out_file}.tmp"
+  : > "$tmp_file"
+  if ! append_htpasswd_entry "$tmp_file" "$user" "$pass"; then
     echo "WARN: ${label} Credentials fehlen – erzeuge leere htpasswd (Zugriff gesperrt)." >&2
-    : > "$out_file"
   fi
-  chown 101:101 "$out_file"
-  chmod 640 "$out_file"
+  finalize_htpasswd "$tmp_file" "$out_file"
+}
+
+write_ingest_htpasswd() {
+  out_file="$1"
+  tmp_file="${out_file}.tmp"
+  ingest_entries=0
+  : > "$tmp_file"
+
+  if append_htpasswd_entry "$tmp_file" "${VM_INGEST_USER:-}" "${VM_INGEST_PASSWORD:-}"; then
+    ingest_entries=$((ingest_entries + 1))
+  fi
+
+  for user_var in $(env | sed -n 's/^\(VM_INGEST_[A-Za-z0-9_]*_USER\)=.*/\1/p' | sort -u); do
+    pass_var="${user_var%_USER}_PASSWORD"
+    eval "entry_user=\${${user_var}:-}"
+    eval "entry_pass=\${${pass_var}:-}"
+    if append_htpasswd_entry "$tmp_file" "$entry_user" "$entry_pass"; then
+      ingest_entries=$((ingest_entries + 1))
+    fi
+  done
+
+  if [ "$ingest_entries" -eq 0 ]; then
+    echo "WARN: Keine VM_INGEST* Credentials gesetzt – erzeuge leere htpasswd (Zugriff gesperrt)." >&2
+  fi
+  finalize_htpasswd "$tmp_file" "$out_file"
 }
 
 write_htpasswd /out/nginx-auth/vm_read.htpasswd "${VM_GRAFANA_USER:-}" "${VM_GRAFANA_PASSWORD:-}" "VM_GRAFANA"
-write_htpasswd /out/nginx-auth/vm_ingest.htpasswd "${VM_INGEST_USER:-}" "${VM_INGEST_PASSWORD:-}" "VM_INGEST"
+write_ingest_htpasswd /out/nginx-auth/vm_ingest.htpasswd
 chown 101:101 /out/nginx-auth
 chmod 755 /out/nginx-auth
 

@@ -17,7 +17,8 @@ Anstelle der offiziellen `node-exporter (ix-app)` (die Port `9100` unverschlüss
    - `TRUENAS_API_KEY`
    - `VM_INGEST_USER`
    - `VM_INGEST_PASSWORD`
-3. In der Komodo-UI einen Stack **`truenas-sync`** auf Server `komodo` mit Repo-Pfad `applications/truenas-sync` (Standard Pre-/Post-Deploy) anlegen und deployen.
+3. In der Komodo-UI einen Stack **`truenas-sync`** auf Server `komodo` mit Repo-Pfad `applications/truenas-sync`, `File Paths: docker-compose.yml`, **`Webhook Enabled: ENABLED`** und **`Force Recreate: ENABLED`** anlegen und deployen.
+   *(Wichtig: `Force Recreate` sorgt dafür, dass `truenas-sync` bei Änderungen an den gemounteten Dateien `truenas/docker-compose.yml` oder `scripts/sync-truenas.py` neu gestartet wird, obwohl `applications/truenas-sync/docker-compose.yml` unverändert bleibt. Das Volume `truenas-sync-state` mit dem SHA-256-Hash bleibt dabei erhalten.)*
 
 ## Dashboards in Grafana
 

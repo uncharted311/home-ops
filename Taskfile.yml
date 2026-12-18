@@ -24,7 +24,7 @@ tasks:
   application:create-secrets:
     desc: Synchronisiert SOPS-Secrets aus den Anwendungen in die Ansible-Inventory
     cmds:
-      - wsl bash -c "wsl pwgen -s -y 39 1"
+      - wsl bash -c "pwgen -s -y 39 1"
 
   ansible:deps:
     desc: Installiert alle gepinnten Ansible Collections
