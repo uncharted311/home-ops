@@ -49,12 +49,14 @@ append_htpasswd_entry() {
   return 0
 }
 
-finalize_htpasswd() {
+finalize_auth_file() {
   tmp_file="$1"
   out_file="$2"
+  owner="$3"
+  mode="$4"
   mv -f "$tmp_file" "$out_file"
-  chown 101:101 "$out_file"
-  chmod 640 "$out_file"
+  chown "$owner" "$out_file"
+  chmod "$mode" "$out_file"
 }
 
 write_htpasswd() {
@@ -67,7 +69,7 @@ write_htpasswd() {
   if ! append_htpasswd_entry "$tmp_file" "$user" "$pass"; then
     echo "WARN: ${label} Credentials fehlen – erzeuge leere htpasswd (Zugriff gesperrt)." >&2
   fi
-  finalize_htpasswd "$tmp_file" "$out_file"
+  finalize_auth_file "$tmp_file" "$out_file" "101:101" "640"
 }
 
 write_ingest_htpasswd() {
@@ -92,7 +94,7 @@ write_ingest_htpasswd() {
   if [ "$ingest_entries" -eq 0 ]; then
     echo "WARN: Keine VM_INGEST* Credentials gesetzt – erzeuge leere htpasswd (Zugriff gesperrt)." >&2
   fi
-  finalize_htpasswd "$tmp_file" "$out_file"
+  finalize_auth_file "$tmp_file" "$out_file" "101:101" "640"
 }
 
 write_ingest_token_map() {
@@ -120,7 +122,8 @@ write_ingest_token_map() {
     fi
     echo '}'
   } > "$tmp_file"
-  finalize_htpasswd "$tmp_file" "$out_file"
+  # Nginx master (UID 0 without CAP_DAC_OVERRIDE) reads included configs at startup
+  finalize_auth_file "$tmp_file" "$out_file" "0:101" "640"
 }
 
 write_htpasswd /out/nginx-auth/vm_read.htpasswd "${VM_GRAFANA_USER:-}" "${VM_GRAFANA_PASSWORD:-}" "VM_GRAFANA"
