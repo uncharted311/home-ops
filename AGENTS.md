@@ -1,0 +1,14 @@
+# Agent Guidelines for `home-ops`
+
+## Rückfragen statt Raten (Wichtig)
+- Wenn dir der aktuelle Zustand von Konfigurationen, externen Diensten oder Repository-fremden Komponenten (z. B. Komodo-UI-Hooks, Proxmox-Host-Settings, DNS, laufende Container) nicht bekannt oder nicht mehr präsent ist: **rate nicht und erfinde nichts**, sondern frage zuerst gezielt beim User nach dem aktuellen Stand, bevor du Änderungen oder Skripte vorschlägst.
+- Lies vorhandene Repo-Dokumentation zuerst – insbesondere [komodo_deploy_hooks.md](docs/gitops/komodo_deploy_hooks.md), wenn es um Komodo `Pre-Deploy` / `Post-Deploy` geht.
+
+## Wissen & Vorgaben rechtzeitig sichern
+- Sobald neue generelle Vorgaben, Konventionen oder Architektur-Entscheidungen mit dem User festgelegt werden – und grundsätzlich rechtzeitig bevor Kontext komprimiert wird oder Informationen verloren gehen könnten –, halte generelle Regeln direkt in `AGENTS.md` und detaillierte Abläufe/Skripte unter `docs/` fest.
+
+## Repository-Standards
+- Alle Shell-, YAML-, JSON-, Compose- und Markdown-Dateien müssen **LF** (`CRLF=False`) ohne BOM verwenden.
+- Keine separaten `.env`-Dateien in `applications/*/` anlegen; `TZ=Europe/Berlin` direkt als normale Umgebungsvariable im jeweiligen Container definieren.
+- Interne Service-zu-Service-Kommunikation über Host-Grenzen hinweg (z. B. Grafana → VictoriaMetrics / VictoriaLogs) immer **TLS-verschlüsselt** über Nginx und nach Möglichkeit mit Authentifizierung einrichten; direkte unverschlüsselte Host-Ports vermeiden (`expose:` statt `ports:`).
+- Secrets niemals im Klartext ablegen – immer über `secrets.sops.env` mit passendem Host-Age-Key in `.sops.yaml` (Groß-/Kleinschreibung im `path_regex` exakt prüfen).

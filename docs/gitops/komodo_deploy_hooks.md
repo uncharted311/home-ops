@@ -1,0 +1,179 @@
+# Komodo Pre-Deploy & Post-Deploy Hooks
+
+Diese Dokumentation speichert das generische Komodo `Pre-Deploy`- und `Post-Deploy`-Setup für GitOps-Stacks unter `applications/` sowie stack-spezifische Erweiterungen (z. B. `grafana`).
+
+## Default Pre-Deploy (generisch)
+
+```sh
+APP="$(basename "$PWD")"
+REPO_APPS="$(dirname "$PWD")"
+DEFAULT_DIR="$REPO_APPS/_default"
+
+# 1. Host-Basisverzeichnis & leere Env-Dateien bei Erst-Deployment anlegen
+mkdir -p /opt/docker
+[ -f /opt/docker/.env ] || (touch /opt/docker/.env && chmod 600 /opt/docker/.env)
+
+# 2. Nginx nur einrichten, wenn im Stack verwendet
+if grep -qE 'image:[[:space:]]*.*nginx' docker-compose.yml 2>/dev/null; then
+  mkdir -p /opt/docker/nginx/includes /opt/docker/nginx/templates
+  rm -f /opt/docker/nginx/*.conf /opt/docker/nginx/includes/* /opt/docker/nginx/templates/*
+
+  # Eigene nginx.conf aus dem App-Ordner bevorzugen, sonst Fallback auf _default
+  if [ -f "./nginx/nginx.conf" ]; then
+    cp -fL "./nginx/nginx.conf" /opt/docker/nginx/nginx.conf
+  elif [ -f "$DEFAULT_DIR/nginx/nginx.conf" ]; then
+    cp -fL "$DEFAULT_DIR/nginx/nginx.conf" /opt/docker/nginx/nginx.conf
+  fi
+
+  # Includes: Zuerst _default kopieren, danach App-eigene Includes darueberkopieren
+  for inc_dir in "$DEFAULT_DIR/nginx/includes" "./nginx/includes"; do
+    if [ -d "$inc_dir" ]; then
+      for f in "$inc_dir"/*; do
+        [ -f "$f" ] && cp -fL "$f" /opt/docker/nginx/includes/
+      done
+    fi
+  done
+
+  # Zusaetzliche .conf-Dateien (ausser nginx.conf) sowie Templates aus dem App-Ordner kopieren
+  find ./nginx -maxdepth 1 -type f -name '*.conf' ! -name 'nginx.conf' -exec cp -fL {} /opt/docker/nginx/ \; 2>/dev/null || true
+  if [ -d "./nginx/templates" ]; then
+    for f in ./nginx/templates/*; do
+      [ -f "$f" ] && cp -fL "$f" /opt/docker/nginx/templates/
+    done
+  fi
+fi
+
+# 3. OpenResty (z. B. proxy) modular einrichten, wenn im Repo/Stack verwendet
+if [ -d "./openresty" ] || grep -qE 'image:[[:space:]]*.*openresty' docker-compose.yml 2>/dev/null; then
+  mkdir -p /opt/docker/openresty/includes /opt/docker/openresty/sites /opt/docker/openresty/templates /opt/docker/openresty/sites-enabled
+  rm -f /opt/docker/openresty/*.conf /opt/docker/openresty/includes/* /opt/docker/openresty/sites/* /opt/docker/openresty/templates/*
+
+  [ -f "./openresty/nginx.conf" ] && cp -fL "./openresty/nginx.conf" /opt/docker/openresty/nginx.conf
+
+  for sub in includes sites templates; do
+    if [ -d "./openresty/$sub" ]; then
+      for f in "./openresty/$sub"/*; do
+        [ -f "$f" ] && cp -fL "$f" "/opt/docker/openresty/$sub/"
+      done
+    fi
+  done
+fi
+
+# 4. Certbot separat pruefen (fuer nginx- und openresty-Stacks)
+if grep -qE 'image:[[:space:]]*.*certbot' docker-compose.yml 2>/dev/null; then
+  mkdir -p /opt/docker/certbot/certs
+  if [ -f "./certbot/certbot-entrypoint.sh" ]; then
+    cp -fL "./certbot/certbot-entrypoint.sh" /opt/docker/certbot/certbot-entrypoint.sh
+    chmod +x /opt/docker/certbot/certbot-entrypoint.sh
+  elif [ -f "$DEFAULT_DIR/certbot/certbot-entrypoint.sh" ]; then
+    cp -fL "$DEFAULT_DIR/certbot/certbot-entrypoint.sh" /opt/docker/certbot/certbot-entrypoint.sh
+    chmod +x /opt/docker/certbot/certbot-entrypoint.sh
+  fi
+fi
+
+# 5. Host-gemountete Stack-Scripts (z. B. /opt/docker/scripts bei proxy)
+if [ -d "./scripts" ] && grep -qE '/opt/docker/scripts' docker-compose.yml 2>/dev/null; then
+  mkdir -p /opt/docker/scripts
+  rm -f /opt/docker/scripts/*
+  for f in ./scripts/*; do
+    [ -f "$f" ] && cp -fL "$f" /opt/docker/scripts/
+  done
+  find /opt/docker/scripts -type f -name '*.sh' -exec chmod +x {} +
+fi
+
+# 6. CrowdSec modular synchronisieren, sofern ./crowdsec im App-Ordner vorhanden ist
+if [ -d "./crowdsec" ]; then
+  if [ -d "./crowdsec/acquis.d" ] && grep -qE '/opt/docker/crowdsec/acquis\.d' docker-compose.yml 2>/dev/null; then
+    mkdir -p /opt/docker/crowdsec/acquis.d
+    rm -f /opt/docker/crowdsec/acquis.d/*.conf /opt/docker/crowdsec/acquis.d/*.yml /opt/docker/crowdsec/acquis.d/*.yaml
+    for f in ./crowdsec/acquis.d/*; do
+      [ -f "$f" ] && cp -fL "$f" /opt/docker/crowdsec/acquis.d/
+    done
+  fi
+
+  if [ -d "./crowdsec/scripts" ] && grep -qE '/opt/docker/crowdsec/scripts' docker-compose.yml 2>/dev/null; then
+    mkdir -p /opt/docker/crowdsec/scripts
+    rm -f /opt/docker/crowdsec/scripts/*
+    for f in ./crowdsec/scripts/*; do
+      [ -f "$f" ] && cp -fL "$f" /opt/docker/crowdsec/scripts/
+    done
+    find /opt/docker/crowdsec/scripts -type f -name '*.sh' -exec chmod +x {} +
+  fi
+
+  if grep -qE '/opt/docker/crowdsec/config' docker-compose.yml 2>/dev/null; then
+    mkdir -p /opt/docker/crowdsec/config
+    for cs_dir in ./crowdsec/*; do
+      [ -d "$cs_dir" ] || continue
+      cs_name="$(basename "$cs_dir")"
+      [ "$cs_name" = "scripts" ] && continue
+      if [ "$cs_name" = "acquis.d" ] && grep -qE '/opt/docker/crowdsec/acquis\.d' docker-compose.yml 2>/dev/null; then
+        continue
+      fi
+      mkdir -p "/opt/docker/crowdsec/config/$cs_name"
+      cp -rfL "$cs_dir/." "/opt/docker/crowdsec/config/$cs_name/"
+    done
+  elif [ -d "./crowdsec/acquis.d" ] && ! grep -qE '/opt/docker/crowdsec/acquis\.d' docker-compose.yml 2>/dev/null; then
+    mkdir -p /opt/docker/crowdsec/acquis.d
+    rm -f /opt/docker/crowdsec/acquis.d/*.conf /opt/docker/crowdsec/acquis.d/*.yml /opt/docker/crowdsec/acquis.d/*.yaml
+    for f in ./crowdsec/acquis.d/*; do
+      [ -f "$f" ] && cp -fL "$f" /opt/docker/crowdsec/acquis.d/
+    done
+  fi
+fi
+
+# 7. Grafana-Datenverzeichnis-Rechte sicherstellen (UID/GID 472), falls im Compose genutzt
+if grep -qE '/opt/docker/grafana/data' docker-compose.yml 2>/dev/null; then
+  if [ ! -d /opt/docker/grafana/data ]; then
+    mkdir -p /opt/docker/grafana/data
+    chown 472:472 /opt/docker/grafana/data
+  elif [ "$(stat -c '%u:%g' /opt/docker/grafana/data 2>/dev/null)" != "472:472" ]; then
+    chown -R 472:472 /opt/docker/grafana/data
+  fi
+fi
+```
+
+## Default Post-Deploy (generisch + Grafana)
+
+```sh
+# Nginx nur neu laden, wenn der Container läuft und sich Configs geändert haben
+if [ -d /opt/docker/nginx ] && docker ps --format '{{.Names}}' | grep -qx 'nginx'; then
+  NGINX_HASH=$(find /opt/docker/nginx -maxdepth 2 -type f 2>/dev/null | sort | xargs md5sum | md5sum | cut -d' ' -f1)
+  if [ "$NGINX_HASH" != "$(cat /tmp/nginx_total.md5 2>/dev/null)" ]; then
+    docker exec nginx nginx -t >/dev/null 2>&1 && docker exec nginx nginx -s reload && echo "$NGINX_HASH" > /tmp/nginx_total.md5
+  fi
+fi
+
+# CrowdSec nur neu starten, wenn der Container läuft und sich acquis-Dateien geändert haben
+if [ -d /opt/docker/crowdsec/acquis.d ] && docker ps --format '{{.Names}}' | grep -qx 'crowdsec'; then
+  CROWDSEC_HASH=$(find /opt/docker/crowdsec/acquis.d -maxdepth 2 -name "*.conf" -type f 2>/dev/null | sort | xargs md5sum | md5sum | cut -d' ' -f1)
+  if [ "$CROWDSEC_HASH" != "$(cat /tmp/crowdsec_acquis_total.md5 2>/dev/null)" ]; then
+    docker restart crowdsec >/dev/null 2>&1 && echo "$CROWDSEC_HASH" > /tmp/crowdsec_acquis_total.md5
+  fi
+fi
+
+# Grafana Dashboard-Sync nur neu starten, wenn Container läuft und sich Dashboards/Wrapper geändert haben
+if docker ps --format '{{.Names}}' | grep -qx 'grafana-dashboard-sync'; then
+  SYNC_FILES=$(find ./scripts ./dashboards -type f 2>/dev/null | sort)
+  if [ -n "$SYNC_FILES" ]; then
+    GRAFANA_SYNC_HASH=$(printf '%s\n' "$SYNC_FILES" | xargs md5sum | md5sum | cut -d' ' -f1)
+    if [ "$GRAFANA_SYNC_HASH" != "$(cat /tmp/grafana_sync_total.md5 2>/dev/null)" ]; then
+      docker restart grafana-dashboard-sync >/dev/null 2>&1 && echo "$GRAFANA_SYNC_HASH" > /tmp/grafana_sync_total.md5
+    fi
+  fi
+fi
+
+# Grafana nur neu starten, wenn Container läuft und sich Provisioning (Datasources/Dashboards-Provider) geändert hat
+if [ -d ./provisioning ] && docker ps --format '{{.Names}}' | grep -qx 'grafana'; then
+  PROV_FILES=$(find ./provisioning -type f 2>/dev/null | sort)
+  if [ -n "$PROV_FILES" ]; then
+    GRAFANA_PROV_HASH=$(printf '%s\n' "$PROV_FILES" | xargs md5sum | md5sum | cut -d' ' -f1)
+    if [ "$GRAFANA_PROV_HASH" != "$(cat /tmp/grafana_prov_total.md5 2>/dev/null)" ]; then
+      docker restart grafana >/dev/null 2>&1 && echo "$GRAFANA_PROV_HASH" > /tmp/grafana_prov_total.md5
+    fi
+  fi
+fi
+```
+
+## Hinweise
+- Bei Änderungen an `/opt/docker/nginx/templates/*.template` reicht für den Template-Inhalt `nginx -s reload` nur für bereits gerenderte `/etc/nginx/conf.d/*.conf` – neue oder geänderte `.template`-Dateien werden vom offiziellen Nginx-Entrypoint erst bei einem `docker restart nginx` neu mit `envsubst` gerendert.
+- Für `grafana` sind `./dashboards`, `./scripts/sync-dashboards.sh` und `./provisioning` bereits als relative `./`-Mounts in `applications/grafana/docker-compose.yml` eingebunden und brauchen keinen Kopier-Schritt nach `/opt/docker/`.
