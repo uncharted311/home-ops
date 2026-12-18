@@ -24,11 +24,22 @@ services:
               - targets: ['127.0.0.1:9100']
                 labels:
                   host: nas
+            relabel_configs:
+              - target_label: instance
+                replacement: 'nas.srv.seifert.dev:9100'
+            metric_relabel_configs:
+              - source_labels: [__name__]
+                regex: 'node_uname_info'
+                target_label: nodename
+                replacement: 'nas.srv.seifert.dev'
           - job_name: 'smartctl'
             static_configs:
               - targets: ['127.0.0.1:9633']
                 labels:
                   host: nas
+            relabel_configs:
+              - target_label: instance
+                replacement: 'nas.srv.seifert.dev:9633'
         EOF
         printf '%s' "$$VM_INGEST_PASSWORD_B64" | base64 -d > /out/vm-ingest-password
         chmod 644 /out/prometheus.yml

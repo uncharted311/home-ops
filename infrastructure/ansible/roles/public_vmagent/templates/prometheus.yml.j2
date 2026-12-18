@@ -11,3 +11,11 @@ scrape_configs:
       - targets: ['{{ public_vmagent_node_exporter_target }}']
         labels:
           host: {{ inventory_hostname }}
+    relabel_configs:
+      - target_label: instance
+        replacement: '{{ public_vmagent_host_fqdn }}:9100'
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'node_uname_info'
+        target_label: nodename
+        replacement: '{{ public_vmagent_host_fqdn }}'

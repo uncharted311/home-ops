@@ -1,6 +1,7 @@
 ---
 # Dynamische Public IP -> Authentifizierung in Periphery über TLS + core_public_keys
 komodo_allowed_ips: []
+bootstrap_hostname_domain: "seifert.dev"
 
 # Firewall DynDNS Management-Zugriff (nur Public-Hosts; 9100 entfällt dank lokalem vmagent-Push)
 fw_mgmt_ipv4_fqdn: "ipv4.seifert.dev"

@@ -22,17 +22,23 @@
   tags:
     - always
 
+- name: Bootstrap - Ziel-FQDN für System-Hostname ermitteln
+  ansible.builtin.set_fact:
+    bootstrap_target_fqdn: >-
+      {{
+        (ansible_facts['fqdn'] | trim)
+        if ('.' in (ansible_facts['fqdn'] | default('') | trim) and (ansible_facts['fqdn'] | default('') | trim) != 'localhost.localdomain')
+        else ((inventory_hostname ~ '.' ~ bootstrap_hostname_domain) if ((bootstrap_hostname_domain | default('') | length) > 0 and '.' not in inventory_hostname) else '')
+      }}
+  tags:
+    - hostname
+
 - name: Bootstrap - System-Hostname automatisch auf ermittelten FQDN angleichen
   when:
-    - (ansible_facts['fqdn'] | default('') | trim) is search('\.')
-    - (ansible_facts['fqdn'] | default('') | trim) != 'localhost.localdomain'
+    - (bootstrap_target_fqdn | default('') | length) > 0
   tags:
     - hostname
   block:
-    - name: Bootstrap - Ziel-FQDN für System-Hostname setzen
-      ansible.builtin.set_fact:
-        bootstrap_target_fqdn: "{{ ansible_facts['fqdn'] | trim }}"
-
     - name: Bootstrap - System-Hostname (FQDN) in /etc/hostname schreiben
       ansible.builtin.copy:
         content: "{{ bootstrap_target_fqdn }}\n"
