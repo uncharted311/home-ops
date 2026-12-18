@@ -6,6 +6,7 @@ command="/usr/local/bin/vector"
 command_args="--config /etc/vector/vector.yaml"
 command_background="yes"
 pidfile="/run/${RC_SVCNAME}.pid"
+retry="TERM/15/KILL/5"
 output_log="/var/log/vector.log"
 error_log="/var/log/vector.err"
 
