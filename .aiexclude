@@ -1,4 +1,3 @@
-$ignoreContent = @'
 # Unverschlüsselte Umgebungsdateien (Beispiele & Jinja2-Templates bleiben erlaubt)
 **/.env
 **/.env.*
@@ -6,11 +5,14 @@ $ignoreContent = @'
 !**/.env.template
 !**/*.env.j2
 
-# SOPS-Konfiguration und verschlüsselte Dateien
+# SOPS-Konfiguration, verschlüsselte Secrets und temporäre entschlüsselte SOPS-Dateien
 **/.sops.yaml
 **/.sops.yml
 **/*.sops.*
+**/.decrypted~*
+**/*.decrypted~*
 **/secrets.*
+**/*secrets*
 !**/*.example.*
 
 # Private Schlüssel, Zertifikate und Token-Dateien
@@ -37,6 +39,3 @@ $ignoreContent = @'
 .venv/
 __pycache__/
 .terraform/
-'@
-
-Set-Content -Path .aiexclude -Value $ignoreContent -Encoding utf8

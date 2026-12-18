@@ -9,6 +9,8 @@
     /* Dateizuordnungen */
     "files.associations": {
         "*.sops.env": "dotenv",
+        ".decrypted~*.env": "dotenv",
+        "*.decrypted~*.env": "dotenv",
         "*.sops.yml": "yaml",
         "*.sops.yaml": "yaml",
         "*.conf.template": "nginx",
@@ -25,10 +27,17 @@
         "editor.formatOnSave": false
     },
 
-    /* Sprachspezifische Einstellungen: Dotenv (Secrets) */
+    /* Sprachspezifische Einstellungen: Dotenv (Secrets, ohne KI-Autocomplete) */
     "[dotenv]": {
         "files.encoding": "utf8",
-        "editor.formatOnSave": false
+        "editor.formatOnSave": false,
+        "editor.inlineSuggest.enabled": false,
+        "editor.quickSuggestions": false
+    },
+    "github.copilot.enable": {
+        "*": true,
+        "dotenv": false,
+        "plaintext": false
     },
 
     /* Sprachspezifische Einstellungen: Nginx (Templates) */
@@ -52,8 +61,10 @@
   },
   "search.exclude": {
     "**/.venv": true,
-    "**/__pycache__": true
-  }
+    "**/__pycache__": true,
+    "**/.decrypted~*": true,
+    "**/*secrets*": true
+  },
 
 
     /* Linter-Integration */
