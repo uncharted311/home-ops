@@ -7,6 +7,9 @@
 ## Wissen & Vorgaben rechtzeitig sichern
 - Sobald neue generelle Vorgaben, Konventionen oder Architektur-Entscheidungen mit dem User festgelegt werden – und grundsätzlich rechtzeitig bevor Kontext komprimiert wird oder Informationen verloren gehen könnten –, halte generelle Regeln direkt in `AGENTS.md` und detaillierte Abläufe/Skripte unter `docs/` fest.
 
+## Abschluss & Git-Commits
+- Sende am Ende jeder Antwort zu Änderungen am Repository eine sinnvolle Commit-Message für alle noch nicht übertragenen Änderungen im Repo.
+
 ## Repository-Standards
 - Alle Shell-, YAML-, JSON-, Compose- und Markdown-Dateien müssen **LF** (`CRLF=False`) ohne BOM verwenden.
 - Keine separaten `.env`-Dateien in `applications/*/` anlegen; `TZ=Europe/Berlin` direkt als normale Umgebungsvariable im jeweiligen Container definieren.
