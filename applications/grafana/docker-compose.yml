@@ -96,6 +96,7 @@ services:
     environment:
       - TZ=Europe/Berlin
       - SYNC_INTERVAL_SECONDS=60
+      - REMOTE_REFRESH_SECONDS=86400
       - VM_DATASOURCE_UID=victoriametrics
       - VL_DATASOURCE_UID=victorialogs
     volumes:
@@ -105,7 +106,7 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
-        apk add --no-cache jq tzdata >/dev/null
+        apk add --no-cache curl jq tzdata ca-certificates >/dev/null
         exec /bin/sh /sync-dashboards.sh
     networks:
       - grafana-internal
