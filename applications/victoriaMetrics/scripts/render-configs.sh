@@ -33,7 +33,7 @@ replace_token() {
   ' "$in_file" "$@" > "$out_file"
 }
 
-mkdir -p /out/alertmanager /out/mktxp /out/nginx-auth
+mkdir -p /out/alertmanager /out/mktxp /out/nginx-auth /out/victoria
 
 if ! command -v openssl >/dev/null 2>&1; then
   apk add --no-cache openssl >/dev/null
@@ -105,6 +105,40 @@ chown -R 1000:1000 /out/mktxp
 chmod 755 /out/mktxp
 chmod 644 /out/mktxp/_mktxp.conf
 chmod 600 /out/mktxp/mktxp.conf
+
+cp /templates/prometheus.yml.template /out/victoria/prometheus.yml
+PIKVM_TARGET="${PIKVM_HOST:-}"
+if [ -z "$PIKVM_TARGET" ] && [ -n "${SECRET_DOMAIN:-}" ]; then
+  PIKVM_TARGET="pikvm.mgmt.${SECRET_DOMAIN}"
+fi
+PIKVM_TARGET="${PIKVM_TARGET:-pikvm.mgmt.seifert.dev}"
+PIKVM_INSECURE="${PIKVM_TLS_INSECURE_SKIP_VERIFY:-true}"
+
+if [ -n "${PIKVM_USER:-}" ] && [ -n "${PIKVM_PASSWORD:-}" ]; then
+  printf '%s' "$PIKVM_PASSWORD" > /out/victoria/pikvm.pass
+  chmod 600 /out/victoria/pikvm.pass
+  PIKVM_USER_ESC=$(printf '%s' "$PIKVM_USER" | sed "s/'/''/g")
+  cat << EOF >> /out/victoria/prometheus.yml
+
+  # PiKVM Prometheus-Metriken (/api/export/prometheus/metrics)
+  - job_name: 'pikvm'
+    metrics_path: /api/export/prometheus/metrics
+    scheme: https
+    basic_auth:
+      username: '${PIKVM_USER_ESC}'
+      password_file: /etc/prometheus/pikvm.pass
+    tls_config:
+      insecure_skip_verify: ${PIKVM_INSECURE}
+    static_configs:
+      - targets: ['${PIKVM_TARGET}']
+        labels:
+          host: pikvm
+EOF
+else
+  rm -f /out/victoria/pikvm.pass
+fi
+chmod 755 /out/victoria
+chmod 644 /out/victoria/prometheus.yml
 
 stop_handler() {
   if [ -n "${sleep_pid:-}" ]; then

@@ -102,6 +102,18 @@
     state: present
   when: bootstrap_node_exporter_enabled | bool
 
+- name: Bootstrap - Debian - Prometheus Node Exporter Listen-Adresse konfigurieren (auf Public-Hosts nur localhost)
+  ansible.builtin.lineinfile:
+    path: /etc/default/prometheus-node-exporter
+    regexp: '^ARGS='
+    line: 'ARGS="--web.listen-address={{ bootstrap_node_exporter_listen_address }}"'
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart prometheus-node-exporter
+  when: bootstrap_node_exporter_enabled | bool
+
 - name: Bootstrap - Debian - QEMU Guest Agent auf Proxmox-VM installieren
   ansible.builtin.apt:
     name: qemu-guest-agent

@@ -379,6 +379,15 @@
         - public_firewall
         - firewall
 
+    - name: Public-Host-Metriken via lokalem vmagent (TLS Push zu vm-ingest) einrichten
+      ansible.builtin.include_role:
+        name: public_vmagent
+      when: "'public' in group_names"
+      tags:
+        - public_vmagent
+        - vmagent
+        - monitoring
+
     - name: Selektives Host- und Datenbank-Backup auf Debian Public-/Cloud-Hosts einrichten
       ansible.builtin.include_role:
         name: public_backup

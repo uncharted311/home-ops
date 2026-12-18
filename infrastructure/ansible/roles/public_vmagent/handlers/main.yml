@@ -1,0 +1,14 @@
+---
+- name: Reload Systemd Daemon
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: not ansible_check_mode
+
+- name: Restart vmagent
+  ansible.builtin.systemd:
+    name: vmagent
+    state: restarted
+  when:
+    - not ansible_check_mode
+    - (public_vmagent_remote_write_username | default('') | length) > 0
+    - (public_vmagent_remote_write_password | default('') | length) > 0

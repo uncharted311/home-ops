@@ -1,0 +1,25 @@
+[Unit]
+Description=VictoriaMetrics vmagent (Public Host TLS Push)
+After=network-online.target prometheus-node-exporter.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/vmagent \
+  -promscrape.config=/etc/vmagent/prometheus.yml \
+  -remoteWrite.url={{ public_vmagent_remote_write_url }} \
+  -remoteWrite.basicAuth.username={{ public_vmagent_remote_write_username }} \
+  -remoteWrite.basicAuth.passwordFile=/etc/vmagent/vm-ingest-password \
+  -remoteWrite.tmpDataPath=/var/lib/vmagent \
+  -httpListenAddr=127.0.0.1:8429 \
+  -memory.allowedPercent=10
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/vmagent
+
+[Install]
+WantedBy=multi-user.target

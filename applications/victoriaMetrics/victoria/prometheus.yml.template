@@ -20,9 +20,13 @@ scrape_configs:
     static_configs:
       - targets: ['alertmanager:9093']
 
-  # Linux-Hosts (prometheus-node-exporter aus Ansible Bootstrap)
+  # On-Prem Linux-Hosts (prometheus-node-exporter aus Ansible Bootstrap)
+  # Public-Hosts pushen ihre Metriken per vmagent TLS-verschlüsselt über vm-ingest.
   - job_name: 'node_exporter'
     static_configs:
+      - targets: ['172.16.10.6:9100']
+        labels:
+          host: paperless
       - targets: ['172.16.10.7:9100']
         labels:
           host: cloud
@@ -35,6 +39,15 @@ scrape_configs:
       - targets: ['172.16.10.20:9100']
         labels:
           host: komodo
+      - targets: ['172.16.10.230:9100']
+        labels:
+          host: arr-core
+      - targets: ['172.16.10.231:9100']
+        labels:
+          host: arr-usenet
+      - targets: ['172.16.10.232:9100']
+        labels:
+          host: arr-torrent
       - targets: ['172.16.10.235:9100']
         labels:
           host: emby
@@ -46,7 +59,7 @@ scrape_configs:
           host: grafana
       - targets: ['172.16.10.251:9100']
         labels:
-          host: monitoring
+          host: victoriaMetrics
       - targets: ['172.16.10.252:9100']
         labels:
           host: auth

@@ -1,0 +1,8 @@
+---
+public_vmagent_enabled: false
+public_vmagent_version: "{{ vmagent_version | default('v1.158.0') }}"
+public_vmagent_remote_write_url: "https://vm-ingest.seifert.dev/api/v1/write"
+public_vmagent_remote_write_username: "{{ vm_ingest_user | default('') }}"
+public_vmagent_remote_write_password: "{{ vm_ingest_password | default('') }}"
+public_vmagent_scrape_interval: "30s"
+public_vmagent_node_exporter_target: "127.0.0.1:9100"

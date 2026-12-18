@@ -2,3 +2,9 @@
 - name: Update Debian APT cache
   ansible.builtin.apt:
     update_cache: true
+
+- name: Restart prometheus-node-exporter
+  ansible.builtin.systemd:
+    name: prometheus-node-exporter
+    state: restarted
+  when: not ansible_check_mode

@@ -2,6 +2,7 @@
 bootstrap_proxmox_guest: "{{ proxmox_guest | default(false) }}"
 bootstrap_is_lxc: "{{ (proxmox_type | default('') | string | lower) == 'lxc' or (ansible_facts['virtualization_type'] | default('') | string | lower) == 'lxc' }}"
 bootstrap_node_exporter_enabled: "{{ not (bootstrap_is_lxc | bool) }}"
+bootstrap_node_exporter_listen_address: "{{ '127.0.0.1:9100' if ('public' in group_names) else ':9100' }}"
 bootstrap_hardware_watchdog_enabled: true
 bootstrap_alpine_gpu_enabled: false
 bootstrap_alpine_gpu_cmdline: ""

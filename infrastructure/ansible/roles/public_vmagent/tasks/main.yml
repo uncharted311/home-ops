@@ -1,0 +1,137 @@
+---
+- name: Public vmagent - Debian-Unterstützung prüfen
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == "Debian"
+    fail_msg: "Die Rolle public_vmagent unterstützt aktuell nur Debian/Ubuntu (systemd)."
+  when: public_vmagent_enabled | bool
+
+- name: Public vmagent - Abhängigkeiten installieren (tar, ca-certificates)
+  ansible.builtin.apt:
+    name:
+      - tar
+      - ca-certificates
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when: public_vmagent_enabled | bool
+
+- name: Public vmagent - Installierte Version prüfen
+  ansible.builtin.command:
+    cmd: /usr/local/bin/vmagent --version
+  register: public_vmagent_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: public_vmagent_enabled | bool
+
+- name: Public vmagent - Architektur bestimmen (amd64 / arm64)
+  ansible.builtin.set_fact:
+    public_vmagent_arch: "{{ 'arm64' if ansible_facts['architecture'] == 'aarch64' else 'amd64' }}"
+  when: public_vmagent_enabled | bool
+
+- name: Public vmagent - Binary in gepinnter Version installieren
+  when:
+    - public_vmagent_enabled | bool
+    - public_vmagent_version not in (public_vmagent_installed.stdout | default(''))
+    - not ansible_check_mode
+  block:
+    - name: Public vmagent - vmutils-Archiv herunterladen
+      ansible.builtin.get_url:
+        url: "https://github.com/VictoriaMetrics/VictoriaMetrics/releases/download/{{ public_vmagent_version }}/vmutils-linux-{{ public_vmagent_arch }}-{{ public_vmagent_version }}.tar.gz"
+        dest: /tmp/vmutils.tar.gz
+        mode: "0644"
+
+    - name: Public vmagent - vmagent-prod entpacken
+      ansible.builtin.unarchive:
+        src: /tmp/vmutils.tar.gz
+        dest: /tmp
+        remote_src: true
+        include:
+          - vmagent-prod
+
+    - name: Public vmagent - Binary nach /usr/local/bin/vmagent installieren
+      ansible.builtin.copy:
+        src: /tmp/vmagent-prod
+        dest: /usr/local/bin/vmagent
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0755"
+      notify: Restart vmagent
+
+    - name: Public vmagent - Temporäre Installationsdateien bereinigen
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /tmp/vmutils.tar.gz
+        - /tmp/vmagent-prod
+
+- name: Public vmagent - Konfigurations- und Buffer-Verzeichnisse anlegen
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  loop:
+    - /etc/vmagent
+    - /var/lib/vmagent
+  when: public_vmagent_enabled | bool
+
+- name: Public vmagent - Scrape-Konfiguration ausrollen
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: /etc/vmagent/prometheus.yml
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart vmagent
+  when: public_vmagent_enabled | bool
+
+- name: Public vmagent - Remote-Write Passwort-Datei schreiben
+  ansible.builtin.copy:
+    dest: /etc/vmagent/vm-ingest-password
+    content: "{{ public_vmagent_remote_write_password }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  notify: Restart vmagent
+  when:
+    - public_vmagent_enabled | bool
+    - (public_vmagent_remote_write_password | default('') | length) > 0
+
+- name: Public vmagent - Systemd-Service ausrollen
+  ansible.builtin.template:
+    src: vmagent.service.j2
+    dest: /etc/systemd/system/vmagent.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload Systemd Daemon
+    - Restart vmagent
+  when: public_vmagent_enabled | bool
+
+- name: Public vmagent - Hinweis falls Ingest-Credentials in public.sops.yml fehlen
+  ansible.builtin.debug:
+    msg: >-
+      HINWEIS: vmagent auf '{{ inventory_hostname }}' wurde installiert, aber noch nicht gestartet,
+      da 'vm_ingest_user' oder 'vm_ingest_password' in group_vars/public.sops.yml fehlt.
+  when:
+    - public_vmagent_enabled | bool
+    - (public_vmagent_remote_write_username | default('') | length) == 0 or (public_vmagent_remote_write_password | default('') | length) == 0
+
+- name: Public vmagent - Dienst aktivieren und starten
+  ansible.builtin.systemd:
+    name: vmagent
+    daemon_reload: true
+    enabled: true
+    state: started
+  when:
+    - public_vmagent_enabled | bool
+    - (public_vmagent_remote_write_username | default('') | length) > 0
+    - (public_vmagent_remote_write_password | default('') | length) > 0
+    - not ansible_check_mode

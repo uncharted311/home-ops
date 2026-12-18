@@ -103,12 +103,16 @@ services:
     environment:
       - TZ=Europe/Berlin
     depends_on:
-      - "victoriametrics"
+      victoriametrics:
+        condition: service_started
+      monitoring-config-generator:
+        condition: service_healthy
     volumes:
       - /opt/docker/victoria/vmagentdata:/vmagentdata
-      - ./victoria:/etc/prometheus:ro
+      - victoria-config:/etc/prometheus:ro
     command:
       - "--promscrape.config=/etc/prometheus/prometheus.yml"
+      - "--promscrape.configCheckInterval=30s"
       - "--remoteWrite.url=http://victoriametrics:8428/api/v1/write"
     expose:
       - 8429
@@ -227,20 +231,27 @@ services:
       - VM_GRAFANA_PASSWORD=${VM_GRAFANA_PASSWORD:-}
       - VM_INGEST_USER=${VM_INGEST_USER:-}
       - VM_INGEST_PASSWORD=${VM_INGEST_PASSWORD:-}
+      - SECRET_DOMAIN=${SECRET_DOMAIN:-}
+      - PIKVM_HOST=${PIKVM_HOST:-}
+      - PIKVM_USER=${PIKVM_USER:-}
+      - PIKVM_PASSWORD=${PIKVM_PASSWORD:-}
+      - PIKVM_TLS_INSECURE_SKIP_VERIFY=${PIKVM_TLS_INSECURE_SKIP_VERIFY:-true}
     volumes:
       - ./scripts/render-configs.sh:/render-configs.sh:ro
       - ./alertmanager/alertmanager.yml.template:/templates/alertmanager.yml.template:ro
       - ./mktxp/mktxp.conf.template:/templates/mktxp.conf.template:ro
       - ./mktxp/_mktxp.conf:/templates/_mktxp.conf:ro
+      - ./victoria/prometheus.yml.template:/templates/prometheus.yml.template:ro
       - alertmanager-config:/out/alertmanager
       - mktxp-config:/out/mktxp
       - nginx-auth:/out/nginx-auth
+      - victoria-config:/out/victoria
     networks:
       - localhost
     security_opt:
       - no-new-privileges:true
     healthcheck:
-      test: ["CMD-SHELL", "test -s /out/alertmanager/alertmanager.yml && test -s /out/mktxp/mktxp.conf && test -s /out/mktxp/_mktxp.conf && test -e /out/nginx-auth/vm_read.htpasswd && test -e /out/nginx-auth/vm_ingest.htpasswd"]
+      test: ["CMD-SHELL", "test -s /out/alertmanager/alertmanager.yml && test -s /out/mktxp/mktxp.conf && test -s /out/mktxp/_mktxp.conf && test -s /out/victoria/prometheus.yml && test -e /out/nginx-auth/vm_read.htpasswd && test -e /out/nginx-auth/vm_ingest.htpasswd"]
       interval: 30s
       timeout: 5s
       retries: 5
@@ -432,3 +443,4 @@ volumes:
   alertmanager-config: {}
   mktxp-config: {}
   nginx-auth: {}
+  victoria-config: {}

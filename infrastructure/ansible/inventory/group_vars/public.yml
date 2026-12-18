@@ -2,15 +2,18 @@
 # Dynamische Public IP -> Authentifizierung in Periphery über TLS + core_public_keys
 komodo_allowed_ips: []
 
-# Firewall DynDNS Management-Zugriff (nur Public-Hosts)
+# Firewall DynDNS Management-Zugriff (nur Public-Hosts; 9100 entfällt dank lokalem vmagent-Push)
 fw_mgmt_ipv4_fqdn: "ipv4.seifert.dev"
 fw_mgmt_ipv6_fqdn: "ipv6.seifert.dev"
 fw_mgmt_ports:
-  - 9100
   - 8120
 fw_mgmt_comment: "DYN_MGMT_ACCESS"
 fw_mgmt_old_comment: "DYN_NODE_EXPORTER"
 fw_mgmt_timer_interval: "2min"
+
+# Public vmagent -> TLS Remote-Write zu vm-ingest (statt offenem :9100 Scrape)
+public_vmagent_enabled: true
+public_vmagent_remote_write_url: "https://vm-ingest.seifert.dev/api/v1/write"
 
 # Selektives Host- & Datenbank-Backup (nur Public-/Cloud-Hosts, Ziel /var/opt/backup)
 public_backup_enabled: true

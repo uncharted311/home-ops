@@ -1,7 +1,14 @@
 fw_mgmt_discord_webhook: ENC[AES256_GCM,data:S3PLnlomCZaALiv3Ev+CwgzJyoELLNQ2ssgfr6fmMvO1HNbOHx46vQQwTCJevREQQTRNPPUQpuJspFD+ooDSr6Gg3eCuFB8gjarkp68oCzkYmbAW5NIklDs2CrqDuccyYGDaVQrlGhUIi+wJv0a9MiHTVIzfjFnjkw==,iv:IzFHCybnjbZBzr+tMygzoqZ/AFBRb8XFB69fCUKmSJg=,tag:kZ3g7KZ2OJ6NpCZHB/p7Cg==,type:str]
+vm_ingest_user: ENC[AES256_GCM,data:0F1PA5rpsLqH,iv:Ip91JU5HVp1Mc6p5f0OWrmYw5tp8mmWmH1dIfl13xys=,tag:0v0KUcbH6O5OPb0kwhht2A==,type:str]
+vm_ingest_password: ENC[AES256_GCM,data:OUK6NkinIQmdniGmzDHwprAgmp22h1IVmn9c+Aw/9G6oNE+6o2bY,iv:FC3adwiOtk/W8h2wO1KHOPjvfUob1MhAq8rMS5AWvJ8=,tag:ymIs/XQ1czWQBL0QWFf22w==,type:str]
 sops:
+    kms: []
+    gcp_kms: []
+    azure_kv: []
+    hc_vault: []
     age:
-        - enc: |
+        - recipient: age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us
+          enc: |
             -----BEGIN AGE ENCRYPTED FILE-----
             YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSA3eWFJYWFIV1EzOCs1NkRN
             cE5nR3pOckJiTVBaWDRSdmdhSS8yZ3ZKRURzCnJKTm40ZGJGbC9KUFR1eXlIbUNk
@@ -9,8 +16,8 @@ sops:
             bkY0VUc3RUJQUWtPQWZLOTNibERnbzgKSI4H4Gj+bMtej1DQZqhoVK92jEthpwhH
             ImVclQJFyVlgkoyIJr4Dk0qLMe2Cr39MCyLVD++aH+FXhg8cWSnUqw==
             -----END AGE ENCRYPTED FILE-----
-          recipient: age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us
-    lastmodified: "2026-11-24T13:13:06Z"
-    mac: ENC[AES256_GCM,data:1hvb4pGps8jTvCXdqvPYOhaGgdA2vB1boRJvEcBdmO7vmMkImfGh7KnO5QmVvUmS2OZTbbOCdt8m5Ahd1UxGz/arP1f5jgjVQG2IhJotM73My+//nMYvUV+4cwjLIn7bCeYEIniwruRs6RoH3jwks6NCuhKsME3ElxW97NqrPjQ=,iv:g45zSlPio1A0YJMwcshfHkLKsOzH0sH1PObhSPNUxMs=,tag:DxBNIiD/q5RMhI+cGjgmqA==,type:str]
+    lastmodified: "2026-12-18T20:35:45Z"
+    mac: ENC[AES256_GCM,data:C5OaABhleoc9x86XQFms3lKpMhpGjbJZYQynAILTC3mHmh8DRGe32MJ0ZWIbJa1Khwtrp+b46HgHSPDH3KR6mrwg4vlHOcPXNGGXvFlnrP139Prj97/Udz25XiFrD1ii9NAyTWGXGkcyKdquC6fhy7ajfw9RuRPh5Ho2XO6HFig=,iv:Ed6KxyU688e5UDiim30ujIkhPnDovBv5b0XfdyXhS9s=,tag:4oTjUh2n0u6escQvBrkx+A==,type:str]
+    pgp: []
     unencrypted_suffix: _unencrypted
     version: 3.7.1

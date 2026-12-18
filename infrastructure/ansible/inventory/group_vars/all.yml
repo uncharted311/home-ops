@@ -10,6 +10,8 @@ fastfetch_version: "2.72.0"
 komodo_version: "2.4.0"
 # renovate: datasource=github-releases depName=getsops/sops
 sops_version: "3.13.3"
+# renovate: datasource=github-releases depName=VictoriaMetrics/VictoriaMetrics
+vmagent_version: "v1.158.0"
 
 # devsec.hardening SSH-Vorgaben (root_ssh_key: true pro Host in hosts.yml erlaubt Root-SSH ausschließlich per Key; Default: deaktiviert)
 root_ssh_key: false
