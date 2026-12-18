@@ -4,10 +4,12 @@ sources:
 {% if ansible_facts['service_mgr'] == "systemd" %}
   journald_logs:
     type: journald
-    current_boot_only: false
+    current_boot_only: true
+    since_now: true
 {% else %}
   system_logs:
     type: file
+    read_from: end
     include:
       - /var/log/messages
       - /var/log/auth.log
@@ -66,6 +68,9 @@ sinks:
       codec: json
     framing:
       method: newline_delimited
+    batch:
+      max_bytes: 1048576
+      timeout_secs: 5
     auth:
       strategy: basic
       user: "{{ log_shipper_username }}"

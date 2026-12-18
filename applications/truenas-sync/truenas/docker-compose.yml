@@ -49,6 +49,7 @@ services:
         sources:
           system_logs:
             type: file
+            read_from: end
             include:
               - /host/var/log/auth.log
               - /host/var/log/syslog
