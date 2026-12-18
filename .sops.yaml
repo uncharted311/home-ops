@@ -78,7 +78,7 @@ creation_rules:
       age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
       age1w25srdae299qw3fn7hz0y68avx5jdqpt09yu4cecjgekxtgk04wscg7t37
 
-  - path_regex: ^applications/victoriametrics/secrets\.sops\.env$
+  - path_regex: ^applications/victoriaMetrics/secrets\.sops\.env$
     input_type: dotenv
     age: >-
       age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,

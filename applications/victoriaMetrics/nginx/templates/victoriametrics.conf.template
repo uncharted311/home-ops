@@ -12,6 +12,8 @@ server {
     access_log /dev/stdout combined if=$loggable;
     error_log /dev/stderr;
 
+    client_max_body_size 50M;
+
     location /agent/ {
         set $upstream_backend http://vmagent:8429/;
         proxy_pass $upstream_backend;

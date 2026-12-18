@@ -14,13 +14,13 @@ server {
     access_log /dev/stdout combined;
     error_log /dev/stderr warn;
     # Bei Bedarf fuer VHost-Debugging einkommentieren (landet unter /opt/docker/openresty/logs/):
-    # access_log /var/log/openresty/patchmgmt.debug.log proxy_debug;
-    # error_log /var/log/openresty/patchmgmt.error.log info;
+    # access_log /var/log/openresty/vm-ingest.debug.log proxy_debug;
+    # error_log /var/log/openresty/vm-ingest.error.log info;
 
     client_max_body_size 50M;
     client_body_buffer_size 1m;
 
-    # AppSec Bot-Mode (JS-PoW-Challenge) deaktivieren, damit PatchMon-Agents nicht geblockt werden
+    # AppSec Bot-Mode (JS-PoW-Challenge) deaktivieren, damit Metrik-/Ingest-Agents nicht geblockt werden
     # (regulaerer AppSec-WAF fuer CVEs / Virtual Patching bleibt aktiv)
     set $crowdsec_disable_botmode 1;
 
@@ -36,13 +36,22 @@ server {
     allow 2603:c020:8024:1f04:0:9f3d:bd00:1e05; # oc-amd2.seifert.dev
     deny all;
 
-    location / {
+    # Nur Schreib-/Ingest-Endpunkte erlauben (keine Query-, VMUI-, Agent- oder Admin-APIs nach außen)
+    location ~ ^/(api/v1/write|api/v1/import(/prometheus)?|api/v2/write|write)$ {
+        if ($request_method != POST) {
+            return 405;
+        }
+
         limit_conn proxy_connlimit 100;
         limit_req zone=proxy_ratelimit burst=150 nodelay;
 
-        set $upstream_patchmgmt https://victoriametrics.srv.${SECRET_DOMAIN}:443;
-        proxy_pass $upstream_patchmgmt;
+        set $upstream_victoriametrics https://victoriametrics.srv.${SECRET_DOMAIN}:443;
+        proxy_pass $upstream_victoriametrics;
         include /etc/nginx/includes/default_proxy_params.conf;
+
+        # Upstream-VHost erwartet victoriametrics.srv.*, nicht vm-ingest.*
+        proxy_set_header Host victoriametrics.srv.${SECRET_DOMAIN};
+        proxy_set_header X-Forwarded-Host victoriametrics.srv.${SECRET_DOMAIN};
 
         proxy_ssl_server_name on;
         proxy_ssl_name victoriametrics.srv.${SECRET_DOMAIN};
@@ -50,10 +59,13 @@ server {
         proxy_ssl_verify on;
         proxy_ssl_verify_depth 3;
 
-        # VictoriaMetrics WebSocket-, Terminal-, Agent- & RDP-Settings
-        proxy_read_timeout 3600s;
-        proxy_send_timeout 3600s;
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
         proxy_buffering off;
         proxy_request_buffering off;
+    }
+
+    location / {
+        return 403;
     }
 }
