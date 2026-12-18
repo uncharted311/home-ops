@@ -16,9 +16,15 @@ depend() {
 
 start_pre() {
   if [ -f /etc/vector/vector.env ]; then
-    set -a
-    # shellcheck disable=SC1091
-    . /etc/vector/vector.env
-    set +a
+    while IFS= read -r line || [ -n "$line" ]; do
+      case "$line" in
+        ''|\#*) continue ;;
+        *=*)
+          key="${line%%=*}"
+          val="${line#*=}"
+          export "${key}=${val}"
+          ;;
+      esac
+    done < /etc/vector/vector.env
   fi
 }

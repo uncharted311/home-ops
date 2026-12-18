@@ -216,3 +216,57 @@
   when:
     - (sysctl_overwrite | default({})) | length > 0
     - not (bootstrap_is_lxc | bool)
+
+- name: Bootstrap - Debian - Hilfsskript für automatischen Dienst-Neustart nach Binary-Upgrade ausrollen
+  ansible.builtin.copy:
+    dest: /usr/local/sbin/apt-restart-updated-services
+    content: |
+      #!/bin/sh
+      set -eu
+      [ -r /etc/apt/restart-services.list ] || exit 0
+      command -v systemctl >/dev/null 2>&1 || exit 0
+      while IFS= read -r svc || [ -n "$svc" ]; do
+        [ -n "$svc" ] || continue
+        pid=$(systemctl show -p MainPID --value "$svc" 2>/dev/null || true)
+        if [ -n "$pid" ] && [ "$pid" -gt 0 ] 2>/dev/null; then
+          exe=$(readlink "/proc/$pid/exe" 2>/dev/null || true)
+          case "$exe" in
+            *' (deleted)')
+              echo "apt-restart-updated-services: restarting $svc ($exe)"
+              systemctl restart "$svc" || true
+              ;;
+          esac
+        fi
+      done < /etc/apt/restart-services.list
+    owner: root
+    group: root
+    mode: "0755"
+  when: (bootstrap_restart_services_on_apt_upgrade | default([]) | length) > 0
+
+- name: Bootstrap - Debian - Dienst-Liste für automatischen Neustart nach APT-Upgrade schreiben
+  ansible.builtin.copy:
+    dest: /etc/apt/restart-services.list
+    content: "{{ bootstrap_restart_services_on_apt_upgrade | join('\n') }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  when: (bootstrap_restart_services_on_apt_upgrade | default([]) | length) > 0
+
+- name: Bootstrap - Debian - APT DPkg::Post-Invoke Hook für Dienst-Neustart einrichten
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/99-restart-updated-services
+    content: "DPkg::Post-Invoke { \"/usr/local/sbin/apt-restart-updated-services || true\"; };\n"
+    owner: root
+    group: root
+    mode: "0644"
+  when: (bootstrap_restart_services_on_apt_upgrade | default([]) | length) > 0
+
+- name: Bootstrap - Debian - Nicht benötigten APT-Restart-Hook entfernen
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/apt/apt.conf.d/99-restart-updated-services
+    - /etc/apt/restart-services.list
+    - /usr/local/sbin/apt-restart-updated-services
+  when: (bootstrap_restart_services_on_apt_upgrade | default([]) | length) == 0

@@ -1,0 +1,4 @@
+---
+# Startet cloudflared nach einem APT-Paketupgrade sofort neu, wenn das laufende Binary ersetzt wurde
+bootstrap_restart_services_on_apt_upgrade:
+  - cloudflared
