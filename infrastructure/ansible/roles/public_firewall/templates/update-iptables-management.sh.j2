@@ -74,13 +74,19 @@ update_firewall() {
             RULES_EXIST=false
             break
         fi
-        local BLOCK_TARGET="DROP"
-        [ "$CHAIN" == "INPUT" ] && BLOCK_TARGET="REJECT"
         for PORT in "${PORTS[@]}"; do
-            if ! $BINARY -C "$CHAIN" -p tcp -s "$IP" --dport "$PORT" -m comment --comment "$COMMENT" -j ACCEPT 2>/dev/null \
-               || ! $BINARY -C "$CHAIN" -p tcp --dport "$PORT" -m comment --comment "$COMMENT" -j "$BLOCK_TARGET" 2>/dev/null; then
-                RULES_EXIST=false
-                break 2
+            if [ "$CHAIN" == "INPUT" ]; then
+                if ! $BINARY -C "$CHAIN" -p tcp -s "$IP" --dport "$PORT" -m comment --comment "$COMMENT" -j ACCEPT 2>/dev/null \
+                   || ! $BINARY -C "$CHAIN" ! -i lo -p tcp --dport "$PORT" -m comment --comment "$COMMENT" -j REJECT 2>/dev/null; then
+                    RULES_EXIST=false
+                    break 2
+                fi
+            else
+                if ! $BINARY -C "$CHAIN" -p tcp -s "$IP" --dport "$PORT" -m comment --comment "$COMMENT" -j ACCEPT 2>/dev/null \
+                   || ! $BINARY -C "$CHAIN" -p tcp --dport "$PORT" -m comment --comment "$COMMENT" -j DROP 2>/dev/null; then
+                    RULES_EXIST=false
+                    break 2
+                fi
             fi
         done
         local RULE_COUNT
@@ -118,9 +124,9 @@ update_firewall() {
             # 1. ALLOW für die neue IP (Ganz oben einfügen)
             $BINARY -I "$CHAIN" 1 -p tcp -s "$IP" --dport "$PORT" -m comment --comment "$COMMENT" -j ACCEPT
 
-            # 2. Globaler Block direkt darunter (Position 2)
+            # 2. Globaler Block direkt darunter (Position 2, Loopback auf INPUT ausnehmen)
             if [ "$CHAIN" == "INPUT" ]; then
-                $BINARY -I "$CHAIN" 2 -p tcp --dport "$PORT" -m comment --comment "$COMMENT" -j REJECT
+                $BINARY -I "$CHAIN" 2 ! -i lo -p tcp --dport "$PORT" -m comment --comment "$COMMENT" -j REJECT
             else
                 $BINARY -I "$CHAIN" 2 -p tcp --dport "$PORT" -m comment --comment "$COMMENT" -j DROP
             fi

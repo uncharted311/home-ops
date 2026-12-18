@@ -18,5 +18,5 @@
     path: "{{ item }}"
     state: absent
   loop:
-    - /var/lib/fw_dns_cache/last_ipv4
-    - /var/lib/fw_dns_cache/last_ipv6
+    - /var/lib/fw_dns_cache/fw_IPv4.ip
+    - /var/lib/fw_dns_cache/fw_IPv6.ip
