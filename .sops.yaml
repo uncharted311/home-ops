@@ -30,6 +30,12 @@ creation_rules:
       age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
       age1dxpwsf76nnvurd8yxzar5nszmfm03y2vdvksmv5mermrcm700gfsyvgt24
 
+  - path_regex: ^applications/truenas-sync/secrets\.sops\.env$
+    input_type: dotenv
+    age: >-
+      age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
+      age1dxpwsf76nnvurd8yxzar5nszmfm03y2vdvksmv5mermrcm700gfsyvgt24
+
   - path_regex: ^applications/arr-core/secrets\.sops\.env$
     input_type: dotenv
     age: >-
@@ -119,6 +125,13 @@ creation_rules:
     age: >-
       age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
       age1kpl5kfqkwvgfdnva2rrpez77rwdsd98remxr3yp8nv05tm68c3wqgd50zh
+
+  # TrueNas-Secrets
+  - path_regex: ^infrastructure/truenas/monitoring/secrets\.sops\.env$
+    input_type: dotenv
+    age: >-
+      age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
+      age1dxpwsf76nnvurd8yxzar5nszmfm03y2vdvksmv5mermrcm700gfsyvgt24
 
   # Fallback für alle übrigen .env-Secrets (nur Root-Key)
   - path_regex: .*[/\\]?.*(secrets\.env|sops\.env)$
