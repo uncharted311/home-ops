@@ -5,4 +5,4 @@
   - **Run Directory:** `applications/truenas-sync` · **File Paths:** `docker-compose.yml`
   - **Webhooks:** `ENABLED` · **Force Recreate:** `ENABLED` *(nötig, damit Änderungen an den gemounteten Dateien `truenas/docker-compose.yml` und `sync-truenas.py` den Container neu starten; `truenas-sync-state` verhindert doppelte TrueNAS-Updates per SHA-256)*.
   - **Wrapper:** `sops exec-env secrets.sops.env '[[COMPOSE_COMMAND]]'` (`Apply To: up`) mit `TRUENAS_API_KEY`, `VM_INGEST_USER`, `VM_INGEST_PASSWORD`.
-- **Grafana:** `nas` erscheint in **Homelab Overview**, **Node Exporter Full (`1860`)** und **SMART (`13355`)**.
+- **Grafana:** `nas` erscheint in **Homelab Overview**, **Node Exporter Full (`1860`)** und **SMART (`22604`)**.
