@@ -43,13 +43,20 @@ CF_INI="/tmp/cloudflare.ini"
 umask 077
 printf 'dns_cloudflare_api_token = %s\n' "$TOKEN" > "$CF_INI"
 
+SEEN_DOMAINS=","
 set --
 OLD_IFS="$IFS"
 IFS=','
 for d in $DOMAINS_LIST; do
   d_clean=$(printf '%s' "$d" | tr -d ' ')
   if [ -n "$d_clean" ]; then
-    set -- "$@" -d "$d_clean"
+    case "$SEEN_DOMAINS" in
+      *",$d_clean,"*) ;;
+      *)
+        SEEN_DOMAINS="${SEEN_DOMAINS}${d_clean},"
+        set -- "$@" -d "$d_clean"
+        ;;
+    esac
   fi
 done
 IFS="$OLD_IFS"
