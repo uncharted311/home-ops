@@ -14,12 +14,32 @@ server {
 
     client_max_body_size 50M;
 
+    # Ingest-Endpunkte (nur POST, separater Ingest-User fuer vm-ingest / Public-Hosts)
+    location ~ ^/(api/v1/write|api/v1/import(/prometheus)?|api/v2/write|write)$ {
+        if ($request_method != POST) {
+            return 405;
+        }
+        auth_basic "VictoriaMetrics Ingest";
+        auth_basic_user_file /etc/nginx/auth/vm_ingest.htpasswd;
+
+        set $upstream_backend http://victoriametrics:8428;
+        proxy_pass $upstream_backend;
+        include /etc/nginx/includes/default_proxy_params.conf;
+    }
+
     location /agent/ {
+        auth_basic "VictoriaMetrics Agent";
+        auth_basic_user_file /etc/nginx/auth/vm_read.htpasswd;
+
         set $upstream_backend http://vmagent:8429/;
         proxy_pass $upstream_backend;
         include /etc/nginx/includes/default_proxy_params.conf;
     }
+
     location / {
+        auth_basic "VictoriaMetrics";
+        auth_basic_user_file /etc/nginx/auth/vm_read.htpasswd;
+
         set $upstream_backend2 http://victoriametrics:8428;
         proxy_pass $upstream_backend2;
         include /etc/nginx/includes/default_proxy_params.conf;

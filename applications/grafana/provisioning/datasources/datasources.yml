@@ -8,6 +8,10 @@ datasources:
     url: https://victoriametrics.srv.${SECRET_DOMAIN}
     isDefault: true
     editable: true
+    basicAuth: true
+    basicAuthUser: ${VM_GRAFANA_USER}
+    secureJsonData:
+      basicAuthPassword: $VM_GRAFANA_PASSWORD
     jsonData:
       httpMethod: POST
       prometheusType: Prometheus

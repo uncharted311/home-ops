@@ -33,7 +33,32 @@ replace_token() {
   ' "$in_file" "$@" > "$out_file"
 }
 
-mkdir -p /out/alertmanager /out/mktxp
+mkdir -p /out/alertmanager /out/mktxp /out/nginx-auth
+
+if ! command -v openssl >/dev/null 2>&1; then
+  apk add --no-cache openssl >/dev/null
+fi
+
+write_htpasswd() {
+  out_file="$1"
+  user="$2"
+  pass="$3"
+  label="$4"
+  if [ -n "$user" ] && [ -n "$pass" ]; then
+    hash=$(printf '%s' "$pass" | openssl passwd -6 -stdin)
+    printf '%s:%s\n' "$user" "$hash" > "$out_file"
+  else
+    echo "WARN: ${label} Credentials fehlen – erzeuge leere htpasswd (Zugriff gesperrt)." >&2
+    : > "$out_file"
+  fi
+  chown 101:101 "$out_file"
+  chmod 640 "$out_file"
+}
+
+write_htpasswd /out/nginx-auth/vm_read.htpasswd "${VM_GRAFANA_USER:-}" "${VM_GRAFANA_PASSWORD:-}" "VM_GRAFANA"
+write_htpasswd /out/nginx-auth/vm_ingest.htpasswd "${VM_INGEST_USER:-}" "${VM_INGEST_PASSWORD:-}" "VM_INGEST"
+chown 101:101 /out/nginx-auth
+chmod 755 /out/nginx-auth
 
 if [ -n "${ALERTMANAGER_DISCORD_WEBHOOK_URL:-}" ]; then
   replace_token \
