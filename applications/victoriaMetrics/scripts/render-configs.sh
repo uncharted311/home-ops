@@ -74,15 +74,18 @@ write_htpasswd() {
 
 write_ingest_htpasswd() {
   out_file="$1"
+  prefix="$2"
   tmp_file="${out_file}.tmp"
   ingest_entries=0
   : > "$tmp_file"
 
-  if append_htpasswd_entry "$tmp_file" "${VM_INGEST_USER:-}" "${VM_INGEST_PASSWORD:-}"; then
+  eval "base_user=\${${prefix}_USER:-}"
+  eval "base_pass=\${${prefix}_PASSWORD:-}"
+  if append_htpasswd_entry "$tmp_file" "$base_user" "$base_pass"; then
     ingest_entries=$((ingest_entries + 1))
   fi
 
-  for user_var in $(env | sed -n 's/^\(VM_INGEST_[A-Za-z0-9_]*_USER\)=.*/\1/p' | sort -u); do
+  for user_var in $(env | sed -n "s/^\\(${prefix}_[A-Za-z0-9_]*_USER\\)=.*/\\1/p" | sort -u); do
     pass_var="${user_var%_USER}_PASSWORD"
     eval "entry_user=\${${user_var}:-}"
     eval "entry_pass=\${${pass_var}:-}"
@@ -92,7 +95,7 @@ write_ingest_htpasswd() {
   done
 
   if [ "$ingest_entries" -eq 0 ]; then
-    echo "WARN: Keine VM_INGEST* Credentials gesetzt – erzeuge leere htpasswd (Zugriff gesperrt)." >&2
+    echo "WARN: Keine ${prefix}* Credentials gesetzt – erzeuge leere htpasswd (Zugriff gesperrt)." >&2
   fi
   finalize_auth_file "$tmp_file" "$out_file" "101:101" "640"
 }
@@ -127,7 +130,9 @@ write_ingest_token_map() {
 }
 
 write_htpasswd /out/nginx-auth/vm_read.htpasswd "${VM_GRAFANA_USER:-}" "${VM_GRAFANA_PASSWORD:-}" "VM_GRAFANA"
-write_ingest_htpasswd /out/nginx-auth/vm_ingest.htpasswd
+write_ingest_htpasswd /out/nginx-auth/vm_ingest.htpasswd "VM_INGEST"
+write_htpasswd /out/nginx-auth/vl_read.htpasswd "${VL_GRAFANA_USER:-}" "${VL_GRAFANA_PASSWORD:-}" "VL_GRAFANA"
+write_ingest_htpasswd /out/nginx-auth/vl_ingest.htpasswd "VL_INGEST"
 write_ingest_token_map /out/nginx-auth/ingest_token.conf
 chown 101:101 /out/nginx-auth
 chmod 755 /out/nginx-auth

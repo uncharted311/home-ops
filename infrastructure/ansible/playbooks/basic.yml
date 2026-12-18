@@ -388,6 +388,14 @@
         - vmagent
         - monitoring
 
+    - name: Zentrale Log-Sammlung via Vector (TLS Push zu VictoriaLogs) einrichten
+      ansible.builtin.include_role:
+        name: log_shipper
+      when: log_shipper_enabled | default(false) | bool
+      tags:
+        - log_shipper
+        - logging
+
     - name: Selektives Host- und Datenbank-Backup auf Debian Public-/Cloud-Hosts einrichten
       ansible.builtin.include_role:
         name: public_backup

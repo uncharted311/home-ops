@@ -55,7 +55,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 64M
+          memory: 128M
 
   # Certbot - https://github.com/cloudflare/certbot-dns-cloudflare
   certbot:
@@ -175,6 +175,38 @@ services:
         limits:
           memory: 768M
 
+  # VictoriaLogs instance (Zentrale Log-Datenbank, 30d Retention)
+  victorialogs:
+    image: victoriametrics/victoria-logs:v1.56.0
+    container_name: victorialogs
+    environment:
+      - TZ=Europe/Berlin
+    volumes:
+      - /opt/docker/victoria/vldata:/victoria-logs-data
+    command:
+      - "--storageDataPath=/victoria-logs-data"
+      - "--httpListenAddr=:9428"
+      - "--retentionPeriod=30d"
+      - "--memory.allowedPercent=25"
+    expose:
+      - 9428
+    networks:
+      - localhost
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "/victoria-logs-prod", "-healthcheck", "-httpListenAddr=:9428"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
   # vmalert executes alerting and recording rules
   vmalert:
     image: victoriametrics/vmalert:v1.158.0
@@ -237,6 +269,14 @@ services:
       - VM_INGEST_HOMEASSISTANT_PASSWORD=${VM_INGEST_HOMEASSISTANT_PASSWORD:-}
       - VM_INGEST_NODERED_USER=${VM_INGEST_NODERED_USER:-}
       - VM_INGEST_NODERED_PASSWORD=${VM_INGEST_NODERED_PASSWORD:-}
+      - VL_GRAFANA_USER=${VL_GRAFANA_USER:-}
+      - VL_GRAFANA_PASSWORD=${VL_GRAFANA_PASSWORD:-}
+      - VL_INGEST_USER=${VL_INGEST_USER:-}
+      - VL_INGEST_PASSWORD=${VL_INGEST_PASSWORD:-}
+      - VL_INGEST_ONPREM_USER=${VL_INGEST_ONPREM_USER:-}
+      - VL_INGEST_ONPREM_PASSWORD=${VL_INGEST_ONPREM_PASSWORD:-}
+      - VL_INGEST_NAS_USER=${VL_INGEST_NAS_USER:-}
+      - VL_INGEST_NAS_PASSWORD=${VL_INGEST_NAS_PASSWORD:-}
       - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - PIKVM_HOST=${PIKVM_HOST:-}
       - PIKVM_USER=${PIKVM_USER:-}
@@ -257,7 +297,7 @@ services:
     security_opt:
       - no-new-privileges:true
     healthcheck:
-      test: ["CMD-SHELL", "test -s /out/alertmanager/alertmanager.yml && test -s /out/mktxp/mktxp.conf && test -s /out/mktxp/_mktxp.conf && test -s /out/victoria/prometheus.yml && test -e /out/nginx-auth/vm_read.htpasswd && test -e /out/nginx-auth/vm_ingest.htpasswd && test -s /out/nginx-auth/ingest_token.conf"]
+      test: ["CMD-SHELL", "test -s /out/alertmanager/alertmanager.yml && test -s /out/mktxp/mktxp.conf && test -s /out/mktxp/_mktxp.conf && test -s /out/victoria/prometheus.yml && test -e /out/nginx-auth/vm_read.htpasswd && test -e /out/nginx-auth/vm_ingest.htpasswd && test -s /out/nginx-auth/ingest_token.conf && test -e /out/nginx-auth/vl_read.htpasswd && test -e /out/nginx-auth/vl_ingest.htpasswd"]
       interval: 30s
       timeout: 5s
       retries: 5
@@ -266,7 +306,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 64M
+          memory: 128M
 
   # alertmanager receives alerting notifications from vmalert
   # and distributes them according to --config.file.
@@ -435,7 +475,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 64M
+          memory: 128M
 
 networks:
     localhost:

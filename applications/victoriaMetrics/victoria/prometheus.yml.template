@@ -8,6 +8,10 @@ scrape_configs:
     static_configs:
       - targets: ['victoriametrics:8428']
 
+  - job_name: 'victorialogs'
+    static_configs:
+      - targets: ['victorialogs:9428']
+
   - job_name: 'vmagent'
     static_configs:
       - targets: ['vmagent:8429']

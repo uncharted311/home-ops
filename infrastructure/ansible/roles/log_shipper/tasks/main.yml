@@ -1,0 +1,185 @@
+---
+- name: Log Shipper - Unterstütztes Betriebssystem prüfen (Debian / Alpine)
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] in ['Debian', 'Alpine']
+    fail_msg: "Die Rolle log_shipper unterstützt aktuell nur Debian/Ubuntu und Alpine."
+  when: log_shipper_enabled | bool
+
+- name: Log Shipper - Debian - Abhängigkeiten installieren (tar, ca-certificates)
+  ansible.builtin.apt:
+    name:
+      - tar
+      - ca-certificates
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when:
+    - log_shipper_enabled | bool
+    - ansible_facts['os_family'] == "Debian"
+
+- name: Log Shipper - Alpine - Abhängigkeiten installieren (tar, ca-certificates)
+  community.general.apk:
+    name:
+      - tar
+      - ca-certificates
+    state: present
+  when:
+    - log_shipper_enabled | bool
+    - ansible_facts['os_family'] == "Alpine"
+
+- name: Log Shipper - Installierte Vector-Version prüfen
+  ansible.builtin.command:
+    cmd: /usr/local/bin/vector --version
+  register: log_shipper_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: log_shipper_enabled | bool
+
+- name: Log Shipper - Architektur bestimmen (x86_64 / aarch64)
+  ansible.builtin.set_fact:
+    log_shipper_arch: "{{ 'aarch64' if ansible_facts['architecture'] == 'aarch64' else 'x86_64' }}"
+  when: log_shipper_enabled | bool
+
+- name: Log Shipper - Vector Binary in gepinnter Version installieren
+  when:
+    - log_shipper_enabled | bool
+    - log_shipper_version not in (log_shipper_installed.stdout | default(''))
+    - not ansible_check_mode
+  block:
+    - name: Log Shipper - Temporäres Entpack-Verzeichnis anlegen
+      ansible.builtin.file:
+        path: /tmp/vector-unpack
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Log Shipper - Vector-Archiv herunterladen
+      ansible.builtin.get_url:
+        url: "https://github.com/vectordotdev/vector/releases/download/v{{ log_shipper_version }}/vector-{{ log_shipper_version }}-{{ log_shipper_arch }}-unknown-linux-musl.tar.gz"
+        dest: /tmp/vector.tar.gz
+        mode: "0644"
+
+    - name: Log Shipper - Vector-Archiv entpacken
+      ansible.builtin.unarchive:
+        src: /tmp/vector.tar.gz
+        dest: /tmp/vector-unpack
+        remote_src: true
+
+    - name: Log Shipper - Binary nach /usr/local/bin/vector installieren
+      ansible.builtin.copy:
+        src: "/tmp/vector-unpack/vector-{{ log_shipper_arch }}-unknown-linux-musl/bin/vector"
+        dest: /usr/local/bin/vector
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0755"
+      notify: Restart vector
+
+    - name: Log Shipper - Temporäre Installationsdateien bereinigen
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /tmp/vector.tar.gz
+        - /tmp/vector-unpack
+
+- name: Log Shipper - Prüfen ob Docker-Socket vorhanden ist
+  ansible.builtin.stat:
+    path: "{{ log_shipper_docker_socket }}"
+  register: log_shipper_docker_sock_stat
+  when: log_shipper_enabled | bool
+
+- name: Log Shipper - Docker-Log-Sammlung aktivieren falls Socket existiert
+  ansible.builtin.set_fact:
+    log_shipper_has_docker: "{{ log_shipper_docker_sock_stat.stat.exists | default(false) }}"
+  when: log_shipper_enabled | bool
+
+- name: Log Shipper - Konfigurations- und Buffer-Verzeichnisse anlegen
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - path: /etc/vector
+      mode: "0750"
+    - path: /var/lib/vector
+      mode: "0750"
+  when: log_shipper_enabled | bool
+
+- name: Log Shipper - Ingest-Passwort in Environment-Datei schreiben
+  ansible.builtin.copy:
+    dest: /etc/vector/vector.env
+    content: "VL_INGEST_PASSWORD={{ log_shipper_password }}\n"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  notify: Restart vector
+  when:
+    - log_shipper_enabled | bool
+    - (log_shipper_password | default('') | length) > 0
+
+- name: Log Shipper - Vector-Konfiguration ausrollen
+  ansible.builtin.template:
+    src: vector.yaml.j2
+    dest: /etc/vector/vector.yaml
+    owner: root
+    group: root
+    mode: "0640"
+  notify: Restart vector
+  when: log_shipper_enabled | bool
+
+- name: Log Shipper - Debian - Systemd-Service ausrollen
+  ansible.builtin.template:
+    src: vector.service.j2
+    dest: /etc/systemd/system/vector.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload Systemd Daemon for vector
+    - Restart vector
+  when:
+    - log_shipper_enabled | bool
+    - ansible_facts['service_mgr'] == "systemd"
+
+- name: Log Shipper - Alpine - OpenRC-Service ausrollen
+  ansible.builtin.template:
+    src: vector.initd.j2
+    dest: /etc/init.d/vector
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart vector
+  when:
+    - log_shipper_enabled | bool
+    - ansible_facts['os_family'] == "Alpine"
+
+- name: Log Shipper - Hinweis falls VictoriaLogs-Ingest-Credentials fehlen
+  ansible.builtin.debug:
+    msg: >-
+      HINWEIS: Vector auf '{{ inventory_hostname }}' wurde installiert, aber noch nicht gestartet,
+      da 'vl_ingest_user'/'vl_ingest_password' (Public) bzw. 'vl_ingest_onprem_user'/'vl_ingest_onprem_password' (On-Prem) fehlen.
+  when:
+    - log_shipper_enabled | bool
+    - (log_shipper_username | default('') | length) == 0 or (log_shipper_password | default('') | length) == 0
+
+- name: Log Shipper - Ausstehende Daemon-Reloads sofort anwenden
+  ansible.builtin.meta: flush_handlers
+  when: log_shipper_enabled | bool
+
+- name: Log Shipper - Dienst aktivieren und starten
+  ansible.builtin.service:
+    name: vector
+    enabled: true
+    state: started
+  when:
+    - log_shipper_enabled | bool
+    - (log_shipper_username | default('') | length) > 0
+    - (log_shipper_password | default('') | length) > 0
+    - not ansible_check_mode

@@ -1,0 +1,17 @@
+---
+- name: Reload Systemd Daemon for vector
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when:
+    - ansible_facts['service_mgr'] == "systemd"
+    - not ansible_check_mode
+
+- name: Restart vector
+  ansible.builtin.service:
+    name: vector
+    state: restarted
+  when:
+    - log_shipper_enabled | bool
+    - (log_shipper_username | default('') | length) > 0
+    - (log_shipper_password | default('') | length) > 0
+    - not ansible_check_mode

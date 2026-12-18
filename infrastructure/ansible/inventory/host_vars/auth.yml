@@ -1,0 +1,3 @@
+---
+# Zentrale Log-Sammlung via Vector (TLS Push zu VictoriaLogs)
+log_shipper_enabled: true

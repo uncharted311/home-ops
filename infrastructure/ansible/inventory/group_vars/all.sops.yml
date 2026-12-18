@@ -14,6 +14,8 @@ komodo_core_webhook_github_secret: ENC[AES256_GCM,data:ze3IbIKOHOED5xb3ow0dNV3gQ
 komodo_core_admin_username: ENC[AES256_GCM,data:ayhsm/JKjL6CuBOY,iv:YxfgBmaXLp/qNkDRug0O3axXCs0LaqRuGIpKKrr97s8=,tag:dlECnMhSoejSWgBRUu81vg==,type:str]
 komodo_core_admin_password: ENC[AES256_GCM,data:eAdrkDoP7ZZG0/5LubzDc5l1xGQ=,iv:eFwpqmLNXjzqGoSwcsUHOSMnyCDTfaiW3QfM8ZPhEIw=,tag:zoKgE5doCbiQOGfL46ZV3Q==,type:str]
 cloudflare_cloudflared_komodo_token: ENC[AES256_GCM,data:mnMGwWvsCnHICNLT5z9d8caLJ5QpU5DAsqsBPPyUUh8rsSQVowFr3Oil4pL1LI28RmdT/l1eHZELn5qPJmwtdXDPGWyivoHzmBW8Y+J9J+Pq5OAC0/Q20Q4xx5H49TA1mCb3TjCX0gx5wZeWYU1Q5B7BkQ8okIqWYKoH/pGcHK5WO2VZUrkl1b3kxI/Nqf77056orQ6R7DlLUuhjlTkbSa6+G893IaZuqoJizHrxPQIFHyY5gH/giA==,iv:akK5KCjv2Wq+UZpVDO0xm6peteqfJLK71OiESG1DcgY=,tag:44zm79BDDgypp6O16icQ7g==,type:str]
+vl_ingest_onprem_user: ENC[AES256_GCM,data:ldYaLon75mc/,iv:gnhuOXTLcfFMGFV8p2lSplUhIGQ7b4HcvKEblFI74hI=,tag:Oj2jUjNvtB8pp8s1yP/eIQ==,type:str]
+vl_ingest_onprem_password: ENC[AES256_GCM,data:RIMXf+eHMT8dHrdkvFkspDz7YYQO1RjXUtPbrhLD4puPq845yNqz,iv:p3/H2i5AhWGM0amtgRNagbaJUcXaBNLSCAciJBxWBrI=,tag:gWxSmGSAGEG9wdnXAw7PyQ==,type:str]
 sops:
     kms: []
     gcp_kms: []
@@ -29,8 +31,8 @@ sops:
             enBWN1FPNFFJTWFFS1Z4UDN2TCtwQXMKK+tzPyKCcT5hyeTHUU+/eOBkaOK4pFoE
             XbYFCZWT3rZWwWF00Jfqujo5ZwHlICUfLLE6KKB+DIhVzRCCmpWDTQ==
             -----END AGE ENCRYPTED FILE-----
-    lastmodified: "2026-11-26T16:21:42Z"
-    mac: ENC[AES256_GCM,data:N6J9Lkoarfv5BMDbe98ABvPwYAgMCNd230yqt3vAPN/KLJO7O3XUrlRrnYoyI7th60lH2Ue5hq2kJJ3S0/kmA4Q2ntHC/mj5Kqi30JSelhqnWar6k19Z+X1DVu9Cm/fwvFFTc24iVgl7kR07933RJ6cSFSx5aTT3SmuhL9WRImE=,iv:7yl4vAKik92sHrZt2FOs22Seu2Bx4nzwm1FK6LTDk1k=,tag:TFpNsK0i/FeEgH5xZZSTzA==,type:str]
+    lastmodified: "2026-12-18T22:56:15Z"
+    mac: ENC[AES256_GCM,data:2mgKew2jQUpizz8uKE5MJY0DIPwNlScKMrrLTxn1tJ8qKuooImOBxuZfPgcWLVxt0ykxNkxiIGc9ObgBfu7ty72Q06NegRh5b8KGUQjzSK+aDOq3t+KGM0ILcCPcejekdaq915J9/T57EwT3XiSl7I96OBuS+TeiAvRuMgzbwhQ=,iv:/9116DhPZdT/8haOUUT5K0HVN8hy6xzXRRCGo9WoWbw=,tag:ckn8CTY9Pzku2dXuEYRmkw==,type:str]
     pgp: []
     unencrypted_suffix: _unencrypted
     version: 3.7.1

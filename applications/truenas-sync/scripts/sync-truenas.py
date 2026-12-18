@@ -173,17 +173,33 @@ class TrueNASWebSocketClient:
             return msg.get("result")
 
 
-def render_compose(template_path: Path, ingest_user: str, ingest_password: str) -> str:
+def render_compose(
+    template_path: Path,
+    ingest_user: str,
+    ingest_password: str,
+    vl_user: str,
+    vl_password: str,
+) -> str:
     content = template_path.read_text(encoding="utf-8")
-    user_escaped = ingest_user.replace("$", "$$")
-    password_b64 = base64.b64encode(ingest_password.encode("utf-8")).decode("ascii")
-    password_escaped = ingest_password.replace("$", "$$")
+    vm_user_escaped = ingest_user.replace("$", "$$")
+    vm_password_b64 = base64.b64encode(ingest_password.encode("utf-8")).decode("ascii")
+    vm_password_escaped = ingest_password.replace("$", "$$")
+    vl_user_escaped = vl_user.replace("$", "$$")
+    vl_password_b64 = base64.b64encode(vl_password.encode("utf-8")).decode("ascii")
     rendered = (
-        content.replace("<VM_INGEST_USER>", user_escaped)
-        .replace("<VM_INGEST_PASSWORD_B64>", password_b64)
-        .replace("<VM_INGEST_PASSWORD>", password_escaped)
+        content.replace("<VM_INGEST_USER>", vm_user_escaped)
+        .replace("<VM_INGEST_PASSWORD_B64>", vm_password_b64)
+        .replace("<VM_INGEST_PASSWORD>", vm_password_escaped)
+        .replace("<VL_INGEST_USER>", vl_user_escaped)
+        .replace("<VL_INGEST_PASSWORD_B64>", vl_password_b64)
     )
-    for token in ("<VM_INGEST_USER>", "<VM_INGEST_PASSWORD_B64>", "<VM_INGEST_PASSWORD>"):
+    for token in (
+        "<VM_INGEST_USER>",
+        "<VM_INGEST_PASSWORD_B64>",
+        "<VM_INGEST_PASSWORD>",
+        "<VL_INGEST_USER>",
+        "<VL_INGEST_PASSWORD_B64>",
+    ):
         if token in rendered:
             raise ValueError(f"Unreplaced placeholder {token} left in rendered compose YAML")
     return rendered
@@ -212,6 +228,8 @@ def sync_once() -> None:
     api_key = os.environ.get("TRUENAS_API_KEY", "").strip()
     ingest_user = os.environ.get("VM_INGEST_USER", "").strip()
     ingest_password = os.environ.get("VM_INGEST_PASSWORD", "").strip()
+    vl_user = os.environ.get("VL_INGEST_USER", "").strip()
+    vl_password = os.environ.get("VL_INGEST_PASSWORD", "").strip()
     template_path = Path(os.environ.get("COMPOSE_TEMPLATE_PATH", "/config/docker-compose.yml"))
     state_dir = Path(os.environ.get("STATE_DIR", "/state"))
     ready_file = Path("/tmp/sync-ok")
@@ -222,13 +240,15 @@ def sync_once() -> None:
             ("TRUENAS_API_KEY", api_key),
             ("VM_INGEST_USER", ingest_user),
             ("VM_INGEST_PASSWORD", ingest_password),
+            ("VL_INGEST_USER", vl_user),
+            ("VL_INGEST_PASSWORD", vl_password),
         )
         if not val
     ]
     if missing:
         raise RuntimeError(f"Missing required environment variables: {', '.join(missing)}")
 
-    rendered_yaml = render_compose(template_path, ingest_user, ingest_password)
+    rendered_yaml = render_compose(template_path, ingest_user, ingest_password, vl_user, vl_password)
     target_hash = hashlib.sha256(rendered_yaml.encode("utf-8")).hexdigest()
     state_file = state_dir / f"{app_name}.sha256"
     last_hash = state_file.read_text(encoding="utf-8").strip() if state_file.exists() else ""

@@ -1,0 +1,24 @@
+#!/sbin/openrc-run
+
+name="vector"
+description="Vector Log Shipper (TLS Push zu VictoriaLogs)"
+command="/usr/local/bin/vector"
+command_args="--config /etc/vector/vector.yaml"
+command_background="yes"
+pidfile="/run/${RC_SVCNAME}.pid"
+output_log="/var/log/vector.log"
+error_log="/var/log/vector.err"
+
+depend() {
+  need net
+  after firewall docker
+}
+
+start_pre() {
+  if [ -f /etc/vector/vector.env ]; then
+    set -a
+    # shellcheck disable=SC1091
+    . /etc/vector/vector.env
+    set +a
+  fi
+}

@@ -1,0 +1,14 @@
+---
+log_shipper_enabled: false
+log_shipper_version: "{{ vector_version | default('0.63.0') }}"
+log_shipper_env_label: "{{ 'public' if ('public' in group_names) else 'onprem' }}"
+log_shipper_remote_url: >-
+  {{
+    'https://vl-ingest.seifert.dev/insert/jsonline?_stream_fields=host,env,source_type,container_name,unit&_msg_field=message&_time_field=timestamp'
+    if ('public' in group_names)
+    else 'https://victorialogs.srv.seifert.dev/insert/jsonline?_stream_fields=host,env,source_type,container_name,unit&_msg_field=message&_time_field=timestamp'
+  }}
+log_shipper_username: "{{ (vl_ingest_user | default('')) if ('public' in group_names) else (vl_ingest_onprem_user | default('')) }}"
+log_shipper_password: "{{ (vl_ingest_password | default('')) if ('public' in group_names) else (vl_ingest_onprem_password | default('')) }}"
+log_shipper_docker_socket: "/var/run/docker.sock"
+log_shipper_buffer_max_bytes: 268435488

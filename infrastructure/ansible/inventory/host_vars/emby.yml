@@ -1,4 +1,7 @@
 ---
+# Zentrale Log-Sammlung via Vector (TLS Push zu VictoriaLogs)
+log_shipper_enabled: true
+
 # GPU-Passthrough (Intel Arc A310 -> linux-lts, Firmware & Limine)
 bootstrap_alpine_gpu_enabled: true
 

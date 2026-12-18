@@ -6,6 +6,7 @@ services:
     environment:
       - TZ=Europe/Berlin
       - VM_INGEST_PASSWORD_B64=<VM_INGEST_PASSWORD_B64>
+      - VL_INGEST_PASSWORD_B64=<VL_INGEST_PASSWORD_B64>
     volumes:
       - vmagent-config:/out
     entrypoint: ["/bin/sh", "-c"]
@@ -41,9 +42,72 @@ services:
               - target_label: instance
                 replacement: 'nas.srv.seifert.dev:9633'
         EOF
+
+        cat <<'EOF' > /out/vector.yaml
+        data_dir: /var/lib/vector
+
+        sources:
+          system_logs:
+            type: file
+            include:
+              - /host/var/log/auth.log
+              - /host/var/log/syslog
+              - /host/var/log/messages
+          docker_logs:
+            type: docker_logs
+            exclude_containers:
+              - vector
+              - monitoring-init
+
+        transforms:
+          normalize:
+            type: remap
+            inputs:
+              - system_logs
+              - docker_logs
+            source: |
+              .host = "nas"
+              .env = "onprem"
+              if exists(.container_name) {
+                .source_type = "docker"
+                .unit = ""
+              } else {
+                .source_type = "syslog"
+                .container_name = ""
+                .unit = replace(to_string(.file) ?? "syslog", "/host/var/log/", "")
+              }
+              if !exists(.message) {
+                .message = encode_json(.)
+              }
+
+        sinks:
+          victorialogs:
+            type: http
+            inputs:
+              - normalize
+            uri: "https://victorialogs.srv.seifert.dev/insert/jsonline?_stream_fields=host,env,source_type,container_name,unit&_msg_field=message&_time_field=timestamp"
+            method: post
+            compression: gzip
+            encoding:
+              codec: json
+            framing:
+              method: newline_delimited
+            auth:
+              strategy: basic
+              user: "<VL_INGEST_USER>"
+              password: "$${VL_INGEST_PASSWORD}"
+            buffer:
+              type: disk
+              max_size: 268435488
+              when_full: drop_newest
+            healthcheck:
+              enabled: false
+        EOF
+
         printf '%s' "$$VM_INGEST_PASSWORD_B64" | base64 -d > /out/vm-ingest-password
-        chmod 644 /out/prometheus.yml
-        chmod 600 /out/vm-ingest-password
+        printf '%s' "$$VL_INGEST_PASSWORD_B64" | base64 -d > /out/vl-ingest-password
+        chmod 644 /out/prometheus.yml /out/vector.yaml
+        chmod 600 /out/vm-ingest-password /out/vl-ingest-password
 
   node-exporter:
     image: prom/node-exporter:v1.13.1
@@ -96,6 +160,27 @@ services:
       - "--httpListenAddr=127.0.0.1:8429"
       - "--memory.allowedPercent=10"
 
+  vector:
+    image: timberio/vector:0.63.0-alpine
+    container_name: vector
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Berlin
+    depends_on:
+      monitoring-init:
+        condition: service_completed_successfully
+    volumes:
+      - vmagent-config:/etc/vector:ro
+      - vector-data:/var/lib/vector
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/log:/host/var/log:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        export VL_INGEST_PASSWORD=$$(cat /etc/vector/vl-ingest-password)
+        exec vector --config /etc/vector/vector.yaml
+
 volumes:
   vmagent-config: {}
   vmagent-data: {}
+  vector-data: {}

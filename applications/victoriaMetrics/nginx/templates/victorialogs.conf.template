@@ -1,0 +1,47 @@
+server {
+    listen 443 ssl;
+    server_name victorialogs.srv.${SECRET_DOMAIN};
+
+    ssl_certificate /etc/letsencrypt/live/${SECRET_CERT_NAME}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${SECRET_CERT_NAME}/privkey.pem;
+
+    include /etc/nginx/includes/default_ssl_params.conf;
+    include /etc/nginx/includes/default_reverse_proxys.conf;
+    include /etc/nginx/includes/default_header_params.conf;
+
+    access_log /dev/stdout combined if=$loggable;
+    error_log /dev/stderr;
+
+    client_max_body_size 50M;
+
+    # Log-Ingest-Endpunkte (nur POST, separater Log-Ingest-Account)
+    location ~ ^/insert/ {
+        if ($request_method != POST) {
+            return 405;
+        }
+        auth_basic "VictoriaLogs Ingest";
+        auth_basic_user_file /etc/nginx/auth/vl_ingest.htpasswd;
+
+        set $upstream_victorialogs http://victorialogs:9428;
+        proxy_pass $upstream_victorialogs;
+        include /etc/nginx/includes/default_proxy_params.conf;
+
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+        proxy_buffering off;
+        proxy_request_buffering off;
+    }
+
+    # Query- & Web-UI-Endpunkte (nur autorisierter Grafana/Admin-Read-User)
+    location / {
+        auth_basic "VictoriaLogs";
+        auth_basic_user_file /etc/nginx/auth/vl_read.htpasswd;
+
+        set $upstream_victorialogs_read http://victorialogs:9428;
+        proxy_pass $upstream_victorialogs_read;
+        include /etc/nginx/includes/default_proxy_params.conf;
+
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+    }
+}

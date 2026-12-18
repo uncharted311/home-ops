@@ -16,6 +16,9 @@ fw_mgmt_timer_interval: "2min"
 public_vmagent_enabled: true
 public_vmagent_remote_write_url: "https://vm-ingest.seifert.dev/api/v1/write"
 
+# Zentrale Log-Sammlung via Vector (TLS Push zu vl-ingest)
+log_shipper_enabled: true
+
 # Selektives Host- & Datenbank-Backup (nur Public-/Cloud-Hosts, Ziel /var/opt/backup)
 public_backup_enabled: true
 public_backup_dir: "/var/opt/backup"

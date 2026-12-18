@@ -16,3 +16,14 @@ datasources:
       httpMethod: POST
       prometheusType: Prometheus
       timeInterval: 30s
+
+  - name: VictoriaLogs
+    uid: victorialogs
+    type: victoriametrics-logs-datasource
+    access: proxy
+    url: https://victorialogs.srv.${SECRET_DOMAIN}
+    editable: true
+    basicAuth: true
+    basicAuthUser: ${VL_GRAFANA_USER}
+    secureJsonData:
+      basicAuthPassword: $VL_GRAFANA_PASSWORD

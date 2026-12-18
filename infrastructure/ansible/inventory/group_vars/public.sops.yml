@@ -1,6 +1,8 @@
 fw_mgmt_discord_webhook: ENC[AES256_GCM,data:S3PLnlomCZaALiv3Ev+CwgzJyoELLNQ2ssgfr6fmMvO1HNbOHx46vQQwTCJevREQQTRNPPUQpuJspFD+ooDSr6Gg3eCuFB8gjarkp68oCzkYmbAW5NIklDs2CrqDuccyYGDaVQrlGhUIi+wJv0a9MiHTVIzfjFnjkw==,iv:IzFHCybnjbZBzr+tMygzoqZ/AFBRb8XFB69fCUKmSJg=,tag:kZ3g7KZ2OJ6NpCZHB/p7Cg==,type:str]
 vm_ingest_user: ENC[AES256_GCM,data:0F1PA5rpsLqH,iv:Ip91JU5HVp1Mc6p5f0OWrmYw5tp8mmWmH1dIfl13xys=,tag:0v0KUcbH6O5OPb0kwhht2A==,type:str]
 vm_ingest_password: ENC[AES256_GCM,data:LOHbfYjacrBfhnBmY4eoCoR9PchV/W+lsmoxDzNTT3Iqa6HJS+qz,iv:U58b6hHgo/lT9TzdRVu9jf/3db1UzfGYoaferVAybCc=,tag:MwpgTqu8NmWoqFXqmLjPcQ==,type:str]
+vl_ingest_user: ENC[AES256_GCM,data:RXIUnAYyynMO,iv:i8tQH89IBNtKfAPW00HDl4U235a+HrjyQfg7ZcAc2Y4=,tag:qq0VZt/M6fjKEOYSQ31z2Q==,type:str]
+vl_ingest_password: ENC[AES256_GCM,data:iXnDPhunt0zwVTVWr0Rzh3TZ3xRXXmLxCXuot16CVs5cudorTmIm,iv:9FF/hzJrjbh67volAuzVaqUWxOlGRWpBXmz2IgO77j8=,tag:9JcsGqvljBlnWL+vwv0drw==,type:str]
 sops:
     kms: []
     gcp_kms: []
@@ -16,8 +18,8 @@ sops:
             bkY0VUc3RUJQUWtPQWZLOTNibERnbzgKSI4H4Gj+bMtej1DQZqhoVK92jEthpwhH
             ImVclQJFyVlgkoyIJr4Dk0qLMe2Cr39MCyLVD++aH+FXhg8cWSnUqw==
             -----END AGE ENCRYPTED FILE-----
-    lastmodified: "2026-12-18T20:43:53Z"
-    mac: ENC[AES256_GCM,data:hSCOtjhemwy98N1uSmmzynb4fGKSL9E8gLE52GPS86SFRQOtUX5lOno2x5iipeHqYz8XzZzpWtAaXA+omIHvt2qM3G/mT9gw/JpGuJD413i3Vut792ctDLlcCF6JqlRJSVw9GFCgnRqcOQPbvzDEcH06gF3hJuwy//wyfHNVCvM=,iv:oP1kW3eG2xJxOcig25jkJpEiK4zoJCGsiCqJIaCJjuc=,tag:iklpYrUZ7k7eSv/EtaGdWA==,type:str]
+    lastmodified: "2026-12-18T22:55:18Z"
+    mac: ENC[AES256_GCM,data:yXESQoDfCSBviLlXx8ot1H+8TEPYzkD00tFtiD9jQ2f4cHTiOo2w+gPaoBQDS+l+W9j7BceoCsprlOiDhcmgqu8i5sx4o6KRJ0YR2RajnC6uVldYFL5eOUGAJnvwzxbSpTNGHBthYbHpT3mkX+oNFEfcsGZKYipSRV0rxRmPN38=,iv:JEKDiHlCweifGjmLGKrXtHj1x7WoMjDD4sg6qglIufs=,tag:79UurwwbwVSXkg55xB8iuQ==,type:str]
     pgp: []
     unencrypted_suffix: _unencrypted
     version: 3.7.1

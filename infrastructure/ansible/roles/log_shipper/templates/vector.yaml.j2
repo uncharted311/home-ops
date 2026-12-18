@@ -1,0 +1,78 @@
+data_dir: /var/lib/vector
+
+sources:
+{% if ansible_facts['service_mgr'] == "systemd" %}
+  journald_logs:
+    type: journald
+    current_boot_only: false
+{% else %}
+  system_logs:
+    type: file
+    include:
+      - /var/log/messages
+      - /var/log/auth.log
+      - /var/log/syslog
+{% endif %}
+{% if log_shipper_has_docker | default(false) | bool %}
+  docker_logs:
+    type: docker_logs
+    exclude_containers:
+      - vector
+      - victorialogs
+{% endif %}
+
+transforms:
+  normalize:
+    type: remap
+    inputs:
+{% if ansible_facts['service_mgr'] == "systemd" %}
+      - journald_logs
+{% else %}
+      - system_logs
+{% endif %}
+{% if log_shipper_has_docker | default(false) | bool %}
+      - docker_logs
+{% endif %}
+    source: |
+      .host = "{{ inventory_hostname }}"
+      .env = "{{ log_shipper_env_label }}"
+      if exists(.container_name) {
+        .source_type = "docker"
+        .unit = ""
+      } else if exists(._SYSTEMD_UNIT) || exists(.SYSLOG_IDENTIFIER) {
+        .source_type = "journald"
+        .container_name = ""
+        ident = to_string(.SYSLOG_IDENTIFIER) ?? ""
+        sysunit = to_string(._SYSTEMD_UNIT) ?? ""
+        .unit = if ident != "" { ident } else if sysunit != "" { sysunit } else { "system" }
+      } else {
+        .source_type = "syslog"
+        .container_name = ""
+        .unit = to_string(.file) ?? "syslog"
+      }
+      if !exists(.message) {
+        .message = encode_json(.)
+      }
+
+sinks:
+  victorialogs:
+    type: http
+    inputs:
+      - normalize
+    uri: "{{ log_shipper_remote_url }}"
+    method: post
+    compression: gzip
+    encoding:
+      codec: json
+    framing:
+      method: newline_delimited
+    auth:
+      strategy: basic
+      user: "{{ log_shipper_username }}"
+      password: "${VL_INGEST_PASSWORD}"
+    buffer:
+      type: disk
+      max_size: {{ log_shipper_buffer_max_bytes }}
+      when_full: drop_newest
+    healthcheck:
+      enabled: false

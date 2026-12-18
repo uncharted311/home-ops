@@ -1,4 +1,7 @@
 ---
+# Zentrale Log-Sammlung via Vector (TLS Push zu VictoriaLogs)
+log_shipper_enabled: true
+
 # GPU-Passthrough (Intel UHD 770 SR-IOV vGPU von pve-hpe -> linux-lts, xe & Limine)
 bootstrap_alpine_gpu_enabled: true
 bootstrap_alpine_gpu_cmdline: "i915.force_probe=!4690 xe.force_probe=4690"

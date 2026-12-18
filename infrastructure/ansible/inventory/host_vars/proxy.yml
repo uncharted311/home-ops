@@ -1,4 +1,7 @@
 ---
+# Zentrale Log-Sammlung via Vector (TLS Push zu VictoriaLogs)
+log_shipper_enabled: true
+
 # Persistente Stack-Verzeichnisse für OpenResty, Certbot und CrowdSec AppSec
 komodo_periphery_stack_directories:
   - path: "/opt/docker/certbot/certs"

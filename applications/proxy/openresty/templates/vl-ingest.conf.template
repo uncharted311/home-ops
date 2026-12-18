@@ -1,0 +1,67 @@
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name vl-ingest.${SECRET_DOMAIN};
+
+    ssl_certificate /etc/letsencrypt/live/${SECRET_CERT_NAME}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${SECRET_CERT_NAME}/privkey.pem;
+
+    include /etc/nginx/includes/default_ssl_params.conf;
+    include /etc/nginx/includes/default_header_params.conf;
+    include /etc/nginx/includes/default_error_pages.conf;
+
+    access_log /dev/stdout combined;
+    error_log /dev/stderr warn;
+
+    client_max_body_size 50M;
+    client_body_buffer_size 1m;
+
+    # AppSec Bot-Mode & Bouncer fuer autorisierten Log-Transport deaktiviert (IP-Allowlist + Basic Auth aktiv)
+    set $crowdsec_disable_botmode 1;
+
+    # Zugriff ausschließlich für autorisierte Public Hosts (nach Cloudflare Real-IP-Auflösung)
+    allow 87.106.147.246;                      # ztna.seifert.dev
+    allow 2a01:239:484:7200::1;                # ztna.seifert.dev
+    allow 87.106.21.63;                        # mail.seifert.dev
+    allow 2a01:239:444:9600::1;                # mail.seifert.dev
+    allow 130.162.231.88;                      # crowdsec.seifert.dev (oc-arm2.seifert.dev)
+    allow 2603:c020:8024:1f02:0:af1b:2169:3e08; # crowdsec.seifert.dev (oc-arm2.seifert.dev)
+    allow 141.147.26.211;                      # ts.seifert.dev
+    allow 158.180.40.96;                       # oc-amd2.seifert.dev
+    allow 2603:c020:8024:1f04:0:9f3d:bd00:1e05; # oc-amd2.seifert.dev
+    deny all;
+
+    # Nur Schreib-/Ingest-Endpunkte erlauben (keine Query-, UI- oder Select-APIs nach außen)
+    location ~ ^/insert/ {
+        if ($request_method != POST) {
+            return 405;
+        }
+
+        limit_conn proxy_connlimit 100;
+        limit_req zone=proxy_ratelimit burst=150 nodelay;
+
+        set $upstream_victorialogs https://victorialogs.srv.${SECRET_DOMAIN}:443;
+        proxy_pass $upstream_victorialogs;
+        include /etc/nginx/includes/default_proxy_params.conf;
+
+        # Upstream-VHost erwartet victorialogs.srv.*, nicht vl-ingest.*
+        proxy_set_header Host victorialogs.srv.${SECRET_DOMAIN};
+        proxy_set_header X-Forwarded-Host victorialogs.srv.${SECRET_DOMAIN};
+
+        proxy_ssl_server_name on;
+        proxy_ssl_name victorialogs.srv.${SECRET_DOMAIN};
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+        proxy_ssl_verify on;
+        proxy_ssl_verify_depth 3;
+
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+        proxy_buffering off;
+        proxy_request_buffering off;
+    }
+
+    location / {
+        return 403;
+    }
+}
