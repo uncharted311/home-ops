@@ -42,7 +42,7 @@ services:
 
   # Certbot DNS-Cloudflare (Wildcard-Zertifikat fuer oeffentliche Services)
   certbot:
-    image: certbot/dns-cloudflare:v5.12.0
+    image: certbot/dns-cloudflare:v5.12.1
     container_name: certbot
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     environment:
