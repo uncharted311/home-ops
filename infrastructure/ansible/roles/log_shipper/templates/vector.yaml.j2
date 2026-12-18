@@ -74,7 +74,8 @@ sinks:
     auth:
       strategy: basic
       user: "{{ log_shipper_username }}"
-      password: "${VL_INGEST_PASSWORD}"
+      password: |-
+        ${VL_INGEST_PASSWORD}
     buffer:
       type: disk
       max_size: {{ log_shipper_buffer_max_bytes }}
