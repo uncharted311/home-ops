@@ -1,5 +1,11 @@
 data_dir: /var/lib/vector
 
+secret:
+  local:
+    type: directory
+    path: /etc/vector/secrets
+    remove_trailing_whitespace: true
+
 sources:
 {% if ansible_facts['service_mgr'] == "systemd" %}
   journald_logs:
@@ -74,8 +80,7 @@ sinks:
     auth:
       strategy: basic
       user: "{{ log_shipper_username }}"
-      password: |-
-        ${VL_INGEST_PASSWORD}
+      password: "SECRET[local.vl_ingest_password]"
     buffer:
       type: disk
       max_size: {{ log_shipper_buffer_max_bytes }}

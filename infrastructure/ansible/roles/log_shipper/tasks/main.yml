@@ -107,14 +107,16 @@
   loop:
     - path: /etc/vector
       mode: "0750"
+    - path: /etc/vector/secrets
+      mode: "0700"
     - path: /var/lib/vector
       mode: "0750"
   when: log_shipper_enabled | bool
 
-- name: Log Shipper - Ingest-Passwort in Environment-Datei schreiben
+- name: Log Shipper - Ingest-Passwort in Vector-Secret-Datei schreiben
   ansible.builtin.copy:
-    dest: /etc/vector/vector.env
-    content: "VL_INGEST_PASSWORD={{ log_shipper_password }}\n"
+    dest: /etc/vector/secrets/vl_ingest_password
+    content: "{{ log_shipper_password }}"
     owner: root
     group: root
     mode: "0600"
@@ -123,6 +125,12 @@
   when:
     - log_shipper_enabled | bool
     - (log_shipper_password | default('') | length) > 0
+
+- name: Log Shipper - Veraltete Environment-Datei entfernen
+  ansible.builtin.file:
+    path: /etc/vector/vector.env
+    state: absent
+  when: log_shipper_enabled | bool
 
 - name: Log Shipper - Vector-Konfiguration ausrollen
   ansible.builtin.template:

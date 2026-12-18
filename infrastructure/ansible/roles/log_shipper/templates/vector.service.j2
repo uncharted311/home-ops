@@ -5,7 +5,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=/bin/sh -c 'while IFS= read -r line || [ -n "$line" ]; do case "$line" in ""|\#*) continue ;; [A-Za-z_]*=*) export "$line" ;; esac; done < /etc/vector/vector.env; exec /usr/local/bin/vector --config /etc/vector/vector.yaml'
+ExecStart=/usr/local/bin/vector --config /etc/vector/vector.yaml
 Restart=always
 RestartSec=10
 NoNewPrivileges=true

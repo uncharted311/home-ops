@@ -46,6 +46,12 @@ services:
         cat <<'EOF' > /out/vector.yaml
         data_dir: /var/lib/vector
 
+        secret:
+          local:
+            type: directory
+            path: /etc/vector/vector-secrets
+            remove_trailing_whitespace: true
+
         sources:
           system_logs:
             type: file
@@ -96,8 +102,7 @@ services:
             auth:
               strategy: basic
               user: "<VL_INGEST_USER>"
-              password: |-
-                $${VL_INGEST_PASSWORD}
+              password: "SECRET[local.vl_ingest_password]"
             buffer:
               type: disk
               max_size: 268435488
@@ -106,10 +111,13 @@ services:
               enabled: false
         EOF
 
+        mkdir -p /out/vector-secrets
+        chmod 700 /out/vector-secrets
         printf '%s' "$$VM_INGEST_PASSWORD_B64" | base64 -d > /out/vm-ingest-password
-        printf '%s' "$$VL_INGEST_PASSWORD_B64" | base64 -d > /out/vl-ingest-password
+        printf '%s' "$$VL_INGEST_PASSWORD_B64" | base64 -d > /out/vector-secrets/vl_ingest_password
+        rm -f /out/vl-ingest-password
         chmod 644 /out/prometheus.yml /out/vector.yaml
-        chmod 600 /out/vm-ingest-password /out/vl-ingest-password
+        chmod 600 /out/vm-ingest-password /out/vector-secrets/vl_ingest_password
 
   node-exporter:
     image: prom/node-exporter:v1.13.1
@@ -179,7 +187,6 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
-        export VL_INGEST_PASSWORD=$$(cat /etc/vector/vl-ingest-password)
         exec vector --config /etc/vector/vector.yaml
 
 volumes:
