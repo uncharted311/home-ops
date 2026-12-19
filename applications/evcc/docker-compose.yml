@@ -86,7 +86,7 @@ services:
 
   # EVCC - https://github.com/evcc-io/evcc
   evcc:
-    image: evcc/evcc:0.321.0
+    image: evcc/evcc:0.321.1
     container_name: evcc
     environment:
       - TZ=Europe/Berlin
