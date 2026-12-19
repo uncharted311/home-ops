@@ -9,6 +9,7 @@
 
 ## Abschluss & Git-Commits
 - Sende am Ende einer Antwort **nur dann** eine Commit-Message, wenn tatsächlich noch nicht übertragene Änderungen im Repo vorliegen (zuvor per `git status`/`git diff` prüfen; bei reinen Rückfragen oder bereits committettem Stand keine Commit-Message wiederholen).
+- Commit-Messages immer kurz als **Einzeiler** im Format `<type>(<scope>): <subject>` ohne langen Body ausgeben.
 
 ## Repository-Standards
 - Alle Shell-, YAML-, JSON-, Compose- und Markdown-Dateien müssen **LF** (`CRLF=False`) ohne BOM verwenden.
