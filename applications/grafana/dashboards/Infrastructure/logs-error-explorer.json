@@ -1,0 +1,614 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "expr": "env:~\"^(${env:regex})$\" host:~\"^(${host:regex})$\" source_type:~\"^(${source_type:regex})$\" container_name:~\"^(${container_name:regex})$\" unit:~\"^(${unit:regex})$\" _msg:~\"${severity}\" _msg:~\"(?i)${search}\" | count()",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ],
+      "title": "Treffer (gefiltert)",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 25
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 0
+      },
+      "id": 2,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "expr": "env:~\"^(${env:regex})$\" host:~\"^(${host:regex})$\" source_type:~\"^(${source_type:regex})$\" container_name:~\"^(${container_name:regex})$\" unit:~\"^(${unit:regex})$\" _msg:~\"(?i)(\\\\berror\\\\b|\\\\bfatal\\\\b|\\\\bcrit(ical)?\\\\b|\\\\bemerg\\\\b|\\\\bpanic\\\\b|exception|traceback|segfault|oom-killer|out of memory|failed to|\\\" 50[0-9] )\" _msg:~\"(?i)${search}\" | count()",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ],
+      "title": "Harte Fehler (Error / Fatal / 5xx)",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              },
+              {
+                "color": "orange",
+                "value": 25
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 12,
+        "y": 0
+      },
+      "id": 3,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "expr": "env:~\"^(${env:regex})$\" host:~\"^(${host:regex})$\" source_type:~\"^(${source_type:regex})$\" container_name:~\"^(${container_name:regex})$\" unit:~\"^(${unit:regex})$\" _msg:~\"(?i)(\\\\bwarn(ing)?\\\\b|timeout|timed out|refused|unreachable|retry)\" _msg:~\"(?i)${search}\" | count()",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ],
+      "title": "Warnungen & Timeouts",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 5
+              },
+              {
+                "color": "red",
+                "value": 50
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 0
+      },
+      "id": 4,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "expr": "env:~\"^(${env:regex})$\" host:~\"^(${host:regex})$\" source_type:~\"^(${source_type:regex})$\" container_name:~\"^(${container_name:regex})$\" unit:~\"^(${unit:regex})$\" _msg:~\"(?i)(failed password|invalid user|authentication failure|password mismatch|unauthorized|forbidden|denied|\\\" 40[13] |\\\" 429 )\" _msg:~\"(?i)${search}\" | count()",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ],
+      "title": "Auth / Denied / 401 / 403 / 429",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 65,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 4
+      },
+      "id": 5,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "expr": "env:~\"^(${env:regex})$\" host:~\"^(${host:regex})$\" source_type:~\"^(${source_type:regex})$\" container_name:~\"^(${container_name:regex})$\" unit:~\"^(${unit:regex})$\" _msg:~\"${severity}\" _msg:~\"(?i)${search}\" | stats by (host) count()",
+          "legendFormat": "{{host}}",
+          "queryType": "statsRange",
+          "refId": "A"
+        }
+      ],
+      "title": "Treffer pro Host",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 65,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 4
+      },
+      "id": 6,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "expr": "env:~\"^(${env:regex})$\" host:~\"^(${host:regex})$\" source_type:~\"^(${source_type:regex})$\" container_name:~\"^(${container_name:regex})$\" unit:~\"^(${unit:regex})$\" _msg:~\"${severity}\" _msg:~\"(?i)${search}\" | stats by (container_name, unit) count()",
+          "legendFormat": "{{container_name}}{{unit}}",
+          "queryType": "statsRange",
+          "refId": "A"
+        }
+      ],
+      "title": "Treffer pro Container / Unit",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "h": 16,
+        "w": 24,
+        "x": 0,
+        "y": 11
+      },
+      "id": 7,
+      "options": {
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "prettifyLogMessage": false,
+        "showCommonLabels": false,
+        "showLabels": true,
+        "showTime": true,
+        "sortOrder": "Descending",
+        "wrapLogMessage": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "expr": "env:~\"^(${env:regex})$\" host:~\"^(${host:regex})$\" source_type:~\"^(${source_type:regex})$\" container_name:~\"^(${container_name:regex})$\" unit:~\"^(${unit:regex})$\" _msg:~\"${severity}\" _msg:~\"(?i)${search}\" | sort by (_time desc) | limit 500",
+          "queryType": "instant",
+          "refId": "A"
+        }
+      ],
+      "title": "Gefilterte Logs & Fehlermeldungen (max. 500)",
+      "type": "logs"
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "tags": [
+    "logs",
+    "errors",
+    "troubleshooting",
+    "victorialogs"
+  ],
+  "templating": {
+    "list": [
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victorialogs"
+        },
+        "definition": "",
+        "hide": 0,
+        "includeAll": true,
+        "label": "Environment",
+        "multi": true,
+        "name": "env",
+        "options": [],
+        "query": {
+          "field": "env",
+          "query": "*",
+          "type": "fieldValue"
+        },
+        "refresh": 2,
+        "regex": "",
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victorialogs"
+        },
+        "definition": "",
+        "hide": 0,
+        "includeAll": true,
+        "label": "Host",
+        "multi": true,
+        "name": "host",
+        "options": [],
+        "query": {
+          "field": "host",
+          "query": "env:~\"^(${env:regex})$\"",
+          "type": "fieldValue"
+        },
+        "refresh": 2,
+        "regex": "",
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victorialogs"
+        },
+        "definition": "",
+        "hide": 0,
+        "includeAll": true,
+        "label": "Logsource",
+        "multi": true,
+        "name": "source_type",
+        "options": [],
+        "query": {
+          "field": "source_type",
+          "query": "env:~\"^(${env:regex})$\" host:~\"^(${host:regex})$\"",
+          "type": "fieldValue"
+        },
+        "refresh": 2,
+        "regex": "",
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victorialogs"
+        },
+        "definition": "",
+        "hide": 0,
+        "includeAll": true,
+        "label": "Container",
+        "multi": true,
+        "name": "container_name",
+        "options": [],
+        "query": {
+          "field": "container_name",
+          "query": "env:~\"^(${env:regex})$\" host:~\"^(${host:regex})$\" source_type:~\"^(${source_type:regex})$\"",
+          "type": "fieldValue"
+        },
+        "refresh": 2,
+        "regex": "",
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victorialogs"
+        },
+        "definition": "",
+        "hide": 0,
+        "includeAll": true,
+        "label": "Unit / Datei",
+        "multi": true,
+        "name": "unit",
+        "options": [],
+        "query": {
+          "field": "unit",
+          "query": "env:~\"^(${env:regex})$\" host:~\"^(${host:regex})$\" source_type:~\"^(${source_type:regex})$\"",
+          "type": "fieldValue"
+        },
+        "refresh": 2,
+        "regex": "",
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": "Fehler & Warnungen",
+          "value": "(?i)(\\\\berror\\\\b|\\\\bfail(ed|ure)?\\\\b|\\\\bfatal\\\\b|\\\\bcrit(ical)?\\\\b|\\\\bemerg\\\\b|\\\\balert\\\\b|\\\\bpanic\\\\b|exception|traceback|segfault|oom|killed|refused|timeout|timed out|denied|mismatch|unauthorized|\\\\bwarn(ing)?\\\\b|\\\" 50[0-9] |\\\" 40[13] |\\\" 429 )"
+        },
+        "hide": 0,
+        "includeAll": false,
+        "label": "Filter-Preset",
+        "multi": false,
+        "name": "severity",
+        "options": [
+          {
+            "selected": true,
+            "text": "Fehler & Warnungen",
+            "value": "(?i)(\\\\berror\\\\b|\\\\bfail(ed|ure)?\\\\b|\\\\bfatal\\\\b|\\\\bcrit(ical)?\\\\b|\\\\bemerg\\\\b|\\\\balert\\\\b|\\\\bpanic\\\\b|exception|traceback|segfault|oom|killed|refused|timeout|timed out|denied|mismatch|unauthorized|\\\\bwarn(ing)?\\\\b|\\\" 50[0-9] |\\\" 40[13] |\\\" 429 )"
+          },
+          {
+            "selected": false,
+            "text": "Nur harte Fehler (Error / Fatal / 5xx)",
+            "value": "(?i)(\\\\berror\\\\b|\\\\bfatal\\\\b|\\\\bcrit(ical)?\\\\b|\\\\bemerg\\\\b|\\\\bpanic\\\\b|exception|traceback|segfault|oom-killer|out of memory|failed to|\\\" 50[0-9] )"
+          },
+          {
+            "selected": false,
+            "text": "Auth / Security / 401 / 403 / 429",
+            "value": "(?i)(failed password|invalid user|authentication failure|password mismatch|crowdsec|banned|unauthorized|forbidden|\\\" 40[13] |\\\" 429 )"
+          },
+          {
+            "selected": false,
+            "text": "Alle Logs (ohne Level-Filter)",
+            "value": ".*"
+          }
+        ],
+        "query": "Fehler & Warnungen : (?i)(\\\\berror\\\\b|\\\\bfail(ed|ure)?\\\\b|\\\\bfatal\\\\b|\\\\bcrit(ical)?\\\\b|\\\\bemerg\\\\b|\\\\balert\\\\b|\\\\bpanic\\\\b|exception|traceback|segfault|oom|killed|refused|timeout|timed out|denied|mismatch|unauthorized|\\\\bwarn(ing)?\\\\b|\\\" 50[0-9] |\\\" 40[13] |\\\" 429 ), Nur harte Fehler (Error / Fatal / 5xx) : (?i)(\\\\berror\\\\b|\\\\bfatal\\\\b|\\\\bcrit(ical)?\\\\b|\\\\bemerg\\\\b|\\\\bpanic\\\\b|exception|traceback|segfault|oom-killer|out of memory|failed to|\\\" 50[0-9] ), Auth / Security / 401 / 403 / 429 : (?i)(failed password|invalid user|authentication failure|password mismatch|crowdsec|banned|unauthorized|forbidden|\\\" 40[13] |\\\" 429 ), Alle Logs (ohne Level-Filter) : .*",
+        "skipUrlSync": false,
+        "type": "custom"
+      },
+      {
+        "current": {
+          "selected": false,
+          "text": "",
+          "value": ""
+        },
+        "hide": 0,
+        "label": "Suche (Text/Regex)",
+        "name": "search",
+        "options": [
+          {
+            "selected": true,
+            "text": "",
+            "value": ""
+          }
+        ],
+        "query": "",
+        "skipUrlSync": false,
+        "type": "textbox"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Logs & Fehler-Suche (VictoriaLogs)",
+  "uid": "logs-error-explorer",
+  "version": 1
+}

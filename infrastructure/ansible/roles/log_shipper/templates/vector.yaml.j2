@@ -47,6 +47,7 @@ transforms:
       if exists(.container_name) {
         .source_type = "docker"
         .unit = ""
+        del(.label)
       } else if exists(._SYSTEMD_UNIT) || exists(.SYSLOG_IDENTIFIER) {
         .source_type = "journald"
         .container_name = ""

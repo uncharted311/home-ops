@@ -78,6 +78,7 @@ services:
               if exists(.container_name) {
                 .source_type = "docker"
                 .unit = ""
+                del(.label)
               } else {
                 .source_type = "syslog"
                 .container_name = ""
