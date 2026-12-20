@@ -26,6 +26,7 @@
       - tzdata
       - fastfetch
       - btop
+      - nano
     state: present
     update_cache: true
 
