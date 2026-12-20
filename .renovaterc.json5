@@ -47,8 +47,6 @@
       ],
       datasourceTemplate: 'github-releases',
       versioningTemplate: 'semver',
-      extractVersionTemplate: '^(?<prefix>v)?(?<version>\\d+\\.\\d+\\.\\d+)$',
-      autoReplaceStringTemplate: 'version: "{{{currentValue}}}"',
     },
     {
       "customType": "regex",
