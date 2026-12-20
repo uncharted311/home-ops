@@ -86,8 +86,9 @@ services:
 
   # Immich - https://github.com/immich-app/immich
   immich:
-    image: ghcr.io/immich-app/immich-server:v3.4.3
+    image: ghcr.io/immich-app/immich-server:v4.0.0
     container_name: immich
+    user: "3007:3007"
     depends_on:
       redis:
         condition: service_healthy
@@ -95,15 +96,13 @@ services:
         condition: service_healthy
     environment:
       - TZ=Europe/Berlin
-      - PUID=3007
-      - PGID=3007
-      - UMASK=002
       - DB_PASSWORD=${DATABASE_PASSWORD:-}
       - DB_USERNAME=${DATABASE_USERNAME:-}
       - DB_DATABASE_NAME=${DATABASE_NAME:-}
     volumes:
       - /mnt/data:/data:rslave
       - /etc/localtime:/etc/localtime:ro
+      - /opt/docker/immich/cache:/cache:rw
     expose:
       - 2283/tcp # Webserver
     networks:
@@ -113,32 +112,22 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    cap_add:
-      - CHOWN
-      - DAC_OVERRIDE
-      - FOWNER
-      - SETGID
-      - SETUID
     healthcheck:
       disable: false
-    #healthcheck:
-    #  test: ["CMD-SHELL", "openssl x509 -checkend 604800 -noout -in /etc/letsencrypt/live/${SECRET_CERT_NAME}/fullchain.pem || exit 1"]
-    #  interval: 30s
-    #  timeout: 10s
-    #  retries: 10
     logging: *default-logging
 
   # Immich - https://github.com/immich-app/immich
   immich-machine-learning:
-    image: ghcr.io/immich-app/immich-machine-learning:v3.4.3
+    image: ghcr.io/immich-app/immich-machine-learning:v4.0.0
     container_name: immich-machine-learning
+    user: "3007:3007"
     environment:
       - TZ=Europe/Berlin
       - MACHINE_LEARNING_MODEL_REVISION=v2
       - MACHINE_LEARNING_MODEL_TTL=30
       - MACHINE_LEARNING_WORKERS=1
     volumes:
-      - model-cache:/cache
+      - /opt/docker/immich/ml-cache:/cache
     networks:
       - immich-internal
     restart: unless-stopped
@@ -148,11 +137,6 @@ services:
       - ALL
     healthcheck:
       disable: false
-    #healthcheck:
-    #  test: ["CMD-SHELL", "openssl x509 -checkend 604800 -noout -in /etc/letsencrypt/live/${SECRET_CERT_NAME}/fullchain.pem || exit 1"]
-    #  interval: 30s
-    #  timeout: 10s
-    #  retries: 10
     logging: *default-logging
     deploy:
       resources:
@@ -163,10 +147,11 @@ services:
   redis:
     image: docker.io/valkey/valkey:9.2.2-alpine
     container_name: redis
+    user: "3007:3007"
     environment:
       - TZ=Europe/Berlin
-    env_file:
-      - /opt/docker/.env
+    volumes:
+      - /opt/docker/immich/redis:/data
     networks:
       - immich-internal
     restart: unless-stopped
@@ -174,12 +159,6 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    cap_add:
-      - CHOWN
-      - DAC_OVERRIDE
-      - FOWNER
-      - SETGID
-      - SETUID
     healthcheck:
       test: ["CMD-SHELL", "redis-cli ping | grep -q PONG || exit 1"]
       interval: 30s
@@ -189,8 +168,9 @@ services:
 
   # Immich - https://github.com/immich-app/immich
   database:
-    image: ghcr.io/immich-app/postgres:18-vectorchord1.1.1-pgvector0.8.7
+    image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0
     container_name: database
+    user: "3007:3007"
     environment:
       TZ: Europe/Berlin
       POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-}
@@ -207,25 +187,10 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    cap_add:
-      - CHOWN
-      - DAC_OVERRIDE
-      - FOWNER
-      - SETGID
-      - SETUID
     healthcheck:
       disable: false
-    #healthcheck:
-    #  test: ["CMD-SHELL", "openssl x509 -checkend 604800 -noout -in /etc/letsencrypt/live/${SECRET_CERT_NAME}/fullchain.pem || exit 1"]
-    #  interval: 30s
-    #  timeout: 10s
-    #  retries: 10
     logging: *default-logging
 
-
-volumes:
-  model-cache:
-  immich-db-data:
 
 networks:
   immich-internal:
