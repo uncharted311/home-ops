@@ -1,0 +1,209 @@
+services:
+  # Rendert Gatus-Config und Nginx Basic-Auth-Datei aus GitOps-Templates + secrets.sops.env
+  status-config-generator:
+    image: alpine:3.25
+    container_name: status-config-generator
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    entrypoint: ["/bin/sh", "/render-configs.sh"]
+    environment:
+      - TZ=Europe/Berlin
+      - SECRET_DOMAIN=${SECRET_DOMAIN:-}
+      - STATUS_AUTH_USER=${STATUS_AUTH_USER:-}
+      - STATUS_AUTH_PASSWORD=${STATUS_AUTH_PASSWORD:-}
+      - STATUS_DISCORD_WEBHOOK_URL=${STATUS_DISCORD_WEBHOOK_URL:-}
+    volumes:
+      - ./scripts/render-configs.sh:/render-configs.sh:ro
+      - ./gatus/config.yaml.template:/templates/config.yaml.template:ro
+      - gatus-config:/out/gatus
+      - nginx-auth:/out/nginx-auth
+    networks:
+      - status-net
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /out/gatus/config.yaml && test -s /out/nginx-auth/status.htpasswd"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    logging: &default-logging
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+
+  # Certbot DNS-Cloudflare - https://github.com/cloudflare/certbot-dns-cloudflare
+  certbot:
+    image: certbot/dns-cloudflare:v5.12.1
+    container_name: certbot
+    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+    environment:
+      - TZ=Europe/Berlin
+      - SECRET_DOMAIN=${SECRET_DOMAIN:-}
+      - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
+      - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL:-}
+      - SECRET_CLOUDFLARE_API_TOKEN=${SECRET_CLOUDFLARE_API_TOKEN:-}
+    volumes:
+      - /opt/docker/certbot/certs:/etc/letsencrypt
+      - /opt/docker/certbot/certbot-entrypoint.sh:/entrypoint.sh:ro
+    networks:
+      - status-net
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/log/letsencrypt
+      - /var/lib/letsencrypt
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD-SHELL", "openssl x509 -checkend 604800 -noout -in /etc/letsencrypt/live/${SECRET_CERT_NAME:-}/fullchain.pem || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+  # Gatus External Status Monitor - https://github.com/TwiN/gatus (scratch image -> kein interner Healthcheck)
+  gatus:
+    image: ghcr.io/twin/gatus:v5.38.0
+    container_name: gatus
+    depends_on:
+      status-config-generator:
+        condition: service_healthy
+    environment:
+      - TZ=Europe/Berlin
+      - GATUS_CONFIG_PATH=/config/config.yaml
+      - GATUS_LOG_LEVEL=INFO
+    volumes:
+      - gatus-config:/config:ro
+      - gatus-data:/data
+    expose:
+      - 8080
+    networks:
+      - status-net
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 192M
+
+  # Nginx Reverse Proxy (TLS, Basic Auth & Rate-Limiting) - https://github.com/nginx/nginx
+  nginx:
+    image: nginx:1.31.9-alpine
+    container_name: nginx
+    depends_on:
+      certbot:
+        condition: service_healthy
+      status-config-generator:
+        condition: service_healthy
+      gatus:
+        condition: service_started
+    environment:
+      - TZ=Europe/Berlin
+      - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME
+      - SECRET_DOMAIN=${SECRET_DOMAIN:-}
+      - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
+    volumes:
+      - /opt/docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - /opt/docker/nginx/templates:/etc/nginx/templates:ro
+      - /opt/docker/nginx/includes:/etc/nginx/includes:ro
+      - /opt/docker/certbot/certs:/etc/letsencrypt:ro
+      - nginx-auth:/etc/nginx/auth:ro
+    ports:
+      - "80:80"
+      - "443:443"
+    networks:
+      - status-net
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+      - /var/run
+      - /etc/nginx/conf.d
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - CHOWN
+      - SETUID
+      - SETGID
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/healthz || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+  # CrowdSec Log-Parser & Agent -> zentrale LAPI (crowdsec.seifert.dev) - https://github.com/crowdsecurity/crowdsec
+  crowdsec:
+    image: crowdsecurity/crowdsec:v1.8.3
+    container_name: crowdsec
+    depends_on:
+      nginx:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - TZ=Europe/Berlin
+      - ENROLL_TAGS=docker
+      - GID=1000
+      - DISABLE_LOCAL_API=true
+      - LOCAL_API_URL=${CROWDSEC_LAPI_URL:-}
+      - AGENT_USERNAME=${CROWDSEC_LAPI_USERNAME:-}
+      - AGENT_PASSWORD=${CROWDSEC_LAPI_KEY:-}
+      - COLLECTIONS=crowdsecurity/linux crowdsecurity/nginx crowdsecurity/http-cve crowdsecurity/base-http-scenarios crowdsecurity/whitelist-good-actors
+      - PARSERS=crowdsecurity/whitelists
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /opt/docker/crowdsec/acquis.d:/etc/crowdsec/acquis.d:ro
+      - /opt/docker/crowdsec/data:/var/lib/crowdsec/data
+    networks:
+      - status-net
+    healthcheck:
+      test: ["CMD-SHELL", "pidof crowdsec >/dev/null && ( ( [ \"$${ENABLE_APPSEC:-false}\" != \"true\" ] && ! grep -rqE '^[[:space:]]*source:[[:space:]]*appsec' /etc/crowdsec/acquis* 2>/dev/null ) || grep -qiE ':1CFE [0-9a-f]+:0000 0A ' /proc/net/tcp /proc/net/tcp6 ) && ( [ \"$${DISABLE_LOCAL_API:-false}\" = \"true\" ] || wget -q --spider http://127.0.0.1:8080/health )"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+networks:
+  status-net:
+    driver: bridge
+
+volumes:
+  gatus-config: {}
+  gatus-data: {}
+  nginx-auth: {}

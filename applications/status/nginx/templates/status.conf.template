@@ -1,0 +1,51 @@
+limit_req_zone $binary_remote_addr zone=status_ratelimit:10m rate=10r/s;
+limit_req_status 429;
+limit_conn_zone $binary_remote_addr zone=status_connlimit:10m;
+limit_conn_status 429;
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name status.${SECRET_DOMAIN};
+
+    ssl_certificate /etc/letsencrypt/live/${SECRET_CERT_NAME}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${SECRET_CERT_NAME}/privkey.pem;
+
+    include /etc/nginx/includes/public_ssl_params.conf;
+    include /etc/nginx/includes/default_reverse_proxys.conf;
+    include /etc/nginx/includes/default_header_params.conf;
+
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self';" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header Permissions-Policy "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()" always;
+
+    access_log /dev/stdout combined if=$loggable;
+    error_log /dev/stderr warn;
+
+    client_body_timeout 10s;
+    client_header_timeout 10s;
+    send_timeout 15s;
+    client_max_body_size 1m;
+
+    location ~ /\.(?!well-known) {
+        return 404;
+    }
+
+    location / {
+        if ($request_method !~ ^(GET|HEAD|OPTIONS)$) {
+            return 405;
+        }
+
+        limit_conn status_connlimit 20;
+        limit_req zone=status_ratelimit burst=30 nodelay;
+
+        auth_basic "Status Monitor";
+        auth_basic_user_file /etc/nginx/auth/status.htpasswd;
+        proxy_set_header Authorization "";
+
+        set $upstream_backend http://gatus:8080;
+        proxy_pass $upstream_backend;
+        include /etc/nginx/includes/default_proxy_params.conf;
+    }
+}

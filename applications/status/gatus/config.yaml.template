@@ -1,0 +1,109 @@
+web:
+  port: 8080
+
+storage:
+  type: sqlite
+  path: /data/data.db
+
+#DISCORD_START#
+alerting:
+  discord:
+    webhook-url: "__STATUS_DISCORD_WEBHOOK_URL__"
+    default-alert:
+      enabled: true
+      failure-threshold: 3
+      success-threshold: 2
+      send-on-resolved: true
+#DISCORD_END#
+
+endpoints:
+  - name: Auth (Pocket-ID)
+    group: Home & Tunnel
+    url: "https://auth.__SECRET_DOMAIN__/"
+    interval: 60s
+    method: GET
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts: #DISCORD_LINE#
+      - type: discord #DISCORD_LINE#
+
+  - name: ZTNA (Pangolin)
+    group: Home & Tunnel
+    url: "https://ztna.__SECRET_DOMAIN__/"
+    interval: 60s
+    method: GET
+    conditions:
+      - "[CONNECTED] == true"
+      - "[STATUS] < 500"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts: #DISCORD_LINE#
+      - type: discord #DISCORD_LINE#
+
+  - name: CI/CD Webhook (Komodo)
+    group: Home & Tunnel
+    url: "https://cicd.__SECRET_DOMAIN__/listener/github/procedure"
+    interval: 2m
+    method: GET
+    conditions:
+      - "[CONNECTED] == true"
+      - "[STATUS] < 500"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts: #DISCORD_LINE#
+      - type: discord #DISCORD_LINE#
+
+  - name: VictoriaMetrics Ingest
+    group: Home & Tunnel
+    url: "https://vm-ingest.__SECRET_DOMAIN__/api/v1/write"
+    interval: 2m
+    method: GET
+    conditions:
+      - "[CONNECTED] == true"
+      - "[STATUS] < 500"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts: #DISCORD_LINE#
+      - type: discord #DISCORD_LINE#
+
+  - name: VictoriaLogs Ingest
+    group: Home & Tunnel
+    url: "https://vl-ingest.__SECRET_DOMAIN__/insert/jsonline"
+    interval: 2m
+    method: GET
+    conditions:
+      - "[CONNECTED] == true"
+      - "[STATUS] < 500"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts: #DISCORD_LINE#
+      - type: discord #DISCORD_LINE#
+
+  - name: PatchMon
+    group: Home & Tunnel
+    url: "https://patchmgmt.__SECRET_DOMAIN__/"
+    interval: 2m
+    method: GET
+    conditions:
+      - "[CONNECTED] == true"
+      - "[STATUS] < 500"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts: #DISCORD_LINE#
+      - type: discord #DISCORD_LINE#
+
+  - name: CrowdSec LAPI (oc-arm2)
+    group: Public Infrastructure
+    url: "https://crowdsec.__SECRET_DOMAIN__:8443/v1/"
+    interval: 60s
+    method: GET
+    conditions:
+      - "[CONNECTED] == true"
+      - "[STATUS] < 500"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+    alerts: #DISCORD_LINE#
+      - type: discord #DISCORD_LINE#
+
+  - name: Local Status Nginx
+    group: Public Infrastructure
+    url: "http://nginx/healthz"
+    interval: 30s
+    method: GET
+    conditions:
+      - "[STATUS] == 200"
