@@ -11,6 +11,8 @@ services:
         condition: service_healthy
       pangolin-db:
         condition: service_healthy
+      ztna-config-generator:
+        condition: service_healthy
     restart: unless-stopped
     environment:
       - TZ=Europe/Berlin
@@ -68,10 +70,10 @@ services:
       start_period: 5s
     logging: *default-logging
 
-  # Rendert Traefik Dynamic-Config aus GitOps-Template + secrets.sops.env
-  traefik-config-generator:
+  # Rendert Pangolin- und Traefik-Configs aus GitOps-Templates + secrets.sops.env
+  ztna-config-generator:
     image: alpine:3.25
-    container_name: traefik-config-generator
+    container_name: ztna-config-generator
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
@@ -79,18 +81,30 @@ services:
     environment:
       - TZ=Europe/Berlin
       - SECRET_DOMAIN=${SECRET_DOMAIN:-}
+      - SECRET_ZTNA_DOMAIN=${SECRET_ZTNA_DOMAIN:-}
+      - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL:-}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-}
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+      - PANGOLIN_SERVER_SECRET=${PANGOLIN_SERVER_SECRET:-}
+      - PANGOLIN_SMTP_HOST=${PANGOLIN_SMTP_HOST:-}
+      - PANGOLIN_SMTP_USER=${PANGOLIN_SMTP_USER:-}
+      - PANGOLIN_SMTP_PASSWORD=${PANGOLIN_SMTP_PASSWORD:-}
+      - PANGOLIN_SMTP_NO_REPLY=${PANGOLIN_SMTP_NO_REPLY:-}
+      - PANGOLIN_TRAEFIK_CONFIG_TOKEN=${PANGOLIN_TRAEFIK_CONFIG_TOKEN:-}
       - TRAEFIK_CROWDSEC_LAPI_HOST=${TRAEFIK_CROWDSEC_LAPI_HOST:-}
       - TRAEFIK_CROWDSEC_LAPI_KEY=${TRAEFIK_CROWDSEC_LAPI_KEY:-}
       - TRAEFIK_CROWDSEC_CAPTCHA_SITE_KEY=${TRAEFIK_CROWDSEC_CAPTCHA_SITE_KEY:-}
       - TRAEFIK_CROWDSEC_CAPTCHA_SECRET_KEY=${TRAEFIK_CROWDSEC_CAPTCHA_SECRET_KEY:-}
-      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
       - TRAEFIK_DASHBOARD_BASICAUTH_ADMIN=${TRAEFIK_DASHBOARD_BASICAUTH_ADMIN:-}
     volumes:
       - ./scripts/render-configs.sh:/render-configs.sh:ro
+      - ./pangolin/config.yml.template:/templates/pangolin_config.yml.template:ro
+      - ./traefik/traefik_config.yml.template:/templates/traefik_config.yml.template:ro
       - ./traefik/dynamic/dynamic_config.yml.template:/templates/dynamic_config.yml.template:ro
-      - traefik-dynamic:/out
+      - /opt/docker/pangolin/config:/out/pangolin
+      - traefik-config:/out/traefik
     healthcheck:
-      test: ["CMD-SHELL", "test -s /out/dynamic_config.yml"]
+      test: ["CMD-SHELL", "test -s /out/pangolin/config.yml && test -s /out/traefik/traefik_config.yml && test -s /out/traefik/dynamic/dynamic_config.yml"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -108,7 +122,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      traefik-config-generator:
+      ztna-config-generator:
         condition: service_healthy
     network_mode: service:gerbil
     security_opt:
@@ -124,10 +138,9 @@ services:
       CLOUDFLARE_DNS_API_TOKEN: ${CLOUDFLARE_DNS_API_TOKEN:-}  # Cloudflare ACME API TOKEN
       TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_ACME_EMAIL: ${SECRET_ADMIN_EMAIL:-}
     command:
-      - --configFile=/etc/traefik/traefik_config.yml
+      - --configFile=/etc/traefik/config/traefik_config.yml
     volumes:
-      - ./traefik/traefik_config.yml:/etc/traefik/traefik_config.yml:ro
-      - traefik-dynamic:/etc/traefik/dynamic:ro
+      - traefik-config:/etc/traefik/config:ro
       - ./traefik/sites/captcha.html:/etc/traefik/sites/captcha.html:ro
       - ./traefik/sites/ban.html:/etc/traefik/sites/ban.html:ro
       - /opt/docker/traefik/letsencrypt:/letsencrypt
@@ -267,7 +280,7 @@ services:
 
 volumes:
   pangolin-pgdata:
-  traefik-dynamic:
+  traefik-config:
 
 networks:
   default:

@@ -6,8 +6,10 @@ providers:
     endpoint: "http://pangolin:3001/api/v1/traefik-config"
     pollInterval: "5s"
     pollTimeout: "10s"
+    headers:
+      Authorization: 'Bearer __PANGOLIN_TRAEFIK_CONFIG_TOKEN__'
   file:
-    filename: "/etc/traefik/dynamic/dynamic_config.yml"
+    filename: "/etc/traefik/config/dynamic/dynamic_config.yml"
 experimental:
   plugins:
     badger:
@@ -71,7 +73,7 @@ certificatesResolvers:
         resolvers:
           - "1.1.1.1:53"
           - "1.0.0.1:53"
-      email: admin@seifert.dev
+      email: '__SECRET_ADMIN_EMAIL__'
       storage: "/letsencrypt/acme.json"
       caServer: "https://acme-v02.api.letsencrypt.org/directory"
 entryPoints:

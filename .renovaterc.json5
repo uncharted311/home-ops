@@ -40,6 +40,7 @@
       description: 'Traefik plugins',
       managerFilePatterns: [
         '/\\.ya?ml$/',
+        '/\\.ya?ml\\.template$/',
         '/\\.toml$/',
       ],
       matchStrings: [

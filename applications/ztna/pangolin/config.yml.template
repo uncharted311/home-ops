@@ -1,0 +1,72 @@
+# https://docs.pangolin.net/
+
+gerbil:
+  start_port: 51820
+  base_endpoint: '__SECRET_ZTNA_DOMAIN__'
+  subnet_group: "100.89.0.0/16"      # IP address CIDR range for Gerbil exit node subnets.
+  block_size: 24                     # Block size for Gerbil exit node CIDR ranges.
+  site_block_size: 30                # Block size for site CIDR ranges connected to Gerbil.
+  # Org Subnet: 100.90.128.0/24
+  # Utility Subnet: 100.96.128.0/24
+
+app:
+  dashboard_url: 'https://__SECRET_ZTNA_DOMAIN__'
+  log_level: "info"
+  telemetry:
+    anonymous_usage: false
+
+domains:
+  domain1:
+    base_domain: '__SECRET_DOMAIN__'
+    cert_resolver: "letsencrypt"
+    prefer_wildcard_cert: true
+
+traefik:
+  config_token: '__PANGOLIN_TRAEFIK_CONFIG_TOKEN__'
+  # additional_middlewares: ["secured-stack@file"]
+
+acme:
+  acme_json_path: "/letsencrypt/acme.json"
+
+postgres:
+  connection_string: 'postgresql://pangolin:__POSTGRES_PASSWORD__@pangolin-db:5432/pangolin?sslmode=disable'
+
+server:
+  secret: '__PANGOLIN_SERVER_SECRET__'
+  cors:
+    origins: ['https://__SECRET_ZTNA_DOMAIN__']
+    methods: ["GET", "POST", "PUT", "DELETE", "PATCH"]
+    allowed_headers: ["X-CSRF-Token", "Content-Type"]
+    credentials: false
+  maxmind_db_path: "/app/geoip/GeoLite2/GeoLite2-Country.mmdb"
+  maxmind_asn_path: "/app/geoip/GeoLite2/GeoLite2-ASN.mmdb"
+  trust_proxy: 2
+
+email:
+  smtp_host: '__PANGOLIN_SMTP_HOST__'
+  smtp_port: 587
+  smtp_user: '__PANGOLIN_SMTP_USER__'
+  smtp_pass: '__PANGOLIN_SMTP_PASSWORD__'
+  no_reply: '__PANGOLIN_SMTP_NO_REPLY__'
+
+rate_limits:
+  global:
+    window_minutes: 1
+    max_requests: 100
+  auth:
+    window_minutes: 1
+    max_requests: 100
+
+offline_checker:
+  check_interval_ms: 30000 # 30 seconds
+  newt_threshold_ms: 120000 # 2 minutes
+  newt_wireguard_threshold_ms: 480000 # 8 minutes
+  olm_threshold_ms: 120000 # 2 minutes
+  remote_exit_node_threshold_ms: 120000 # 2 minutes
+
+flags:
+  require_email_verification: false
+  disable_signup_without_invite: true
+  disable_user_create_org: true
+  allow_raw_resources: true
+  enable_acme_cert_sync: true
