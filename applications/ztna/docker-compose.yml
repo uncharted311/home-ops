@@ -1,6 +1,6 @@
 services:
   pangolin:
-    image: fosrl/pangolin:ee-postgresql-1.26.0
+    image: fosrl/pangolin:ee-postgresql-1.28.3
     container_name: pangolin
     security_opt:
       - no-new-privileges:true

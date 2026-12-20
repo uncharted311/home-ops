@@ -121,6 +121,7 @@
       ],
       matchPackageNames: [
         'fosrl/pangolin',
+        'docker.io/fosrl/pangolin',
         'ghcr.io/fosrl/pangolin',
       ],
       versioning: 'regex:^(?<compatibility>(?:ee-postgresql|ee|postgresql)-)?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$',
