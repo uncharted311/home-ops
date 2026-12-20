@@ -14,9 +14,11 @@
     enabled: true
   when: ansible_facts['os_family'] == 'Alpine'
 
-- name: Bootstrap - Debian - Curl für Auto-Reboot installieren
+- name: Bootstrap - Debian - Cron und Curl für Auto-Reboot installieren
   ansible.builtin.apt:
-    name: curl
+    name:
+      - cron
+      - curl
     state: present
     update_cache: true
     cache_valid_time: 3600

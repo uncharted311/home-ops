@@ -68,6 +68,13 @@
         force: true
       no_log: true
 
+    - name: PatchMon - Server-Hostname im heruntergeladenen Installationsskript anpassen
+      ansible.builtin.replace:
+        path: /tmp/patchmon-install.sh
+        regexp: "{{ (patchmon_agent_enroll_url | regex_replace('^https?://', '') | regex_replace('/$', '')) | regex_escape }}"
+        replace: "{{ patchmon_agent_server_url | regex_replace('^https?://', '') | regex_replace('/$', '') }}"
+      when: patchmon_agent_server_url != patchmon_agent_enroll_url
+
     - name: PatchMon - Offizielles Installationsskript ausführen
       ansible.builtin.command:
         cmd: "sh /tmp/patchmon-install.sh"

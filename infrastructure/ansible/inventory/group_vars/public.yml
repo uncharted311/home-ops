@@ -19,6 +19,9 @@ public_vmagent_remote_write_url: "https://vm-ingest.seifert.dev/api/v1/write"
 # Zentrale Log-Sammlung via Vector (TLS Push zu vl-ingest)
 log_shipper_enabled: true
 
+# PatchMon über öffentlichen Proxy-Endpunkt (Auto-Enrollment läuft via localhost intern)
+patchmon_agent_server_url: "https://patchmgmt.seifert.dev"
+
 # Selektives Host- & Datenbank-Backup (nur Public-/Cloud-Hosts, Ziel /var/opt/backup)
 public_backup_enabled: true
 public_backup_dir: "/var/opt/backup"

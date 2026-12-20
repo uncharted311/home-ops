@@ -144,7 +144,7 @@
         'vansmak/episeerr',
         'docker.io/vansmak/episeerr',
       ],
-      allowedVersions: '!=4.1.6',
+      allowedVersions: '!/^4\\.1\\.6$/',
     },
   ],
 }

@@ -58,7 +58,7 @@
 
     - name: PatchMon - Direct Auto-Enrollment am Server ausführen
       ansible.builtin.uri:
-        url: "{{ patchmon_agent_server_url }}/api/v1/auto-enrollment/enroll"
+        url: "{{ patchmon_agent_enroll_url }}/api/v1/auto-enrollment/enroll"
         method: POST
         headers:
           X-Auto-Enrollment-Key: "{{ patchmon_agent_enroll_key }}"
