@@ -79,9 +79,12 @@ certificatesResolvers:
 entryPoints:
   ping:
     address: ":8080"
+    http:
+      aliasHeadersStrategy: delete
   web:
     address: ":80"
     http:
+      aliasHeadersStrategy: delete
       redirections: # Only caring for https based traffic.
         entryPoint:
           to: websecure
