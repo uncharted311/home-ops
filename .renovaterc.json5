@@ -135,5 +135,16 @@
       ],
       versioning: 'regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:\\.\\d+)?-(?<build>\\d+)$',
     },
+    {
+      description: 'Skip broken vansmak/episeerr 4.1.6 release (missing feeds module in image)',
+      matchDatasources: [
+        'docker',
+      ],
+      matchPackageNames: [
+        'vansmak/episeerr',
+        'docker.io/vansmak/episeerr',
+      ],
+      allowedVersions: '!=4.1.6',
+    },
   ],
 }
