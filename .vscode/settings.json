@@ -32,7 +32,11 @@
         "files.encoding": "utf8",
         "editor.formatOnSave": false,
         "editor.inlineSuggest.enabled": false,
-        "editor.quickSuggestions": false
+        "editor.quickSuggestions": {
+            "comments": "off",
+            "strings": "off",
+            "other": "off"
+        }
     },
     "github.copilot.enable": {
         "*": true,
