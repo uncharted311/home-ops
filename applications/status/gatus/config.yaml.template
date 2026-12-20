@@ -107,3 +107,25 @@ endpoints:
     method: GET
     conditions:
       - "[STATUS] == 200"
+
+  - name: Home WAN IPv4 (Ping)
+    group: Home & Tunnel
+    url: "icmp://ipv4.__SECRET_DOMAIN__"
+    interval: 60s
+    client:
+      network: "ip4"
+    conditions:
+      - "[CONNECTED] == true"
+    alerts: #DISCORD_LINE#
+      - type: discord #DISCORD_LINE#
+
+  - name: Home WAN IPv6 (Ping)
+    group: Home & Tunnel
+    url: "icmp://ipv6.__SECRET_DOMAIN__"
+    interval: 60s
+    client:
+      network: "ip6"
+    conditions:
+      - "[CONNECTED] == true"
+    alerts: #DISCORD_LINE#
+      - type: discord #DISCORD_LINE#
