@@ -132,7 +132,7 @@ if grep -qE '/opt/docker/grafana/data' docker-compose.yml 2>/dev/null; then
 fi
 ```
 
-## Default Post-Deploy (generisch + Grafana)
+## Default Post-Deploy (generisch + Grafana / ZTNA / Status)
 
 ```sh
 # Nginx nur neu laden, wenn der Container läuft und sich Configs geändert haben
@@ -145,7 +145,7 @@ fi
 
 # CrowdSec nur neu starten, wenn der Container läuft und sich acquis-Dateien geändert haben
 if [ -d /opt/docker/crowdsec/acquis.d ] && docker ps --format '{{.Names}}' | grep -qx 'crowdsec'; then
-  CROWDSEC_HASH=$(find /opt/docker/crowdsec/acquis.d -maxdepth 2 -name "*.conf" -type f 2>/dev/null | sort | xargs md5sum | md5sum | cut -d' ' -f1)
+  CROWDSEC_HASH=$(find /opt/docker/crowdsec/acquis.d -maxdepth 2 \( -name "*.conf" -o -name "*.yml" -o -name "*.yaml" \) -type f 2>/dev/null | sort | xargs md5sum | md5sum | cut -d' ' -f1)
   if [ "$CROWDSEC_HASH" != "$(cat /tmp/crowdsec_acquis_total.md5 2>/dev/null)" ]; then
     docker restart crowdsec >/dev/null 2>&1 && echo "$CROWDSEC_HASH" > /tmp/crowdsec_acquis_total.md5
   fi
@@ -169,6 +169,55 @@ if [ -d ./provisioning ] && docker ps --format '{{.Names}}' | grep -qx 'grafana'
     GRAFANA_PROV_HASH=$(printf '%s\n' "$PROV_FILES" | xargs md5sum | md5sum | cut -d' ' -f1)
     if [ "$GRAFANA_PROV_HASH" != "$(cat /tmp/grafana_prov_total.md5 2>/dev/null)" ]; then
       docker restart grafana >/dev/null 2>&1 && echo "$GRAFANA_PROV_HASH" > /tmp/grafana_prov_total.md5
+    fi
+  fi
+fi
+
+# ZTNA: Config-Generator & abhängige Dienste nur neu starten, wenn sich Templates/Scripts geändert haben
+if docker ps --format '{{.Names}}' | grep -qx 'ztna-config-generator'; then
+  ZTNA_TRAEFIK_FILES=$(find ./scripts ./traefik -type f 2>/dev/null | sort)
+  ZTNA_PANGOLIN_FILES=$(find ./scripts ./pangolin -type f 2>/dev/null | sort)
+  ZTNA_TRAEFIK_HASH=$([ -n "$ZTNA_TRAEFIK_FILES" ] && printf '%s\n' "$ZTNA_TRAEFIK_FILES" | xargs md5sum | md5sum | cut -d' ' -f1 || echo "")
+  ZTNA_PANGOLIN_HASH=$([ -n "$ZTNA_PANGOLIN_FILES" ] && printf '%s\n' "$ZTNA_PANGOLIN_FILES" | xargs md5sum | md5sum | cut -d' ' -f1 || echo "")
+
+  NEED_TRAEFIK_RESTART=0
+  NEED_PANGOLIN_RESTART=0
+  [ -n "$ZTNA_TRAEFIK_HASH" ] && [ "$ZTNA_TRAEFIK_HASH" != "$(cat /tmp/ztna_traefik_total.md5 2>/dev/null)" ] && NEED_TRAEFIK_RESTART=1
+  [ -n "$ZTNA_PANGOLIN_HASH" ] && [ "$ZTNA_PANGOLIN_HASH" != "$(cat /tmp/ztna_pangolin_total.md5 2>/dev/null)" ] && NEED_PANGOLIN_RESTART=1
+
+  if [ "$NEED_TRAEFIK_RESTART" = "1" ] || [ "$NEED_PANGOLIN_RESTART" = "1" ]; then
+    docker restart ztna-config-generator >/dev/null 2>&1
+    i=0
+    while [ "$i" -lt 20 ]; do
+      [ "$(docker inspect -f '{{.State.Health.Status}}' ztna-config-generator 2>/dev/null)" = "healthy" ] && break
+      sleep 1
+      i=$((i + 1))
+    done
+    if [ "$NEED_PANGOLIN_RESTART" = "1" ]; then
+      docker restart pangolin >/dev/null 2>&1 && echo "$ZTNA_PANGOLIN_HASH" > /tmp/ztna_pangolin_total.md5
+    fi
+    if [ "$NEED_TRAEFIK_RESTART" = "1" ]; then
+      docker restart traefik >/dev/null 2>&1 && echo "$ZTNA_TRAEFIK_HASH" > /tmp/ztna_traefik_total.md5
+    fi
+  fi
+fi
+
+# Status: Gatus / wan-probe nur neu starten, wenn sich Templates/Scripts geändert haben
+if docker ps --format '{{.Names}}' | grep -qx 'status-config-generator'; then
+  STATUS_FILES=$(find ./scripts ./gatus -type f 2>/dev/null | sort)
+  if [ -n "$STATUS_FILES" ]; then
+    STATUS_HASH=$(printf '%s\n' "$STATUS_FILES" | xargs md5sum | md5sum | cut -d' ' -f1)
+    if [ "$STATUS_HASH" != "$(cat /tmp/status_config_total.md5 2>/dev/null)" ]; then
+      docker restart status-config-generator >/dev/null 2>&1
+      i=0
+      while [ "$i" -lt 20 ]; do
+        [ "$(docker inspect -f '{{.State.Health.Status}}' status-config-generator 2>/dev/null)" = "healthy" ] && break
+        sleep 1
+        i=$((i + 1))
+      done
+      docker ps --format '{{.Names}}' | grep -qx 'gatus' && docker restart gatus >/dev/null 2>&1
+      docker ps --format '{{.Names}}' | grep -qx 'wan-probe' && docker restart wan-probe >/dev/null 2>&1
+      echo "$STATUS_HASH" > /tmp/status_config_total.md5
     fi
   fi
 fi
