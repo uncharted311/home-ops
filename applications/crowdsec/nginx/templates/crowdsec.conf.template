@@ -23,11 +23,13 @@ server {
     # --- IP-Whitelist (Zugriffsschutz) --- #
     include /etc/nginx/admin.conf/whitelist_admin.conf;
     allow ${PUBLIC_IPv4_ZTNA};
+    allow ${PUBLIC_IPv4_OC_ARM1};
     allow ${PUBLIC_IPv4_OC_ARM2};
     allow ${PUBLIC_IPv4_OC_AMD1};
     allow ${PUBLIC_IPv4_OC_AMD2};
     allow ${PUBLIC_IPv4_MAIL};
     allow ${PUBLIC_IPv6_ZTNA};
+    allow ${PUBLIC_IPv6_OC_ARM1};
     allow ${PUBLIC_IPv6_OC_ARM2};
     allow ${PUBLIC_IPv6_OC_AMD1};
     allow ${PUBLIC_IPv6_OC_AMD2};
