@@ -106,7 +106,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 32M
+          memory: 128M
 
   # Gatus External Status Monitor - https://github.com/TwiN/gatus (scratch image -> kein interner Healthcheck)
   gatus:
