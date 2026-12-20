@@ -68,30 +68,34 @@ services:
       start_period: 5s
     logging: *default-logging
 
-  # Config Generator for Blocky
+  # Rendert Traefik Dynamic-Config aus GitOps-Template + secrets.sops.env
   traefik-config-generator:
     image: alpine:3.25
     container_name: traefik-config-generator
-    restart: always
+    restart: unless-stopped
     security_opt:
       - no-new-privileges:true
-    env_file:
-      - /opt/docker/secrets.env
+    entrypoint: ["/bin/sh", "/render-configs.sh"]
     environment:
       - TZ=Europe/Berlin
+      - SECRET_DOMAIN=${SECRET_DOMAIN:-}
+      - TRAEFIK_CROWDSEC_LAPI_HOST=${TRAEFIK_CROWDSEC_LAPI_HOST:-}
+      - TRAEFIK_CROWDSEC_LAPI_KEY=${TRAEFIK_CROWDSEC_LAPI_KEY:-}
+      - TRAEFIK_CROWDSEC_CAPTCHA_SITE_KEY=${TRAEFIK_CROWDSEC_CAPTCHA_SITE_KEY:-}
+      - TRAEFIK_CROWDSEC_CAPTCHA_SECRET_KEY=${TRAEFIK_CROWDSEC_CAPTCHA_SECRET_KEY:-}
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+      - TRAEFIK_DASHBOARD_BASICAUTH_ADMIN=${TRAEFIK_DASHBOARD_BASICAUTH_ADMIN:-}
     volumes:
-      - /opt/docker/traefik/config/dynamic/:/mnt/config/
-    command: >
-      sh -c "apk add --no-cache gettext >/dev/null &&
-             envsubst < /mnt/config/dynamic_config.yml.template > /mnt/config/dynamic_config.yml &&
-             chown 1000:1000 /mnt/config/dynamic_config.yml &&
-             echo 'Config generiert, schlafe jetzt...' &&
-             sleep infinity"
+      - ./scripts/render-configs.sh:/render-configs.sh:ro
+      - ./traefik/dynamic/dynamic_config.yml.template:/templates/dynamic_config.yml.template:ro
+      - traefik-dynamic:/out
     healthcheck:
-      test: ["CMD-SHELL", "[ -f /mnt/config/dynamic_config.yml ] || exit 1"]
+      test: ["CMD-SHELL", "test -s /out/dynamic_config.yml"]
       interval: 10s
-      timeout: 10s
-      retries: 3
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    logging: *default-logging
 
   traefik:
     image: traefik:v3.8.3
@@ -122,10 +126,10 @@ services:
     command:
       - --configFile=/etc/traefik/traefik_config.yml
     volumes:
-      - /opt/docker/traefik/config/traefik_config.yml:/etc/traefik/traefik_config.yml
-      - /opt/docker/traefik/config/dynamic/dynamic_config.yml:/etc/traefik/dynamic/dynamic_config.yml
-      - /opt/docker/traefik/config/sites/captcha.html:/etc/traefik/sites/captcha.html
-      - /opt/docker/traefik/config/sites/ban.html:/etc/traefik/sites/ban.html
+      - ./traefik/traefik_config.yml:/etc/traefik/traefik_config.yml:ro
+      - traefik-dynamic:/etc/traefik/dynamic:ro
+      - ./traefik/sites/captcha.html:/etc/traefik/sites/captcha.html:ro
+      - ./traefik/sites/ban.html:/etc/traefik/sites/ban.html:ro
       - /opt/docker/traefik/letsencrypt:/letsencrypt
       - /opt/docker/traefik/geoblock:/var/lib/geoblock
       - /var/log/traefik:/var/log/traefik
@@ -245,13 +249,14 @@ services:
       LOCAL_API_URL: ${CROWDSEC_LAPI_URL:-}                   # Crowdsec Central LAPI URL https://example.com:8443
       AGENT_USERNAME: ${CROWDSEC_LAPI_USERNAME:-}             # Crowdsec Maschine Username
       AGENT_PASSWORD: ${CROWDSEC_LAPI_PASSWORD:-}             # Crowdsec Maschine Password
-      COLLECTIONS: crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules
+      COLLECTIONS: crowdsecurity/traefik crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules
       ENROLL_TAGS: docker
       GID: "1000"
       PARSERS: crowdsecurity/whitelists
     volumes:
       - /opt/docker/crowdsec/config:/etc/crowdsec
       - /opt/docker/crowdsec/data:/var/lib/crowdsec/data
+      - /var/log/traefik:/var/log/traefik:ro
     healthcheck:
       test: ["CMD-SHELL", "pidof crowdsec >/dev/null && ( ( [ \"$${ENABLE_APPSEC:-false}\" != \"true\" ] && ! grep -rqE '^[[:space:]]*source:[[:space:]]*appsec' /etc/crowdsec/acquis* 2>/dev/null ) || grep -qiE ':1CFE [0-9a-f]+:0000 0A ' /proc/net/tcp /proc/net/tcp6 ) && ( [ \"$${DISABLE_LOCAL_API:-false}\" = \"true\" ] || wget -q --spider http://127.0.0.1:8080/health )"]
       interval: 30s
@@ -262,6 +267,7 @@ services:
 
 volumes:
   pangolin-pgdata:
+  traefik-dynamic:
 
 networks:
   default:
