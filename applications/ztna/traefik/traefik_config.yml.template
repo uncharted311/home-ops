@@ -103,8 +103,13 @@ entryPoints:
         options: default
         certResolver: letsencrypt
       encodedCharacters:
-        allowEncodedSlash: true
-        allowEncodedQuestionMark: true
+        allowEncodedSlash: false
+        allowEncodedBackSlash: false
+        allowEncodedNullCharacter: false
+        allowEncodedSemicolon: false
+        allowEncodedPercent: false
+        allowEncodedQuestionMark: false
+        allowEncodedHash: false
       aliasHeadersStrategy: delete
       middlewares:
         - secured-stack@file
