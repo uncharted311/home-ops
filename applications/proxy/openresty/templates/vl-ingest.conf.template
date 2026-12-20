@@ -25,6 +25,8 @@ server {
     allow 2a01:239:484:7200::1;                # ztna.seifert.dev
     allow 87.106.21.63;                        # mail.seifert.dev
     allow 2a01:239:444:9600::1;                # mail.seifert.dev
+    allow 130.61.130.35;                       # oc-arm1.seifert.dev
+    allow 2603:c020:8024:1f01:0:9e21:758d:4f5e; # oc-arm1.seifert.dev
     allow 130.162.231.88;                      # crowdsec.seifert.dev (oc-arm2.seifert.dev)
     allow 2603:c020:8024:1f02:0:af1b:2169:3e08; # crowdsec.seifert.dev (oc-arm2.seifert.dev)
     allow 141.147.26.211;                      # ts.seifert.dev
