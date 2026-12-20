@@ -1,6 +1,8 @@
 #!/bin/sh
 set -eu
 
+apk add --no-cache busybox-extras >/dev/null
+
 if [ -z "${SECRET_DOMAIN:-}" ]; then
   echo "FEHLER: SECRET_DOMAIN muss gesetzt sein!" >&2
   exit 1
