@@ -3,6 +3,7 @@ services:
   periphery:
     image: ghcr.io/moghtech/komodo-periphery:{{ komodo_periphery_version }}
     container_name: komodo-periphery
+    init: true
     restart: unless-stopped
     environment:
       TZ: "{{ timezone }}"
@@ -33,11 +34,11 @@ services:
       - /usr/local/bin/sops:/usr/local/bin/sops:ro
       - /etc/sops/age/keys.txt:/etc/sops/age/keys.txt:ro
     healthcheck:
-      test: ["CMD-SHELL", "docker version >/dev/null 2>&1 && grep -qiE ':{{ '%04X' | format(komodo_periphery_port | int) }} [0-9a-f]+:0000 0A ' /proc/net/tcp /proc/net/tcp6 2>/dev/null || exit 1"]
+      test: ["CMD-SHELL", "test -f /tmp/periphery-healthy && docker version >/dev/null 2>&1 && grep -qiE ':{{ '%04X' | format(komodo_periphery_port | int) }} [0-9a-f]+:0000 0A ' /proc/net/tcp /proc/net/tcp6 2>/dev/null || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 15s
+      start_period: 30s
     logging:
       driver: "json-file"
       options:

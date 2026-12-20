@@ -136,6 +136,7 @@ services:
   core:
     image: ghcr.io/moghtech/komodo-core:{{ komodo_core_version }}
     container_name: komodo-core
+    init: true
     restart: unless-stopped
     depends_on:
       ferretdb:
