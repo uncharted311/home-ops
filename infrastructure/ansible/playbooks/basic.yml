@@ -298,6 +298,15 @@
             or (ansible_facts['virtualization_type'] | default('') | string | lower) == 'lxc'
           }}
 
+    - name: System-Gruppe syslog für OS-Hardening auf minimalen Ubuntu-Hosts sicherstellen
+      ansible.builtin.group:
+        name: syslog
+        system: true
+        state: present
+      when:
+        - ansible_facts['distribution'] == "Ubuntu"
+        - not (auth_host_is_lxc | bool)
+
     - name: OS Hardening auf Debian/Ubuntu Nicht-LXC-Hosts ausführen
       ansible.builtin.include_role:
         name: devsec.hardening.os_hardening
