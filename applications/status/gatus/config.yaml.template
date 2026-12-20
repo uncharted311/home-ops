@@ -108,24 +108,13 @@ endpoints:
     conditions:
       - "[STATUS] == 200"
 
-  - name: Home WAN IPv4 (Ping)
+  - name: Home WAN (IPv4 / IPv6 Ping)
     group: Home & Tunnel
-    url: "icmp://ipv4.__SECRET_DOMAIN__"
+    url: "http://wan-probe:8081/cgi-bin/health"
     interval: 60s
-    client:
-      network: "ip4"
+    method: GET
     conditions:
-      - "[CONNECTED] == true"
-    alerts: #DISCORD_LINE#
-      - type: discord #DISCORD_LINE#
-
-  - name: Home WAN IPv6 (Ping)
-    group: Home & Tunnel
-    url: "icmp://ipv6.__SECRET_DOMAIN__"
-    interval: 60s
-    client:
-      network: "ip6"
-    conditions:
-      - "[CONNECTED] == true"
+      - "[STATUS] == 200"
+      - "[BODY].status == ok"
     alerts: #DISCORD_LINE#
       - type: discord #DISCORD_LINE#

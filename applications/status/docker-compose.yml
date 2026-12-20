@@ -74,12 +74,51 @@ services:
         limits:
           memory: 128M
 
+  # Kombinierter IPv4/IPv6-Ping-Check fuer Gatus (ok, sobald mindestens eine WAN-IP antwortet)
+  wan-probe:
+    image: alpine:3.25
+    container_name: wan-probe
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /www
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_RAW
+    entrypoint: ["/bin/sh", "/wan-probe.sh"]
+    environment:
+      - TZ=Europe/Berlin
+      - SECRET_DOMAIN=${SECRET_DOMAIN:-}
+    volumes:
+      - ./scripts/wan-probe.sh:/wan-probe.sh:ro
+    expose:
+      - 8081
+    networks:
+      - status-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8081/ready || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 16M
+
   # Gatus External Status Monitor - https://github.com/TwiN/gatus (scratch image -> kein interner Healthcheck)
   gatus:
     image: ghcr.io/twin/gatus:v5.38.0
     container_name: gatus
     depends_on:
       status-config-generator:
+        condition: service_healthy
+      wan-probe:
         condition: service_healthy
     environment:
       - TZ=Europe/Berlin
@@ -100,8 +139,6 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    cap_add:
-      - NET_RAW
     logging: *default-logging
     deploy:
       resources:
