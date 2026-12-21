@@ -132,6 +132,12 @@ creation_rules:
       age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
       age1n2l377rjxh0u5n435ll5xg5myv28trt4qx60e2hcnljrhtddzptqxc5uva
 
+  - path_regex: ^applications/newt/secrets\.sops\.env$
+    input_type: dotenv
+    age: >-
+      age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
+      age1hvg0nhvwzvgltxljc99656wt4ymf83lgg0d6yzyhn8ljmwjszcaqt9vpn8
+
   # TrueNas-Secrets
   - path_regex: ^infrastructure/truenas/monitoring/secrets\.sops\.env$
     input_type: dotenv
