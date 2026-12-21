@@ -96,7 +96,7 @@ services:
 
   # Jellyfin Medienserver - https://github.com/jellyfin/jellyfin
   jellyfin:
-    image: lscr.io/linuxserver/jellyfin:10.11.11
+    image: lscr.io/linuxserver/jellyfin:12.4ubu2604-ls64
     container_name: jellyfin
     security_opt:
       - no-new-privileges:true
