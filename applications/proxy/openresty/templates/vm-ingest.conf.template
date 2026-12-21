@@ -12,7 +12,7 @@ server {
     include /etc/nginx/includes/default_error_pages.conf;
 
     ${PROXY_INGEST_ACCESS_LOG_DIRECTIVE}
-    error_log /dev/stderr warn;
+    ${PROXY_INGEST_ERROR_LOG_DIRECTIVE}
     # Bei Bedarf fuer VHost-Debugging einkommentieren (landet unter /opt/docker/openresty/logs/):
     # access_log /var/log/openresty/vm-ingest.debug.log proxy_debug;
     # error_log /var/log/openresty/vm-ingest.error.log info;

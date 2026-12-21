@@ -10,8 +10,14 @@ DOMAIN="${SECRET_DOMAIN:-}"
 CERT_NAME="${SECRET_CERT_NAME:-${DOMAIN}}"
 
 case "${PROXY_INGEST_ACCESS_LOG:-false}" in
-    true|TRUE|1|yes|YES) INGEST_ACCESS_LOG_DIRECTIVE="access_log /dev/stdout combined;" ;;
-    *) INGEST_ACCESS_LOG_DIRECTIVE="access_log off;" ;;
+    true|TRUE|1|yes|YES)
+        INGEST_ACCESS_LOG_DIRECTIVE="access_log /dev/stdout combined;"
+        INGEST_ERROR_LOG_DIRECTIVE="error_log /dev/stderr warn;"
+        ;;
+    *)
+        INGEST_ACCESS_LOG_DIRECTIVE="access_log off;"
+        INGEST_ERROR_LOG_DIRECTIVE="error_log /dev/stderr crit;"
+        ;;
 esac
 
 if [ -z "${DOMAIN}" ] || [ -z "${CERT_NAME}" ]; then
@@ -35,6 +41,7 @@ render_templates() {
             -e "s|\${SECRET_DOMAIN}|${DOMAIN}|g" \
             -e "s|\${SECRET_CERT_NAME}|${CERT_NAME}|g" \
             -e "s|\${PROXY_INGEST_ACCESS_LOG_DIRECTIVE}|${INGEST_ACCESS_LOG_DIRECTIVE}|g" \
+            -e "s|\${PROXY_INGEST_ERROR_LOG_DIRECTIVE}|${INGEST_ERROR_LOG_DIRECTIVE}|g" \
             "${src}" > "${tmp}"
         chmod 0644 "${tmp}"
         mv -f "${tmp}" "${out}"
