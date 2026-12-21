@@ -146,6 +146,7 @@ services:
   socket-proxy:
     image: ghcr.io/wollomatic/socket-proxy:1.14.0
     container_name: socket-proxy
+    user: "0:0"
     restart: unless-stopped
     read_only: true
     security_opt:
@@ -237,6 +238,7 @@ services:
     cap_add:
       - PERFMON
       - SYS_RAWIO
+      - DAC_OVERRIDE
     group_add:
       - "27" # Alpine video group für /dev/dri/card*
     devices:
