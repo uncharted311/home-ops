@@ -39,7 +39,8 @@ server {
     }
 
     # Ueber Cloudflare -> ZTNA (Pangolin) -> pangolin-newt (172.16.66.22) erreichbar; Real-IP via CF-Connecting-IP.
-    # CrowdSec AppSec WAF & Bot-Mode bleiben fuer diesen VHost aktiv.
+    # Kommt der Request ueber pangolin-newt (172.16.66.22), deaktiviert nginx.conf den proxy-Bot-Mode automatisch,
+    # weil ztna den Bot-Mode bereits ausfuehrt; fuer direkte Aufrufe bleiben Bot-Mode und AppSec-WAF aktiv.
     location / {
         limit_conn proxy_connlimit 50;
         limit_req zone=proxy_ratelimit burst=150 nodelay;
