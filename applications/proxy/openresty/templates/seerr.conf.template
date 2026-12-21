@@ -11,7 +11,7 @@ server {
     include /etc/nginx/includes/default_header_params.conf;
     include /etc/nginx/includes/default_error_pages.conf;
 
-    access_log /dev/stdout combined;
+    access_log /dev/stdout combined if=$loggable;
     error_log /dev/stderr warn;
 
     client_max_body_size 10M;
