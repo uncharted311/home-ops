@@ -16,6 +16,7 @@ services:
     restart: unless-stopped
     environment:
       - TZ=Europe/Berlin
+      - NODE_OPTIONS=--max-old-space-size=512
 
     volumes:
       - /opt/docker/pangolin/config:/app/config
@@ -38,7 +39,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 512M
+          memory: 768M
 
   gerbil:
     image: fosrl/gerbil:1.6.1
