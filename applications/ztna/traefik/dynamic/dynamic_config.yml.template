@@ -140,12 +140,14 @@ http:
           X-Permitted-Cross-Domain-Policies: none
           Content-Security-Policy: >
             default-src 'self';
-            script-src 'self' 'unsafe-inline' 'unsafe-eval';
+            script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://challenges.cloudflare.com;
+            worker-src 'self' blob:;
             style-src 'self' 'unsafe-inline';
             img-src 'self' data: blob:;
             font-src 'self' data:;
-            connect-src 'self' ws: wss:;
+            connect-src 'self' ws: wss: https://challenges.cloudflare.com https://api64.ipify.org;
             media-src 'self' blob:;
+            frame-src 'self' https://challenges.cloudflare.com;
             frame-ancestors 'self';
             object-src 'none';
             base-uri 'self';
