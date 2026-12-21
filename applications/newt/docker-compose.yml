@@ -8,6 +8,7 @@ services:
     tmpfs:
       - /tmp
       - /root/.config
+      - /var/run
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -25,7 +26,6 @@ services:
       - NEWT_ID=${NEWT_ID:-}
       - NEWT_SECRET=${NEWT_SECRET:-}
       - USE_NATIVE_MAIN_INTERFACE=true
-      - USE_NATIVE_INTERFACE=true
       # - MTU=1280
     healthcheck:
       test: ["CMD-SHELL", "pgrep newt > /dev/null || exit 1"]
