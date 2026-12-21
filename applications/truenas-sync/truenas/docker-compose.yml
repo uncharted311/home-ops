@@ -180,7 +180,7 @@ services:
           memory: 64M
 
   vmagent:
-    image: victoriametrics/vmagent:v1.158.0
+    image: victoriametrics/vmagent:v1.159.0
     container_name: vmagent
     restart: unless-stopped
     network_mode: host
