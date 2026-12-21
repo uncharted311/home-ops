@@ -168,11 +168,14 @@ if [ -d /opt/docker/openresty ] && docker ps --format '{{.Names}}' | grep -qx 'o
   fi
 fi
 
-# CrowdSec nur neu starten, wenn der Container läuft und sich acquis-Dateien geändert haben
-if [ -d /opt/docker/crowdsec/acquis.d ] && docker ps --format '{{.Names}}' | grep -qx 'crowdsec'; then
-  CROWDSEC_HASH=$(find /opt/docker/crowdsec/acquis.d -maxdepth 2 \( -name "*.conf" -o -name "*.yml" -o -name "*.yaml" \) -type f 2>/dev/null | sort | xargs md5sum | md5sum | cut -d' ' -f1)
-  if [ "$CROWDSEC_HASH" != "$(cat /tmp/crowdsec_acquis_total.md5 2>/dev/null)" ]; then
-    docker restart crowdsec >/dev/null 2>&1 && echo "$CROWDSEC_HASH" > /tmp/crowdsec_acquis_total.md5
+# CrowdSec nur neu starten, wenn der Container läuft und sich acquis-Dateien oder Custom-Scripts geändert haben
+if docker ps --format '{{.Names}}' | grep -qx 'crowdsec'; then
+  CROWDSEC_FILES=$(find /opt/docker/crowdsec/acquis.d /opt/docker/crowdsec/config/acquis.d /opt/docker/crowdsec/scripts -maxdepth 2 -type f \( -name "*.conf" -o -name "*.yml" -o -name "*.yaml" -o -name "*.sh" \) 2>/dev/null | sort)
+  if [ -n "$CROWDSEC_FILES" ]; then
+    CROWDSEC_HASH=$(printf '%s\n' "$CROWDSEC_FILES" | xargs md5sum | md5sum | cut -d' ' -f1)
+    if [ "$CROWDSEC_HASH" != "$(cat /tmp/crowdsec_acquis_total.md5 2>/dev/null)" ]; then
+      docker restart crowdsec >/dev/null 2>&1 && echo "$CROWDSEC_HASH" > /tmp/crowdsec_acquis_total.md5
+    fi
   fi
 fi
 
