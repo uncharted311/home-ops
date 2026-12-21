@@ -60,7 +60,7 @@ inband:
         - ExemptFromChallenge("media-native-app")
     - filter: >-
         (req.Host in ['emby.${domain}', 'emby.${domain}:443']) &&
-        req.URL.Path matches '(?i)^/(emby/)?(Users/AuthenticateByName$|web/)'
+        req.URL.Path matches '(?i)^/(emby/)?(Users/(AuthenticateByName|Public)$|web/)'
       apply:
         - ExemptFromChallenge("emby-native-app")
 EOF
