@@ -18,6 +18,7 @@ services:
       - TZ=Europe/Berlin
       - SECRET_DOMAIN=${SECRET_DOMAIN:-}
       - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
+      - PROXY_INGEST_ACCESS_LOG=${PROXY_INGEST_ACCESS_LOG:-false}
     volumes:
       - /opt/docker/scripts:/scripts:ro
       - /opt/docker/openresty/templates:/templates:ro

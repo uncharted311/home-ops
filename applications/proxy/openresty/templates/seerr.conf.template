@@ -16,6 +16,28 @@ server {
 
     client_max_body_size 10M;
 
+    # Interner Healthcheck fuer pangolin-newt (172.16.66.22) ohne Bot-Mode & Access-Log-Spam
+    location = /health {
+        allow 172.16.66.22;
+        deny all;
+        access_log off;
+
+        set $crowdsec_disable_botmode 1;
+
+        set $upstream_seerr https://seerr.srv.${SECRET_DOMAIN}:443;
+        proxy_pass $upstream_seerr;
+        include /etc/nginx/includes/default_proxy_params.conf;
+
+        proxy_ssl_server_name on;
+        proxy_ssl_name seerr.srv.${SECRET_DOMAIN};
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+        proxy_ssl_verify on;
+        proxy_ssl_verify_depth 3;
+
+        proxy_read_timeout 10s;
+        proxy_send_timeout 10s;
+    }
+
     # Ueber Cloudflare -> ZTNA (Pangolin) -> pangolin-newt (172.16.66.22) erreichbar; Real-IP via CF-Connecting-IP.
     # CrowdSec AppSec WAF & Bot-Mode bleiben fuer diesen VHost aktiv.
     location / {

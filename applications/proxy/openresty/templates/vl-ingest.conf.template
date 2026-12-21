@@ -11,7 +11,7 @@ server {
     include /etc/nginx/includes/default_header_params.conf;
     include /etc/nginx/includes/default_error_pages.conf;
 
-    access_log /dev/stdout combined;
+    ${PROXY_INGEST_ACCESS_LOG_DIRECTIVE}
     error_log /dev/stderr warn;
 
     client_max_body_size 50M;
