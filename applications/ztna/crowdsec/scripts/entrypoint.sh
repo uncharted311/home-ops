@@ -60,9 +60,9 @@ inband:
         - ExemptFromChallenge("media-native-app")
     - filter: >-
         (req.Host in ['emby.${domain}', 'emby.${domain}:443']) &&
-        req.URL.Path matches '(?i)^/(emby/)?Users/AuthenticateByName$'
+        req.URL.Path matches '(?i)^/(emby/)?(Users/AuthenticateByName$|web/)'
       apply:
-        - ExemptFromChallenge("emby-native-login")
+        - ExemptFromChallenge("emby-native-app")
 EOF
 chmod 644 /etc/crowdsec/appsec-configs/bot-mode-control.yaml
 
