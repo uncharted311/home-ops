@@ -7,12 +7,15 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+      - /root/.config
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
     cap_add:
       - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
     sysctls:
       - net.ipv4.conf.all.src_valid_mark=1
     environment:
