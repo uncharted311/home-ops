@@ -135,11 +135,36 @@ fi
 ## Default Post-Deploy (generisch + Grafana / ZTNA / Status)
 
 ```sh
-# Nginx nur neu laden, wenn der Container läuft und sich Configs geändert haben
+# Nginx nur neu laden/starten, wenn der Container läuft und sich Configs/Templates geändert haben
 if [ -d /opt/docker/nginx ] && docker ps --format '{{.Names}}' | grep -qx 'nginx'; then
-  NGINX_HASH=$(find /opt/docker/nginx -maxdepth 2 -type f 2>/dev/null | sort | xargs md5sum | md5sum | cut -d' ' -f1)
-  if [ "$NGINX_HASH" != "$(cat /tmp/nginx_total.md5 2>/dev/null)" ]; then
+  NGINX_TMPL_FILES=$(find /opt/docker/nginx/templates -type f 2>/dev/null | sort)
+  NGINX_FILES=$(find /opt/docker/nginx -maxdepth 2 -type f 2>/dev/null | sort)
+  NGINX_TMPL_HASH=$([ -n "$NGINX_TMPL_FILES" ] && printf '%s\n' "$NGINX_TMPL_FILES" | xargs md5sum | md5sum | cut -d' ' -f1 || echo "")
+  NGINX_HASH=$([ -n "$NGINX_FILES" ] && printf '%s\n' "$NGINX_FILES" | xargs md5sum | md5sum | cut -d' ' -f1 || echo "")
+  if [ -n "$NGINX_TMPL_HASH" ] && [ "$NGINX_TMPL_HASH" != "$(cat /tmp/nginx_templates.md5 2>/dev/null)" ]; then
+    docker restart nginx >/dev/null 2>&1 && echo "$NGINX_TMPL_HASH" > /tmp/nginx_templates.md5 && echo "$NGINX_HASH" > /tmp/nginx_total.md5
+  elif [ -n "$NGINX_HASH" ] && [ "$NGINX_HASH" != "$(cat /tmp/nginx_total.md5 2>/dev/null)" ]; then
     docker exec nginx nginx -t >/dev/null 2>&1 && docker exec nginx nginx -s reload && echo "$NGINX_HASH" > /tmp/nginx_total.md5
+  fi
+fi
+
+# OpenResty / Proxy: Config-Generator & OpenResty neu starten, wenn Templates/Configs/Scripts geändert wurden
+if [ -d /opt/docker/openresty ] && docker ps --format '{{.Names}}' | grep -qx 'openresty'; then
+  OPENRESTY_FILES=$(find /opt/docker/openresty/nginx.conf /opt/docker/openresty/includes /opt/docker/openresty/sites /opt/docker/openresty/templates /opt/docker/scripts -type f 2>/dev/null | sort)
+  if [ -n "$OPENRESTY_FILES" ]; then
+    OPENRESTY_HASH=$(printf '%s\n' "$OPENRESTY_FILES" | xargs md5sum | md5sum | cut -d' ' -f1)
+    if [ "$OPENRESTY_HASH" != "$(cat /tmp/openresty_total.md5 2>/dev/null)" ]; then
+      if docker ps --format '{{.Names}}' | grep -qx 'proxy-config-generator'; then
+        docker restart proxy-config-generator >/dev/null 2>&1
+        i=0
+        while [ "$i" -lt 20 ]; do
+          [ "$(docker inspect -f '{{.State.Health.Status}}' proxy-config-generator 2>/dev/null)" = "healthy" ] && break
+          sleep 1
+          i=$((i + 1))
+        done
+      fi
+      docker restart openresty >/dev/null 2>&1 && echo "$OPENRESTY_HASH" > /tmp/openresty_total.md5
+    fi
   fi
 fi
 
@@ -221,8 +246,30 @@ if docker ps --format '{{.Names}}' | grep -qx 'status-config-generator'; then
     fi
   fi
 fi
+
+# VictoriaMetrics: Monitoring-Config-Generator & abhängige Services bei Änderungen neu laden
+if docker ps --format '{{.Names}}' | grep -qx 'monitoring-config-generator'; then
+  MON_FILES=$(find ./scripts ./alertmanager ./mktxp ./victoria -type f 2>/dev/null | sort)
+  if [ -n "$MON_FILES" ]; then
+    MON_HASH=$(printf '%s\n' "$MON_FILES" | xargs md5sum | md5sum | cut -d' ' -f1)
+    if [ "$MON_HASH" != "$(cat /tmp/monitoring_config_total.md5 2>/dev/null)" ]; then
+      docker restart monitoring-config-generator >/dev/null 2>&1
+      i=0
+      while [ "$i" -lt 20 ]; do
+        [ "$(docker inspect -f '{{.State.Health.Status}}' monitoring-config-generator 2>/dev/null)" = "healthy" ] && break
+        sleep 1
+        i=$((i + 1))
+      done
+      docker ps --format '{{.Names}}' | grep -qx 'mikrotik-mktxp' && docker restart mikrotik-mktxp >/dev/null 2>&1
+      docker ps --format '{{.Names}}' | grep -qx 'alertmanager' && docker restart alertmanager >/dev/null 2>&1
+      docker ps --format '{{.Names}}' | grep -qx 'nginx' && docker exec nginx nginx -t >/dev/null 2>&1 && docker exec nginx nginx -s reload >/dev/null 2>&1
+      echo "$MON_HASH" > /tmp/monitoring_config_total.md5
+    fi
+  fi
+fi
 ```
 
 ## Hinweise
-- Bei Änderungen an `/opt/docker/nginx/templates/*.template` reicht für den Template-Inhalt `nginx -s reload` nur für bereits gerenderte `/etc/nginx/conf.d/*.conf` – neue oder geänderte `.template`-Dateien werden vom offiziellen Nginx-Entrypoint erst bei einem `docker restart nginx` neu mit `envsubst` gerendert.
+- Bei Änderungen an `/opt/docker/nginx/templates/*.template` wird `nginx` über den separaten Template-Hash gezielt per `docker restart nginx` neu gestartet (damit `envsubst` neu läuft); bei Änderungen nur an `nginx.conf` oder `includes/` genügt `nginx -s reload`.
+- Für `proxy` prüft der OpenResty-Block Änderungen an `nginx.conf`, `includes/`, `sites/`, `templates/` und `scripts/`, startet erst `proxy-config-generator` (wartet auf `healthy`) und danach `openresty` neu (`logs/` und `sites-enabled/` sind bewusst aus dem Hash ausgeschlossen).
 - Für `grafana` sind `./dashboards`, `./scripts/sync-dashboards.sh` und `./provisioning` bereits als relative `./`-Mounts in `applications/grafana/docker-compose.yml` eingebunden und brauchen keinen Kopier-Schritt nach `/opt/docker/`.
