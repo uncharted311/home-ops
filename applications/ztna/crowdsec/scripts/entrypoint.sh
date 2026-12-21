@@ -30,7 +30,7 @@ EOF
 )
 chmod 600 /etc/crowdsec/appsec-configs/bot-challenge-shared.yaml
 
-# AppSec Bot-Mode-Ausnahme nur fuer native Media-App-Endpunkte (jf./media.), waehrend /, /web/ & Pocket-ID geschuetzt bleiben
+# AppSec Bot-Mode-Ausnahme nur fuer native Media-App-Endpunkte (jf./emby.), waehrend /, /web/ & Pocket-ID geschuetzt bleiben
 domain="${SECRET_DOMAIN:-}"
 if [ -z "${domain}" ] || ! printf '%s' "${domain}" | grep -Eq '^[A-Za-z0-9.-]+$'; then
     echo "ERROR: SECRET_DOMAIN ist nicht gesetzt oder ungueltig; starte aus Sicherheitsgruenden nicht." >&2
@@ -42,7 +42,7 @@ name: custom/bot-mode-control
 inband:
   pre_eval:
     - filter: >-
-        (req.Host in ['jf.${domain}', 'media.${domain}', 'jf.${domain}:443', 'media.${domain}:443']) &&
+        (req.Host in ['jf.${domain}', 'emby.${domain}', 'jf.${domain}:443', 'emby.${domain}:443']) &&
         (
           req.URL.Path matches '(?i)^/(System/Info/Public|QuickConnect/(Enabled|Initiate|Connect)|Users/AuthenticateWithQuickConnect|Branding/|Connect/|Videos/|Audio/|Items/|Images/|Shows/|Movies/|Sessions/|DisplayPreferences/|Library/|LiveTv/|Playlists/|Search/|Sync/|Plugins/|Environment/|Localization/|Playback/|socket|embywebsocket|emby/(System/Info/Public|Branding/|Connect/|Videos/|Audio/|Items/|Images/|Shows/|Movies/|Sessions/|DisplayPreferences/|Library/|LiveTv/|Playlists/|Search/|Sync/|Plugins/|Environment/|Localization/|Playback/|Users/AuthenticateWithQuickConnect))' ||
           (
@@ -59,7 +59,7 @@ inband:
       apply:
         - ExemptFromChallenge("media-native-app")
     - filter: >-
-        (req.Host in ['media.${domain}', 'media.${domain}:443']) &&
+        (req.Host in ['emby.${domain}', 'emby.${domain}:443']) &&
         req.URL.Path matches '(?i)^/(emby/)?Users/AuthenticateByName$'
       apply:
         - ExemptFromChallenge("emby-native-login")
