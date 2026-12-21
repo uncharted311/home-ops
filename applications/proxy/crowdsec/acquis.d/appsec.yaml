@@ -4,5 +4,6 @@ appsec_configs:
   - crowdsecurity/appsec-default
   - custom/bot-mode-control
   - crowdsecurity/appsec-bot-*
+  - custom/bot-challenge-shared
 labels:
   type: appsec

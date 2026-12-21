@@ -1,7 +1,9 @@
 listen_addr: 0.0.0.0:7422
 appsec_configs:
   - crowdsecurity/appsec-default
+  - custom/bot-mode-control
   - crowdsecurity/appsec-bot-*
+  - custom/bot-challenge-shared
 name: myAppSecComponent
 source: appsec
 labels:

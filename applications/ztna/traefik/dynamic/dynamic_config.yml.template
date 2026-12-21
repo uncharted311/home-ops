@@ -3,6 +3,10 @@ http:
 # Middleware Definition
 ######################
   middlewares:
+    challenge-cookie-domain:
+      plugin:
+        challengecookiedomain:
+          domain: ".${SECRET_DOMAIN}"
     badger:
       plugin:
         badger:
@@ -208,6 +212,7 @@ http:
           - security-headers@file
           - geoblock@file
           - rate-limit@file
+          - challenge-cookie-domain@file
           - crowdsec@file
 #####################
 # Routers Definition

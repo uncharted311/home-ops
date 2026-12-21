@@ -4,6 +4,10 @@
 - Wenn dir der aktuelle Zustand von Konfigurationen, externen Diensten oder Repository-fremden Komponenten (z. B. Komodo-UI-Hooks, Proxmox-Host-Settings, DNS, laufende Container) nicht bekannt oder nicht mehr präsent ist: **rate nicht und erfinde nichts**, sondern frage zuerst gezielt beim User nach dem aktuellen Stand, bevor du Änderungen oder Skripte vorschlägst.
 - Lies vorhandene Repo-Dokumentation zuerst – insbesondere [komodo_deploy_hooks.md](docs/gitops/komodo_deploy_hooks.md), wenn es um Komodo `Pre-Deploy` / `Post-Deploy` geht.
 
+## Security-First & Angriffsflächen-Prüfung (Wichtig)
+- Betrachte mögliche Architekturen, Konfigurationen und Code-Änderungen immer auch explizit **aus Sicherheitssicht (Angreiferperspektive)**: Prüfe gezielt auf Header-/IP-Spoofing, Origin- oder Pfad-Bypässe, Cookie-/Token-Replay, Privilege Escalation, Secret-Lecks sowie unsichere Fallback-Pfade (*Fail-Closed* statt stiller Deaktivierung bei Sicherheitsprüfungen).
+- Entwirf und härte Lösungen konsequent nach **Defense-in-Depth** und **Least Privilege**, damit Angreifer es maximal schwer haben, Mechanismen auszunutzen oder zu umgehen; verbleibende Restrisiken oder bewusste Trade-offs sind offen zu benennen.
+
 ## Wissen & Vorgaben rechtzeitig sichern
 - Sobald neue generelle Vorgaben, Konventionen oder Architektur-Entscheidungen mit dem User festgelegt werden – und grundsätzlich rechtzeitig bevor Kontext komprimiert wird oder Informationen verloren gehen könnten –, halte generelle Regeln direkt in `AGENTS.md` und detaillierte Abläufe/Skripte unter `docs/` fest.
 

@@ -1,0 +1,45 @@
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name jf.${SECRET_DOMAIN};
+
+    ssl_certificate /etc/letsencrypt/live/${SECRET_CERT_NAME}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${SECRET_CERT_NAME}/privkey.pem;
+
+    include /etc/nginx/includes/default_ssl_params.conf;
+    include /etc/nginx/includes/default_header_params.conf;
+    include /etc/nginx/includes/default_error_pages.conf;
+
+    access_log /dev/stdout combined if=$loggable;
+    error_log /dev/stderr warn;
+
+    # DNS-Only via ZTNA -> pangolin-newt (172.16.66.22): kein Cloudflare-Proxy-Hop,
+    # daher X-Forwarded-For von Traefik/Newt statt ggf. gespooftem CF-Connecting-IP nutzen.
+    real_ip_header X-Forwarded-For;
+    real_ip_recursive on;
+
+    client_max_body_size 0;
+
+    location / {
+        limit_conn proxy_connlimit 100;
+        limit_req zone=proxy_ratelimit burst=150 nodelay;
+
+        set $upstream_jf https://jellyfin.srv.${SECRET_DOMAIN}:443;
+        proxy_pass $upstream_jf;
+        include /etc/nginx/includes/default_proxy_params.conf;
+
+        proxy_ssl_server_name on;
+        proxy_ssl_name jellyfin.srv.${SECRET_DOMAIN};
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+        proxy_ssl_verify on;
+        proxy_ssl_verify_depth 3;
+
+        # Streaming- & Transcoding-Optimierung (kein Proxy-Buffering, lange Timeouts)
+        proxy_buffering off;
+        proxy_request_buffering off;
+        proxy_set_header X-Accel-Buffering "no";
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+}

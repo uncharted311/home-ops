@@ -1,0 +1,6 @@
+displayName: Challenge Cookie Domain
+type: middleware
+import: github.com/uncharted311/traefik-challenge-cookie-domain
+summary: Scopes CrowdSec __crowdsec_challenge Set-Cookie headers to a shared parent domain.
+testData:
+  domain: ".example.com"

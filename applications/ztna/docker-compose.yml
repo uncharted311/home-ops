@@ -155,6 +155,7 @@ services:
       - --configFile=/etc/traefik/config/traefik_config.yml
     volumes:
       - traefik-config:/etc/traefik/config:ro
+      - ./traefik/plugins-local:/plugins-local:ro
       - ./traefik/sites/captcha.html:/etc/traefik/sites/captcha.html:ro
       - ./traefik/sites/ban.html:/etc/traefik/sites/ban.html:ro
       - /opt/docker/traefik/letsencrypt:/letsencrypt
@@ -284,6 +285,7 @@ services:
     image: crowdsecurity/crowdsec:v1.8.3
     container_name: crowdsec
     restart: unless-stopped
+    entrypoint: ["/bin/bash", "/custom-scripts/entrypoint.sh"]
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -300,11 +302,14 @@ services:
       LOCAL_API_URL: ${CROWDSEC_LAPI_URL:-}                   # Crowdsec Central LAPI URL https://example.com:8443
       AGENT_USERNAME: ${CROWDSEC_LAPI_USERNAME:-}             # Crowdsec Maschine Username
       AGENT_PASSWORD: ${CROWDSEC_LAPI_PASSWORD:-}             # Crowdsec Maschine Password
+      SECRET_DOMAIN: ${SECRET_DOMAIN:-}
+      CROWDSEC_CHALLENGE_MASTER_SECRET: ${CROWDSEC_CHALLENGE_MASTER_SECRET:-}
       COLLECTIONS: crowdsecurity/traefik crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules crowdsecurity/appsec-bot-challenge
       ENROLL_TAGS: docker
       GID: "1000"
       PARSERS: crowdsecurity/whitelists
     volumes:
+      - /opt/docker/crowdsec/scripts:/custom-scripts:ro
       - /opt/docker/crowdsec/config:/etc/crowdsec
       - /opt/docker/crowdsec/data:/var/lib/crowdsec/data
       - /var/log/traefik:/var/log/traefik:ro
