@@ -1,0 +1,33 @@
+mode: {{ public_crowdsec_bouncer_mode }}
+update_frequency: {{ public_crowdsec_bouncer_update_frequency }}
+daemonize: true
+log_mode: file
+log_dir: /var/log/
+log_level: info
+log_compression: true
+log_max_size: 100
+log_max_files: 3
+api_url: {{ public_crowdsec_bouncer_api_url }}
+api_key: {{ public_crowdsec_bouncer_api_key }}
+insecure_skip_verify: false
+disable_ipv6: false
+deny_action: DROP
+deny_log: false
+supported_decisions_types:
+  - ban
+nftables:
+  ipv4:
+    enabled: true
+    set-only: false
+    table: crowdsec
+    chain: crowdsec-chain
+    priority: -10
+  ipv6:
+    enabled: true
+    set-only: false
+    table: crowdsec6
+    chain: crowdsec6-chain
+    priority: -10
+nftables_hooks:
+  - input
+  - forward

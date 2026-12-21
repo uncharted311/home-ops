@@ -35,6 +35,10 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 512M
 
   gerbil:
     image: fosrl/gerbil:1.6.1
@@ -42,6 +46,8 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
     cap_add:
       - NET_ADMIN
       - SYS_MODULE
@@ -69,6 +75,10 @@ services:
       retries: 5
       start_period: 5s
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 128M
 
   # Rendert Pangolin- und Traefik-Configs aus GitOps-Templates + secrets.sops.env
   ztna-config-generator:
@@ -110,6 +120,10 @@ services:
       retries: 5
       start_period: 15s
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 64M
 
   traefik:
     image: traefik:v3.8.3
@@ -153,6 +167,10 @@ services:
       retries: 10
       start_period: 60s
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 256M
 
   redis:
     image: docker.io/valkey/valkey:9.2.2-alpine
@@ -178,6 +196,10 @@ services:
       retries: 5
       start_period: 5s
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 256M
 
   pangolin-db:
     image: postgres:18.7-alpine
@@ -224,6 +246,10 @@ services:
       retries: 5
       start_period: 5s
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 1536M
 
   # https://docs.pangolin.net/self-host/community-guides/geolite2automation
   geoipupdate:
@@ -249,6 +275,10 @@ services:
       retries: 5
       start_period: 10s
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 64M
 
   crowdsec:
     image: crowdsecurity/crowdsec:v1.8.3
@@ -256,6 +286,14 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     environment:
       TZ: Europe/Berlin
       DISABLE_LOCAL_API: true
@@ -277,6 +315,10 @@ services:
       retries: 5
       start_period: 60s
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 256M
 
 volumes:
   pangolin-pgdata:

@@ -99,8 +99,15 @@ services:
     container_name: qbittorrent
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
     cap_add:
       - NET_ADMIN
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     environment:
       - TZ=Europe/Berlin
       - PUID=3006
@@ -145,6 +152,14 @@ services:
     container_name: qui
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     volumes:
       - /opt/docker/qui:/config
       - /mnt/data:/data
@@ -211,6 +226,8 @@ services:
         condition: service_healthy
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
     command: daemon
     user: "3006:3006"
     environment:
@@ -259,6 +276,8 @@ services:
     user: "3006:3006"
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
     environment:
       - TZ=Europe/Berlin
       - PUID=3006

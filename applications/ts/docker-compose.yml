@@ -1,27 +1,47 @@
 services:
-   teamspeak:
+  teamspeak:
     image: teamspeak:3.13.9
     container_name: teamspeak
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     environment:
       TZ: Europe/Berlin
       TS3SERVER_LICENSE: accept
       TS3SERVER_SERVERADMIN_PASSWORD: ${SECRET_TS3SERVER_SERVERADMIN_PASSWORD:-}
     ports:
-      - 9987:9987/udp
-      - 10011:10011
-      - 30033:30033
+      - "9987:9987/udp"
+      - "127.0.0.1:10011:10011"
+      - "30033:30033"
+    expose:
+      - 10011
     volumes:
       - /opt/docker/teamspeak:/var/ts3server
     networks:
       - ts-net
+    healthcheck:
+      test: ["CMD-SHELL", "pidof ts3server >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     logging:
       driver: "json-file"
       options:
         max-size: "10m"
         max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 256M
 
 networks:
   ts-net:

@@ -87,6 +87,14 @@ services:
     entrypoint: ["/bin/bash", "/custom-scripts/entrypoint.sh"]
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     environment:
       - TZ=Europe/Berlin
       - DISABLE_LOCAL_API=true

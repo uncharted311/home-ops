@@ -122,6 +122,8 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD", "/vmagent-prod", "-help"]
       interval: 10s
@@ -144,26 +146,19 @@ services:
       - /opt/docker/victoria/vmdata:/storage
     command:
       - "--storageDataPath=/storage"
-      - "--graphiteListenAddr=:2003"
-      - "--opentsdbListenAddr=:4242"
       - "--httpListenAddr=:8428"
-      #- "--influxListenAddr=:8089"
       - "--vmalert.proxyURL=http://vmalert:8880"
       - "--retentionPeriod=10y"
       - "--memory.allowedPercent=40"
     expose:
       - 8428
-    ports:
-      #- 8089:8089     # influx
-      #- 8089:8089/udp # influx
-      - 2003:2003     # graphite
-      - 2003:2003/udp # graphite
-      - 4242:4242     # opentsdb
     networks:
       - localhost
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD", "/victoria-metrics-prod", "-metricsAuthKey=", "-httpListenAddr=:8428", "-help"]
       interval: 10s
@@ -196,6 +191,8 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD", "/victoria-logs-prod", "-healthcheck", "-httpListenAddr=:9428"]
       interval: 15s
@@ -233,8 +230,13 @@ services:
     networks:
       - localhost
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD", "/vmalert-prod", "-help"]
       interval: 10s
@@ -328,8 +330,13 @@ services:
     networks:
       - localhost
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD-SHELL", "nc -z localhost 9093 || exit 1"]
       interval: 10s
@@ -357,8 +364,13 @@ services:
     networks:
       - localhost
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD-SHELL", "nc -z localhost 9221 || exit 1"]
       interval: 10s
@@ -377,15 +389,18 @@ services:
     container_name: prometheus-snmp-exporter
     environment:
       - TZ=Europe/Berlin
-    #expose:
-    #  - 9116
-    ports:
-      - "9116:9116"
+    expose:
+      - 9116
     networks:
       - localhost
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD-SHELL", "nc -z localhost 9116 || exit 1"]
       interval: 10s
@@ -413,8 +428,13 @@ services:
     networks:
       - localhost
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
     logging: *default-logging
     deploy:
       resources:
@@ -439,6 +459,8 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test: ["CMD", "pgrep", "-f", "mktxp"]
       interval: 10s
@@ -470,6 +492,8 @@ services:
       - /tmp
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
     cap_add:
       - NET_RAW
     logging: *default-logging

@@ -21,6 +21,7 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      - "636:636"
     networks:
       - auth-net
     restart: unless-stopped
@@ -50,6 +51,10 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 128M
 
   certbot:
     image: certbot/dns-cloudflare:v5.12.1
@@ -83,12 +88,20 @@ services:
       timeout: 10s
       retries: 10
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 128M
 
   # LLDAP - https://github.com/lldap/lldap
   lldap:
     image: ghcr.io/lldap/lldap:v0.6.4-alpine
     container_name: lldap
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     environment:
       - TZ=Europe/Berlin
       - LLDAP_JWT_SECRET=${LLDAP_JWT_SECRET:-}
@@ -107,8 +120,9 @@ services:
       - /opt/docker/lldap:/data
     networks:
       - auth-net
-    ports:
-      - "389:3890"
+    expose:
+      - 3890
+      - 17170
     healthcheck:
       test: ["CMD", "/app/lldap", "healthcheck", "--config-file", "/data/lldap_config.toml"]
       interval: 30s
@@ -116,6 +130,10 @@ services:
       retries: 3
       start_period: 10s
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 256M
 
   pocket-id:
     image: ghcr.io/pocket-id/pocket-id:v3.3.0
@@ -146,16 +164,60 @@ services:
       retries: 2
       start_period: 10s
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  # Eingeschraenkter Docker-Socket-Proxy fuer CrowdSec (nur Read-Only Container-Logs/Events)
+  socket-proxy:
+    image: ghcr.io/wollomatic/socket-proxy:1.14.0
+    container_name: socket-proxy
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      - TZ=Europe/Berlin
+      - SP_LISTENIP=0.0.0.0
+      - SP_ALLOWHEALTHCHECK=true
+      - SP_ALLOWFROM=127.0.0.1/32,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      - SP_ALLOW_GET=(/v1\..{1,2})?/(version|info|_ping|events.*|containers/.*)
+      - SP_ALLOW_HEAD=(/v1\..{1,2})?/_ping
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    expose:
+      - 2375
+    networks:
+      - socket-proxy-net
+    healthcheck:
+      test: ["CMD", "./healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 32M
 
   # Crowdsec - Engine & AppSec Only - https://github.com/crowdsecurity/crowdsec
   crowdsec:
     image: crowdsecurity/crowdsec:v1.8.3
     container_name: crowdsec
+    depends_on:
+      socket-proxy:
+        condition: service_healthy
     networks:
       - auth-net
+      - socket-proxy-net
     restart: unless-stopped
     environment:
       TZ: Europe/Berlin
+      DOCKER_HOST: tcp://socket-proxy:2375
       ENROLL_TAGS: docker
       GID: "1000"
       DISABLE_LOCAL_API: true
@@ -165,11 +227,18 @@ services:
       COLLECTIONS: crowdsecurity/linux crowdsecurity/nginx crowdsecurity/base-http-scenarios
       PARSERS: crowdsecurity/whitelists
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
       - /opt/docker/crowdsec/data:/var/lib/crowdsec/data
       - /opt/docker/crowdsec/config:/etc/crowdsec
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     healthcheck:
       test: ["CMD-SHELL", "pidof crowdsec >/dev/null && ( ( [ \"$${ENABLE_APPSEC:-false}\" != \"true\" ] && ! grep -rqE '^[[:space:]]*source:[[:space:]]*appsec' /etc/crowdsec/acquis* 2>/dev/null ) || grep -qiE ':1CFE [0-9a-f]+:0000 0A ' /proc/net/tcp /proc/net/tcp6 ) && ( [ \"$${DISABLE_LOCAL_API:-false}\" = \"true\" ] || wget -q --spider http://127.0.0.1:8080/health )"]
       interval: 30s
@@ -177,11 +246,18 @@ services:
       retries: 5
       start_period: 60s
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 256M
 
 networks:
   auth-net:
     name: auth-net
     external: false
+  socket-proxy-net:
+    driver: bridge
+    internal: true
 
 volumes:
   pocket-id-cache:

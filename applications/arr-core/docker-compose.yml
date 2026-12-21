@@ -129,6 +129,14 @@ services:
     container_name: radarr
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     environment:
       - TZ=Europe/Berlin
       - PUID=3006
@@ -160,6 +168,14 @@ services:
     container_name: radarr-list
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     environment:
       - TZ=Europe/Berlin
       - PUID=3006
@@ -191,6 +207,14 @@ services:
     container_name: sonarr
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     environment:
       - TZ=Europe/Berlin
       - PUID=3006
@@ -222,6 +246,14 @@ services:
     container_name: sonarr-anime
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     environment:
       - TZ=Europe/Berlin
       - PUID=3006
@@ -253,6 +285,14 @@ services:
     container_name: prowlarr
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     depends_on:
       - "umlautadaptarrex"
     environment:
@@ -284,6 +324,14 @@ services:
     image: ghcr.io/prophetse7en/clonarr:v3.7.0
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     environment:
       - TZ=Europe/Berlin
       - PORT=6060
@@ -306,6 +354,14 @@ services:
     container_name: umlautadaptarrex
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     environment:
       - TZ=Europe/Berlin
       - UMLAUTADAPTARREX_LEGACYAPI_PORT=${UMLAUTADAPTARREX_LEGACYAPI_PORT:-5005}
@@ -333,6 +389,14 @@ services:
     container_name: episeerr
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     depends_on:
       - "sonarr"
     environment:
@@ -392,17 +456,65 @@ services:
         limits:
           memory: 1024M
 
+  # Eingeschraenkter Docker-Socket-Proxy fuer CrowdSec (nur Read-Only Container-Logs/Events)
+  socket-proxy:
+    image: ghcr.io/wollomatic/socket-proxy:1.14.0
+    container_name: socket-proxy
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      - TZ=Europe/Berlin
+      - SP_LISTENIP=0.0.0.0
+      - SP_ALLOWHEALTHCHECK=true
+      - SP_ALLOWFROM=127.0.0.1/32,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      - SP_ALLOW_GET=(/v1\..{1,2})?/(version|info|_ping|events.*|containers/.*)
+      - SP_ALLOW_HEAD=(/v1\..{1,2})?/_ping
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    expose:
+      - 2375
+    networks:
+      - socket-proxy-net
+    healthcheck:
+      test: ["CMD", "./healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 32M
+
   # Crowdsec AppSec for arr-core
   crowdsec:
     image: crowdsecurity/crowdsec:v1.8.3
     container_name: crowdsec
+    depends_on:
+      socket-proxy:
+        condition: service_healthy
     networks:
       - arr_network
+      - socket-proxy-net
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     environment:
       TZ: Europe/Berlin
+      DOCKER_HOST: tcp://socket-proxy:2375
       ENROLL_TAGS: docker
       GID: "1000"
       DISABLE_LOCAL_API: true
@@ -412,7 +524,6 @@ services:
       COLLECTIONS: crowdsecurity/linux crowdsecurity/nginx crowdsecurity/base-http-scenarios LePresidente/jellyseerr
       PARSERS: crowdsecurity/whitelists
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
       - /opt/docker/crowdsec/acquis.d:/etc/crowdsec/acquis.d
       - /opt/docker/crowdsec/data:/var/lib/crowdsec/data
     healthcheck:
@@ -431,3 +542,6 @@ networks:
   arr_network:
     name: arr_network
     external: false
+  socket-proxy-net:
+    driver: bridge
+    internal: true

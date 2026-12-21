@@ -50,6 +50,10 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 128M
 
   # Certbot - https://github.com/cloudflare/certbot-dns-cloudflare
   certbot:
@@ -83,6 +87,10 @@ services:
       timeout: 10s
       retries: 10
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 128M
 
   # Immich - https://github.com/immich-app/immich
   immich:
@@ -115,6 +123,10 @@ services:
     healthcheck:
       disable: false
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 2048M
 
   # Immich - https://github.com/immich-app/immich
   immich-machine-learning:
@@ -165,6 +177,10 @@ services:
       timeout: 10s
       retries: 10
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 256M
 
   # Immich - https://github.com/immich-app/immich
   database:
@@ -190,6 +206,10 @@ services:
     healthcheck:
       disable: false
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 1024M
 
 
 networks:

@@ -49,6 +49,10 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 128M
 
   certbot:
     image: certbot/dns-cloudflare:v5.12.1
@@ -83,6 +87,10 @@ services:
       timeout: 10s
       retries: 10
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 128M
 
   technitium-dns:
     image: docker.io/technitium/dns-server:15.6.2
@@ -150,6 +158,10 @@ services:
       retries: 3
       start_period: 10s
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
 
 networks:
   dns-net:

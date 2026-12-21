@@ -1,0 +1,7 @@
+---
+public_crowdsec_bouncer_enabled: true
+public_crowdsec_bouncer_mode: "nftables"
+public_crowdsec_bouncer_api_url: "https://crowdsec.seifert.dev:8443"
+public_crowdsec_bouncer_api_key: ""
+public_crowdsec_bouncer_update_frequency: "10s"
+public_crowdsec_bouncer_apt_suite: "{{ ansible_facts['distribution_release'] }}"

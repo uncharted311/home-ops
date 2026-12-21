@@ -99,6 +99,14 @@ services:
     container_name: sabnzbd
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     volumes:
       - /opt/docker/sabnzbd/config:/config
       - /opt/docker/sabnzbd/scripts:/scripts
@@ -131,6 +139,14 @@ services:
     container_name: mediathekarr
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     environment:
       - TZ=Europe/Berlin
       - PUID=3006

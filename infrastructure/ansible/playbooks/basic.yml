@@ -22,13 +22,14 @@
             ]
             + (['-i', ansible_ssh_private_key_file] if (ansible_ssh_private_key_file | default('') | length > 0) else [])
           }}
+        auth_admin_probe_cmd: "if command -v sudo >/dev/null 2>&1; then if sudo -n true 2>/dev/null; then echo sudo:nopass; else echo sudo:pass; fi; elif command -v doas >/dev/null 2>&1; then if doas -n true 2>/dev/null; then echo doas:nopass; else echo doas:pass; fi; else echo missing:none; fi"
         auth_admin_secret_value: "{{ ansible_password | default(admin_ssh_password | default('')) }}"
         auth_unreachable_regex: "(?i)(no route to host|connection timed out|operation timed out|connection refused|network is unreachable|could not resolve hostname|name or service not known|connection reset by peer|kex_exchange_identification)"
       no_log: true
 
     - name: SSH-Login mit Admin-User per SSH-Key prüfen
       ansible.builtin.command:
-        argv: "{{ auth_ssh_key_argv + [admin_user ~ '@' ~ auth_target_host, 'true'] }}"
+        argv: "{{ auth_ssh_key_argv + [admin_user ~ '@' ~ auth_target_host, auth_admin_probe_cmd] }}"
       delegate_to: localhost
       register: auth_check_admin_key
       changed_when: false
@@ -54,7 +55,7 @@
           - -p
           - "{{ ansible_port | default(22) | string }}"
           - "{{ admin_user }}@{{ auth_target_host }}"
-          - "true"
+          - "{{ auth_admin_probe_cmd }}"
       environment:
         SSHPASS: "{{ auth_admin_secret_value }}"
       delegate_to: localhost
@@ -69,17 +70,40 @@
 
     - name: Status der Admin-User-Authentifizierung speichern
       ansible.builtin.set_fact:
+        auth_admin_probe_result: >-
+          {{
+            (auth_check_admin_key.stdout | default('') | trim)
+            if (auth_check_admin_key.rc | default(1)) == 0
+            else (
+              (auth_check_admin_secret.stdout | default('') | trim)
+              if (auth_check_admin_secret.rc | default(1)) == 0
+              else 'missing:none'
+            )
+          }}
         auth_method: >-
           {{
-            'admin_key' if (auth_check_admin_key.rc | default(1)) == 0
+            'admin_key'
+            if ((auth_check_admin_key.rc | default(1)) == 0 and not ((auth_check_admin_key.stdout | default('') | trim).startswith('missing')))
             else (
-              'admin_secret' if (auth_check_admin_secret.rc | default(1)) == 0
+              'admin_secret'
+              if ((auth_check_admin_secret.rc | default(1)) == 0 and not ((auth_check_admin_secret.stdout | default('') | trim).startswith('missing')))
               else (
                 'unreachable' if ((auth_check_admin_key.stderr | default('')) is search(auth_unreachable_regex))
                 else 'failed'
               )
             )
           }}
+
+    - name: Effektive Privilege-Escalation für Admin-User bestimmen
+      ansible.builtin.set_fact:
+        auth_admin_become_method: >-
+          {{
+            'community.general.doas'
+            if auth_admin_probe_result.startswith('doas:')
+            else 'ansible.builtin.sudo'
+          }}
+        auth_admin_become_needs_pw: "{{ auth_admin_probe_result.endswith(':pass') }}"
+      when: auth_method in ['admin_key', 'admin_secret']
 
     - name: Hosts ohne funktionierenden Admin-User-Zugang ermitteln
       ansible.builtin.set_fact:
@@ -249,6 +273,7 @@
           - bootstrap_ready_hosts
         ansible_user: "{{ admin_user if hostvars[item]['auth_method'] in ['admin_key', 'admin_secret'] else 'root' }}"
         ansible_become: "{{ hostvars[item]['auth_method'] in ['admin_key', 'admin_secret'] }}"
+        ansible_become_method: "{{ hostvars[item]['auth_admin_become_method'] | default('ansible.builtin.sudo') }}"
         ansible_password: >-
           {{
             hostvars[item]['auth_admin_secret_value']
@@ -259,7 +284,16 @@
               else omit
             )
           }}
-        ansible_become_password: "{{ hostvars[item]['auth_admin_secret_value'] if hostvars[item]['auth_method'] == 'admin_secret' else omit }}"
+        ansible_become_password: >-
+          {{
+            hostvars[item]['auth_admin_secret_value']
+            if (
+              hostvars[item]['auth_method'] in ['admin_key', 'admin_secret']
+              and (hostvars[item]['auth_admin_become_needs_pw'] | default(true) | bool)
+              and (hostvars[item]['auth_admin_secret_value'] | default('') | length) > 0
+            )
+            else omit
+          }}
         bootstrap_bootstrapped_as_root: "{{ hostvars[item]['auth_method'] in ['root_key', 'root_password'] }}"
         auth_initial_method: "{{ hostvars[item]['auth_method'] }}"
       loop: "{{ ansible_play_hosts }}"
@@ -390,6 +424,20 @@
       when: "'public' in group_names"
       tags:
         - public_firewall
+        - firewall
+
+    - name: CrowdSec Firewall Bouncer (nftables) auf Public-Hosts einrichten
+      ansible.builtin.include_role:
+        name: public_crowdsec_bouncer
+        apply:
+          tags:
+            - public_crowdsec_bouncer
+            - crowdsec
+            - firewall
+      when: "'public' in group_names"
+      tags:
+        - public_crowdsec_bouncer
+        - crowdsec
         - firewall
 
     - name: Public-Host-Metriken via lokalem vmagent (TLS Push zu vm-ingest) einrichten

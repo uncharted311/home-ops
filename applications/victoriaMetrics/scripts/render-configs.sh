@@ -183,7 +183,12 @@ chmod 755 /out/mktxp
 chmod 644 /out/mktxp/_mktxp.conf
 chmod 600 /out/mktxp/mktxp.conf
 
-cp /templates/prometheus.yml.template /out/victoria/prometheus.yml
+PROMETHEUS_DOMAIN="${SECRET_DOMAIN:-seifert.dev}"
+export PROMETHEUS_DOMAIN
+replace_token \
+  /templates/prometheus.yml.template \
+  /out/victoria/prometheus.yml \
+  "__SECRET_DOMAIN__" "PROMETHEUS_DOMAIN"
 PIKVM_TARGET="${PIKVM_HOST:-}"
 if [ -z "$PIKVM_TARGET" ] && [ -n "${SECRET_DOMAIN:-}" ]; then
   PIKVM_TARGET="pikvm.mgmt.${SECRET_DOMAIN}"

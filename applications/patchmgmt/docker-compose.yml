@@ -51,6 +51,10 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 128M
 
   certbot:
     image: certbot/dns-cloudflare:v5.12.1
@@ -83,6 +87,10 @@ services:
       timeout: 10s
       retries: 10
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 128M
 
   patchmon:
     image: ghcr.io/patchmon/patchmon-server:2.1.8
@@ -122,6 +130,10 @@ services:
       retries: 5
       start_period: 20s
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
 
   database:
     image: postgres:18.7-alpine
@@ -153,6 +165,10 @@ services:
       retries: 5
       start_period: 5s
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
 
   redis:
     image: docker.io/valkey/valkey:9.2.2-alpine
@@ -185,6 +201,10 @@ services:
       timeout: 5s
       retries: 7
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 128M
 
   guacd:
     image: guacamole/guacd:1.6.0
@@ -252,6 +272,14 @@ services:
       - patchmon-internal
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     healthcheck:
       test: ["CMD-SHELL", "pidof crond >/dev/null && grep -q '/autopatch.sh' /etc/crontabs/root && command -v curl >/dev/null && command -v jq >/dev/null || exit 1"]
       interval: 30s
@@ -259,6 +287,10 @@ services:
       retries: 3
       start_period: 20s
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 128M
 
 networks:
   patchmon-internal:

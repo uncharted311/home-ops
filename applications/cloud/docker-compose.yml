@@ -46,6 +46,10 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 128M
 
   # Certbot - https://github.com/cloudflare/certbot-dns-cloudflare
   certbot:
@@ -79,6 +83,10 @@ services:
       timeout: 10s
       retries: 10
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 128M
 
   nextcloud:
     image: nextcloud:35.0.4-apache
@@ -135,6 +143,10 @@ services:
       timeout: 10s
       retries: 5
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 2048M
 
   nextcloud-cron:
     image: nextcloud:35.0.4-apache
@@ -162,6 +174,10 @@ services:
       - SETGID
       - SETUID
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
 
   redis:
     container_name: redis
@@ -202,6 +218,10 @@ services:
       retries: 5
       start_period: 10s
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 128M
 
   postgres:
     image: postgres:18.7-alpine
@@ -234,14 +254,57 @@ services:
       retries: 5
       start_period: 20s
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  # Eingeschraenkter Docker-Socket-Proxy fuer CrowdSec (nur Read-Only Container-Logs/Events)
+  socket-proxy:
+    image: ghcr.io/wollomatic/socket-proxy:1.14.0
+    container_name: socket-proxy
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      - TZ=Europe/Berlin
+      - SP_LISTENIP=0.0.0.0
+      - SP_ALLOWHEALTHCHECK=true
+      - SP_ALLOWFROM=127.0.0.1/32,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      - SP_ALLOW_GET=(/v1\..{1,2})?/(version|info|_ping|events.*|containers/.*)
+      - SP_ALLOW_HEAD=(/v1\..{1,2})?/_ping
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    expose:
+      - 2375
+    networks:
+      - socket-proxy-net
+    healthcheck:
+      test: ["CMD", "./healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 32M
 
   crowdsec:
     image: crowdsecurity/crowdsec:v1.8.3
     container_name: crowdsec
+    depends_on:
+      socket-proxy:
+        condition: service_healthy
     restart: unless-stopped
 
     environment:
       TZ: Europe/Berlin
+      DOCKER_HOST: tcp://socket-proxy:2375
       ENROLL_TAGS: docker
       GID: "1000"
       DISABLE_LOCAL_API: true
@@ -251,14 +314,22 @@ services:
       COLLECTIONS: crowdsecurity/linux crowdsecurity/nginx crowdsecurity/base-http-scenarios crowdsecurity/nextcloud
       PARSERS: crowdsecurity/whitelists
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
       - /opt/docker/crowdsec/acquis.d:/etc/crowdsec/acquis.d
       - /opt/docker/crowdsec/data:/var/lib/crowdsec/data
       - /opt/docker/nextcloud/log:/var/log/nextcloud:ro
     networks:
       - nextcloud-net
+      - socket-proxy-net
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     healthcheck:
       test: ["CMD-SHELL", "pidof crowdsec >/dev/null && ( ( [ \"$${ENABLE_APPSEC:-false}\" != \"true\" ] && ! grep -rqE '^[[:space:]]*source:[[:space:]]*appsec' /etc/crowdsec/acquis* 2>/dev/null ) || grep -qiE ':1CFE [0-9a-f]+:0000 0A ' /proc/net/tcp /proc/net/tcp6 ) && ( [ \"$${DISABLE_LOCAL_API:-false}\" = \"true\" ] || wget -q --spider http://127.0.0.1:8080/health )"]
       interval: 30s
@@ -266,6 +337,10 @@ services:
       retries: 5
       start_period: 60s
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 256M
 
 volumes:
   nextcloud.db-data:
@@ -275,3 +350,6 @@ networks:
   nextcloud-net:
     name: nextcloud-net
     external: false
+  socket-proxy-net:
+    driver: bridge
+    internal: true

@@ -132,13 +132,24 @@ scrape_configs:
       - target_label: __address__
         replacement: blackbox-exporter:9115
 
-  # GPU-Auslastung, VRAM, Takt, Power & Temp via drm-exporter
-  - job_name: 'drm_exporter'
+  # GPU-Auslastung, VRAM, Takt, Power & Temp via drm-exporter (TLS über Nginx)
+  - job_name: 'drm_exporter_emby'
+    metrics_path: /drm-metrics
+    scheme: https
+    tls_config:
+      server_name: 'emby.srv.__SECRET_DOMAIN__'
     static_configs:
-      - targets: ['172.16.10.235:8081']
+      - targets: ['172.16.10.235:443']
         labels:
           host: emby
-      - targets: ['172.16.10.236:8081']
+
+  - job_name: 'drm_exporter_jellyfin'
+    metrics_path: /drm-metrics
+    scheme: https
+    tls_config:
+      server_name: 'jellyfin.srv.__SECRET_DOMAIN__'
+    static_configs:
+      - targets: ['172.16.10.236:443']
         labels:
           host: jellyfin
 

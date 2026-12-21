@@ -3,6 +3,14 @@ services:
     image: alpine:3.25
     container_name: monitoring-init
     restart: "no"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
     environment:
       - TZ=Europe/Berlin
       - VM_INGEST_PASSWORD_B64=<VM_INGEST_PASSWORD_B64>
@@ -126,6 +134,11 @@ services:
     restart: unless-stopped
     network_mode: host
     pid: host
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     environment:
       - TZ=Europe/Berlin
     command:
@@ -133,6 +146,15 @@ services:
       - "--web.listen-address=127.0.0.1:9100"
     volumes:
       - /:/host:ro,rslave
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 64M
 
   smartctl-exporter:
     image: prometheuscommunity/smartctl-exporter:v0.15.0
@@ -140,16 +162,32 @@ services:
     restart: unless-stopped
     network_mode: host
     privileged: true
+    read_only: true
+    tmpfs:
+      - /tmp
     environment:
       - TZ=Europe/Berlin
     command:
       - "--web.listen-address=127.0.0.1:9633"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 64M
 
   vmagent:
     image: victoriametrics/vmagent:v1.158.0
     container_name: vmagent
     restart: unless-stopped
     network_mode: host
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     environment:
       - TZ=Europe/Berlin
     depends_on:
@@ -170,27 +208,97 @@ services:
       - "--remoteWrite.tmpDataPath=/vmagentdata"
       - "--httpListenAddr=127.0.0.1:8429"
       - "--memory.allowedPercent=10"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+  socket-proxy:
+    image: ghcr.io/wollomatic/socket-proxy:1.14.0
+    container_name: socket-proxy
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      - TZ=Europe/Berlin
+      - SP_LISTENIP=0.0.0.0
+      - SP_ALLOWHEALTHCHECK=true
+      - SP_ALLOWFROM=127.0.0.1/32,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      - SP_ALLOW_GET=(/v1\..{1,2})?/(version|info|_ping|events.*|containers/.*)
+      - SP_ALLOW_HEAD=(/v1\..{1,2})?/_ping
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    expose:
+      - 2375
+    networks:
+      - socket-proxy-net
+    healthcheck:
+      test: ["CMD", "./healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 32M
 
   vector:
     image: timberio/vector:0.64.0-alpine
     container_name: vector
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     environment:
       - TZ=Europe/Berlin
+      - DOCKER_HOST=tcp://socket-proxy:2375
     depends_on:
       monitoring-init:
         condition: service_completed_successfully
+      socket-proxy:
+        condition: service_healthy
     volumes:
       - vmagent-config:/etc/vector:ro
       - vector-data:/var/lib/vector
-      - /var/run/docker.sock:/var/run/docker.sock:ro
       - /var/log:/host/var/log:ro
+    networks:
+      - default
+      - socket-proxy-net
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
         exec vector --config /etc/vector/vector.yaml
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 256M
 
 volumes:
   vmagent-config: {}
   vmagent-data: {}
   vector-data: {}
+
+networks:
+  socket-proxy-net:
+    driver: bridge
+    internal: true

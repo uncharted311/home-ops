@@ -66,6 +66,10 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 128M
 
   # Certbot - https://github.com/cloudflare/certbot-dns-cloudflare
   crowdsec-certbot:
@@ -101,6 +105,10 @@ services:
       timeout: 10s
       retries: 10
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 128M
 
   # Crowdsec - https://github.com/crowdsecurity/crowdsec
   crowdsec:
@@ -112,6 +120,14 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     environment:
       - TZ=Europe/Berlin
       - GID=1000
@@ -135,6 +151,10 @@ services:
       retries: 5
       start_period: 60s
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
 
   # Crowdsec-Datenbank Postgres - https://github.com/postgres/postgres
   crowdsec-db:
@@ -221,6 +241,10 @@ services:
       crowdsec-net:
         ipv4_address: 172.28.0.14
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 128M
 
   # Crowdsec Blocklist Import - https://github.com/wolffcatskyy/crowdsec-blocklist-import
   crowdsec-blocklist-import:
@@ -267,6 +291,10 @@ services:
       crowdsec-net:
         ipv4_address: 172.28.0.15
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 256M
 
   # Crowdsec Cloudflare Worker Bouncer - https://github.com/crowdsecurity/cs-cloudflare-worker-bouncer
   crowdsec-cloudflare-worker:
@@ -296,6 +324,10 @@ services:
       retries: 3
       start_period: 20s
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 128M
 
   # Crowdsec Blocklist-Mirror - https://hub.docker.com/r/crowdsecurity/blocklist-mirror
   crowdsec-blocklist-mirror:
@@ -317,12 +349,16 @@ services:
       crowdsec-net:
         ipv4_address: 172.28.0.17
     healthcheck:
-      test: ["CMD", "ps", "aux", "|", "grep", "crowdsec-blocklist-mirror"]
+      test: ["CMD-SHELL", "pgrep -f crowdsec-blocklist-mirror >/dev/null || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 10s
     logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 128M
 
 networks:
   crowdsec-net:

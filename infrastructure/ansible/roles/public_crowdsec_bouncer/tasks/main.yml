@@ -1,0 +1,148 @@
+---
+- name: CrowdSec Firewall Bouncer - Debian/Ubuntu Unterstützung prüfen
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == "Debian"
+    fail_msg: "Die Rolle public_crowdsec_bouncer unterstützt aktuell nur Debian/Ubuntu (apt + systemd)."
+  when: public_crowdsec_bouncer_enabled | bool
+
+- name: CrowdSec Firewall Bouncer - Vorhandene APT-Repositories prüfen
+  ansible.builtin.find:
+    paths: /etc/apt/sources.list.d
+    patterns: "*crowdsec*"
+  register: public_crowdsec_bouncer_apt_sources
+  when: public_crowdsec_bouncer_enabled | bool
+
+- name: CrowdSec Firewall Bouncer - APT-Repository bei Bedarf einrichten
+  when:
+    - public_crowdsec_bouncer_enabled | bool
+    - (public_crowdsec_bouncer_apt_sources.matched | default(0) | int) == 0
+  block:
+    - name: CrowdSec Firewall Bouncer - Voraussetzungen für APT-Repository installieren
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+          - gnupg
+          - python3-debian
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: CrowdSec Firewall Bouncer - Keyring-Verzeichnis sicherstellen
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: "0755"
+
+    - name: CrowdSec Firewall Bouncer - GPG-Key herunterladen
+      ansible.builtin.get_url:
+        url: https://packagecloud.io/crowdsec/crowdsec/gpgkey
+        dest: /etc/apt/keyrings/crowdsec.asc
+        mode: "0644"
+
+    - name: CrowdSec Firewall Bouncer - PackageCloud Repository einbinden
+      ansible.builtin.deb822_repository:
+        name: crowdsec
+        types:
+          - deb
+        uris: "https://packagecloud.io/crowdsec/crowdsec/{{ ansible_facts['distribution'] | lower }}"
+        suites:
+          - "{{ public_crowdsec_bouncer_apt_suite }}"
+        components:
+          - main
+        signed_by: /etc/apt/keyrings/crowdsec.asc
+        state: present
+
+- name: CrowdSec Firewall Bouncer - nftables und Bouncer-Paket sicherstellen
+  ansible.builtin.apt:
+    name:
+      - nftables
+      - crowdsec-firewall-bouncer-nftables
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when: public_crowdsec_bouncer_enabled | bool
+
+- name: CrowdSec Firewall Bouncer - Bestehende Konfiguration prüfen
+  ansible.builtin.stat:
+    path: /etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml
+  register: public_crowdsec_bouncer_config_stat
+  when: public_crowdsec_bouncer_enabled | bool
+
+- name: CrowdSec Firewall Bouncer - Vorhandene Konfiguration einlesen (API-Key erhalten)
+  ansible.builtin.slurp:
+    src: /etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml
+  register: public_crowdsec_bouncer_config_raw
+  no_log: true
+  when:
+    - public_crowdsec_bouncer_enabled | bool
+    - public_crowdsec_bouncer_config_stat.stat.exists | default(false)
+
+- name: CrowdSec Firewall Bouncer - Bestehenden API-Key validieren
+  ansible.builtin.assert:
+    that:
+      - >-
+        (public_crowdsec_bouncer_config_raw.content | default('') | b64decode)
+        is search('(?m)^api_key:\s*(?!<API_KEY>\s*$)\S+')
+    fail_msg: >-
+      Kein gültiger API-Key in /etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml auf '{{ inventory_hostname }}' gefunden.
+      Bitte Bouncer auf crowdsec.seifert.dev registrieren und Key eintragen.
+  no_log: true
+  when:
+    - public_crowdsec_bouncer_enabled | bool
+    - public_crowdsec_bouncer_config_stat.stat.exists | default(false)
+    - not ansible_check_mode
+
+- name: CrowdSec Firewall Bouncer - Modus und zentrale LAPI-URL in bestehender Config erzwingen
+  ansible.builtin.lineinfile:
+    path: /etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+  loop:
+    - regexp: '^mode:'
+      line: "mode: {{ public_crowdsec_bouncer_mode }}"
+    - regexp: '^api_url:'
+      line: "api_url: {{ public_crowdsec_bouncer_api_url }}"
+  notify: Restart crowdsec-firewall-bouncer
+  when:
+    - public_crowdsec_bouncer_enabled | bool
+    - public_crowdsec_bouncer_config_stat.stat.exists | default(false)
+
+- name: CrowdSec Firewall Bouncer - Neuinstallation mit API-Key ausrollen
+  when:
+    - public_crowdsec_bouncer_enabled | bool
+    - not (public_crowdsec_bouncer_config_stat.stat.exists | default(false))
+    - not ansible_check_mode
+  block:
+    - name: CrowdSec Firewall Bouncer - API-Key für Erstinstallation prüfen
+      ansible.builtin.assert:
+        that:
+          - (public_crowdsec_bouncer_api_key | default('') | length) > 0
+        fail_msg: >-
+          Keine bestehende crowdsec-firewall-bouncer.yaml auf '{{ inventory_hostname }}' gefunden und
+          'public_crowdsec_bouncer_api_key' ist leer. Bitte Bouncer-Key über SOPS bereitstellen.
+      no_log: true
+
+    - name: CrowdSec Firewall Bouncer - Initiale Konfiguration ausrollen
+      ansible.builtin.template:
+        src: crowdsec-firewall-bouncer.yaml.j2
+        dest: /etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+      notify: Restart crowdsec-firewall-bouncer
+
+- name: CrowdSec Firewall Bouncer - nftables und Bouncer-Dienst aktivieren und starten
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+  loop:
+    - nftables
+    - crowdsec-firewall-bouncer
+  when:
+    - public_crowdsec_bouncer_enabled | bool
+    - not ansible_check_mode

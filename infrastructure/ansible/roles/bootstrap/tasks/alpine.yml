@@ -27,6 +27,7 @@
       - fastfetch
       - btop
       - nano
+      - sudo
     state: present
     update_cache: true
 

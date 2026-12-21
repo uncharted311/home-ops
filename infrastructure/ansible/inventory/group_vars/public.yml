@@ -12,6 +12,10 @@ fw_mgmt_comment: "DYN_MGMT_ACCESS"
 fw_mgmt_old_comment: "DYN_NODE_EXPORTER"
 fw_mgmt_timer_interval: "2min"
 
+# CrowdSec Firewall Bouncer (nftables -> zentrale LAPI)
+public_crowdsec_bouncer_enabled: true
+public_crowdsec_bouncer_api_url: "https://crowdsec.seifert.dev:8443"
+
 # Public vmagent -> TLS Remote-Write zu vm-ingest (statt offenem :9100 Scrape)
 public_vmagent_enabled: true
 public_vmagent_remote_write_url: "https://vm-ingest.seifert.dev/api/v1/write"

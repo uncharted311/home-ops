@@ -29,4 +29,14 @@ server {
         # Disable Nginx Upstream Buffering
         proxy_set_header X-Accel-Buffering "no";
     }
+
+    location = /drm-metrics {
+        allow 172.16.10.251;
+        deny all;
+
+        set $upstream_drm http://drm-exporter:8081;
+        rewrite ^ /metrics break;
+        proxy_pass $upstream_drm;
+        include /etc/nginx/includes/default_proxy_params.conf;
+    }
 }

@@ -35,4 +35,14 @@ server {
         proxy_read_timeout 3600s;
         proxy_send_timeout 3600s;
     }
+
+    location = /drm-metrics {
+        allow 172.16.10.251;
+        deny all;
+
+        set $upstream_drm http://drm-exporter:8081;
+        rewrite ^ /metrics break;
+        proxy_pass $upstream_drm;
+        include /etc/nginx/includes/default_proxy_params.conf;
+    }
 }
