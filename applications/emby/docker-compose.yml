@@ -226,7 +226,7 @@ services:
 
   # Intel/AMD GPU Prometheus Exporter - https://github.com/home-operations/drm-exporter
   drm-exporter:
-    image: ghcr.io/home-operations/drm-exporter:0.3.6
+    image: ghcr.io/home-operations/drm-exporter:0.3.7
     container_name: drm-exporter
     restart: unless-stopped
     read_only: true
