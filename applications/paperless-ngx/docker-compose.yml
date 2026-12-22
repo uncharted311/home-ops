@@ -97,7 +97,7 @@ services:
   # Paperless
   paperless:
     container_name: paperless
-    image: paperlessngx/paperless-ngx:3.6.2
+    image: paperlessngx/paperless-ngx:3.6.3
     security_opt:
       - no-new-privileges:true
     cap_drop:
