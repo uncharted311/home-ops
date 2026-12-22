@@ -94,7 +94,7 @@ services:
 
   # Immich - https://github.com/immich-app/immich
   immich:
-    image: ghcr.io/immich-app/immich-server:v4.0.0
+    image: ghcr.io/immich-app/immich-server:v4.0.1
     container_name: immich
     user: "3007:3007"
     depends_on:
@@ -130,7 +130,7 @@ services:
 
   # Immich - https://github.com/immich-app/immich
   immich-machine-learning:
-    image: ghcr.io/immich-app/immich-machine-learning:v4.0.0
+    image: ghcr.io/immich-app/immich-machine-learning:v4.0.1
     container_name: immich-machine-learning
     user: "3007:3007"
     environment:
