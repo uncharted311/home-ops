@@ -130,7 +130,7 @@ services:
 
   # OpenResty Reverse Proxy (Upstream OpenResty + CrowdSec Lua-Bouncer & AppSec WAF)
   openresty:
-    image: ghcr.io/uncharted311/openresty:1.31.9.1-202612212049
+    image: ghcr.io/uncharted311/openresty:1.31.9.1-202612231531
     container_name: openresty
     restart: unless-stopped
     depends_on:
