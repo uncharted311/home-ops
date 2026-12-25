@@ -1,7 +1,8 @@
 # Agent Guidelines for `home-ops`
 
 ## Rückfragen statt Raten (Wichtig)
-- Wenn dir der aktuelle Zustand von Konfigurationen, externen Diensten oder Repository-fremden Komponenten (z. B. Komodo-UI-Hooks, Proxmox-Host-Settings, DNS, laufende Container) nicht bekannt oder nicht mehr präsent ist: **rate nicht und erfinde nichts**, sondern frage zuerst gezielt beim User nach dem aktuellen Stand, bevor du Änderungen oder Skripte vorschlägst.
+- **Erst das gesamte Repo durchsuchen, dann fragen:** Prüfe vor jeder Rückfrage aktiv das ganze Repository (`applications/`, `infrastructure/`, `docs/`, `.github/`), ob Versionsstände, Hostnamen, Endpoints, Inventar-Daten oder Konventionen bereits vorhanden sind – stelle keine Fragen zu Fakten, die im Repo stehen.
+- Wenn danach der aktuelle Zustand von Konfigurationen, externen Diensten oder Repository-fremden Komponenten (z. B. Komodo-UI-Stacks/-Hooks, Proxmox-Host-Settings, DNS, laufende Container) nicht im Repo liegt oder nicht bekannt ist: **rate nicht und erfinde nichts**, sondern frage gezielt beim User nach dem aktuellen Stand und dokumentiere bestätigte externe Stände anschließend direkt unter `docs/`, damit sie künftig vorliegen.
 - Lies vorhandene Repo-Dokumentation zuerst – insbesondere [komodo_deploy_hooks.md](docs/gitops/komodo_deploy_hooks.md), wenn es um Komodo `Pre-Deploy` / `Post-Deploy` geht.
 
 ## Security-First & Angriffsflächen-Prüfung (Wichtig)

@@ -1,0 +1,44 @@
+name: gitops-dispatcher
+services:
+  gitops-dispatcher:
+    image: python:3.15-alpine
+    container_name: gitops-dispatcher
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Berlin
+      - KOMODO_URL=${KOMODO_URL:-https://komodo.srv.seifert.dev}
+      - KOMODO_API_KEY=${KOMODO_API_KEY:-}
+      - KOMODO_API_SECRET=${KOMODO_API_SECRET:-}
+      - DISPATCHER_FIRST_STAGE_TAG=${DISPATCHER_FIRST_STAGE_TAG:-gitopsFirstStage}
+      - DISPATCHER_MAIN_STAGE_TAG=${DISPATCHER_MAIN_STAGE_TAG:-gitops}
+      - DISPATCHER_SELF_STACK=${DISPATCHER_SELF_STACK:-gitops-dispatcher}
+      - DISPATCHER_POLL_SECONDS=${DISPATCHER_POLL_SECONDS:-2}
+      - DISPATCHER_UPDATE_TIMEOUT_SECONDS=${DISPATCHER_UPDATE_TIMEOUT_SECONDS:-600}
+      - DISPATCHER_RETRY_SECONDS=${DISPATCHER_RETRY_SECONDS:-30}
+      - STATE_DIR=/state
+      - REPO_APPS_DIR=/repo/applications
+    volumes:
+      - ./scripts:/app:ro
+      - ../../applications:/repo/applications:ro
+      - /opt/docker/gitops-dispatcher:/state:rw
+    command: ["python3", "-B", "/app/dispatch.py"]
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 128m
+    cpus: '0.5'
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/dispatcher-ok"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"

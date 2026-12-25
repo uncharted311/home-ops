@@ -1,6 +1,25 @@
 # Komodo Pre-Deploy & Post-Deploy Hooks
 
-Diese Dokumentation speichert das generische Komodo `Pre-Deploy`- und `Post-Deploy`-Setup für GitOps-Stacks unter `applications/` sowie stack-spezifische Erweiterungen (z. B. `grafana`).
+Diese Dokumentation speichert das generische Komodo `Pre-Deploy`- und `Post-Deploy`-Setup für GitOps-Stacks unter `applications/` sowie die einheitliche Komodo-Stack-Konvention und stack-spezifische Erweiterungen (z. B. `grafana`).
+
+## Stack-Konvention in Komodo (UI / Inventar)
+
+- **Komodo Core:** `komodo.srv.<domain>` (Version gepinnt in [all.yml](../../infrastructure/ansible/inventory/group_vars/all.yml)), zentraler GitHub-Webhook-Listener über `https://cicd.<domain>/listener/github/...`.
+- **Einheitliche Stack-Struktur:** Alle Stacks unter `applications/<stack>/` sind in Komodo identisch konfiguriert:
+  - **Server:** `<host>.srv.<domain>` (bzw. zugehöriger Ziel-Host laut [hosts.yml](../../infrastructure/ansible/inventory/hosts.yml))
+  - **Repo:** `uncharted311/home-ops` (`Reclone: DISABLED`)
+  - **Run Directory:** `applications/<stack>` (z. B. `applications/arr-core`)
+  - **File Paths:** `docker-compose.yml`
+  - **Config Files:** Nicht einzeln manuell gepflegt (da `Pre-Deploy` Templates/Scripts nach `/opt/docker/...` synchronisiert und `Post-Deploy` per Hash-Vergleich gezielt neu lädt/startet)
+  - **Webhooks & Deployment-Auslösung:** Bei Einzel-Stacks deaktiviert; zentraler GitHub-Webhook läuft weiterhin über die Procedure `GitHub-Deploy` ([komodo_gitops_dispatcher.md](komodo_gitops_dispatcher.md); Ausnahme `truenas-sync` laut [truenas_monitoring.md](truenas_monitoring.md)).
+  - **Tags & Stages:**
+    - Produktiv-Stacks tragen das Tag `gitops` (bzw. `gitopsFirstStage` für Stage 1).
+    - `GitHub-Deploy` führt über `gitops-dispatcher` ein lokales `git diff` durch und deployt nur betroffene Stacks (erst `gitopsFirstStage`, danach `gitops`).
+  - **Bekannte Namensabweichungen / Sonderfälle (Stack-Name → Repo-Ordner):**
+    - `victoriametrics` → `applications/victoriaMetrics` (Komodo erzwingt Kleinschreibung bei Stack-Namen; wird vom `gitops-dispatcher` dynamisch über `run_directory` aufgelöst)
+    - `changeme`: Stack-Template auf `komodo.srv.seifert.dev` (kein deployter Stack)
+    - `honeypot64`: im Repo unter `applications/honeypot64/` vorhanden, aktuell nicht als Stack in Komodo angelegt
+  - **Pre-Deploy / Post-Deploy:** Einheitlich die unten stehenden generischen Hooks; zusätzlich `sops exec-env secrets.sops.env '[[COMPOSE_COMMAND]]'`-Wrapper bei Stacks mit `secrets.sops.env`.
 
 ## Default Pre-Deploy (generisch)
 

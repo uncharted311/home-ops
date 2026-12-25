@@ -36,6 +36,12 @@ creation_rules:
       age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
       age1dxpwsf76nnvurd8yxzar5nszmfm03y2vdvksmv5mermrcm700gfsyvgt24
 
+  - path_regex: ^applications/gitops-dispatcher/secrets\.sops\.env$
+    input_type: dotenv
+    age: >-
+      age1y0sfh0eqgfyx07jckhchel9fhlxzmnr9jn6lm0adta6ry052mp6qdez8us,
+      age1dxpwsf76nnvurd8yxzar5nszmfm03y2vdvksmv5mermrcm700gfsyvgt24
+
   - path_regex: ^applications/arr-core/secrets\.sops\.env$
     input_type: dotenv
     age: >-
