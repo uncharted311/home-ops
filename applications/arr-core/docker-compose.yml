@@ -385,7 +385,7 @@ services:
 
   # Episeerr - https://github.com/vansmak/episeerr
   episeerr:
-    image: vansmak/episeerr:4.1.5
+    image: vansmak/episeerr:4.2.1
     container_name: episeerr
     security_opt:
       - no-new-privileges:true
