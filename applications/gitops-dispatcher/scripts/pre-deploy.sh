@@ -9,7 +9,11 @@ SEQ_FILE="$STATE_DIR/seq"
 TMP_JOB=""
 
 cleanup() {
-  [ -n "$TMP_JOB" ] && rm -f "$TMP_JOB"
+  rc=$?
+  if [ -n "$TMP_JOB" ]; then
+    rm -f "$TMP_JOB"
+  fi
+  exit "$rc"
 }
 trap cleanup EXIT
 

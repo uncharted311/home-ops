@@ -11,7 +11,7 @@ Diese Dokumentation speichert das generische Komodo `Pre-Deploy`- und `Post-Depl
   - **Run Directory:** `applications/<stack>` (z. B. `applications/arr-core`)
   - **File Paths:** `docker-compose.yml`
   - **Config Files:** Nicht einzeln manuell gepflegt (da `Pre-Deploy` Templates/Scripts nach `/opt/docker/...` synchronisiert und `Post-Deploy` per Hash-Vergleich gezielt neu lädt/startet)
-  - **Webhooks & Deployment-Auslösung:** Bei Einzel-Stacks deaktiviert; zentraler GitHub-Webhook läuft weiterhin über die Procedure `GitHub-Deploy` ([komodo_gitops_dispatcher.md](komodo_gitops_dispatcher.md); Ausnahme `truenas-sync` laut [truenas_monitoring.md](truenas_monitoring.md)).
+  - **Webhooks & Deployment-Auslösung:** Bei allen Einzel-Stacks deaktiviert (inkl. `truenas-sync`, das regulär über das Tag `gitops` mitgesteuert wird); zentraler GitHub-Webhook läuft weiterhin über die Procedure `GitHub-Deploy` ([komodo_gitops_dispatcher.md](komodo_gitops_dispatcher.md)).
   - **Tags & Stages:**
     - Produktiv-Stacks tragen das Tag `gitops` (bzw. `gitopsFirstStage` für Stage 1).
     - `GitHub-Deploy` führt über `gitops-dispatcher` ein lokales `git diff` durch und deployt nur betroffene Stacks (erst `gitopsFirstStage`, danach `gitops`).

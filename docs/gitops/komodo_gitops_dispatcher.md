@@ -52,8 +52,7 @@ sops -e -i secrets.sops.env
 ### 4. `GitHub-Deploy` Procedure umstellen
 In der bestehenden Procedure `GitHub-Deploy` die beiden `Batch Deploy Stack If Changed`-Stages entfernen und stattdessen **eine Stage** anlegen:
 - **Execution:** `Deploy Stack` → **Target:** `gitops-dispatcher`
-- Alle Einzel-Webhooks an Produktiv-Stacks bleiben `DISABLED`.
-- **Hinweis zu `truenas-sync`:** Falls `truenas-sync` seinen eigenen Webhook laut [truenas_monitoring.md](truenas_monitoring.md) behält, sollte er nicht zusätzlich über `gitops` getriggert werden (sonst doppelte Auslösung); alternativ den separaten Webhook deaktivieren und ihn über das `gitops`-Tag vom Dispatcher mitsteuern lassen.
+- Alle Einzel-Webhooks an Produktiv-Stacks bleiben `DISABLED` (auch `truenas-sync`, das regulär über das Tag `gitops` und `Force Recreate: ENABLED` laut [truenas_monitoring.md](truenas_monitoring.md) vom Dispatcher ausgelöst wird).
 
 ## Betrieb & Recovery
 - **Logs prüfen (auf `komodo`):** `docker logs -f gitops-dispatcher`
