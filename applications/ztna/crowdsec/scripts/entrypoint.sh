@@ -30,7 +30,7 @@ EOF
 )
 chmod 600 /etc/crowdsec/appsec-configs/bot-challenge-shared.yaml
 
-# AppSec Bot-Mode-Ausnahme nur fuer native Jellyfin-App-Endpunkte (jf.), waehrend /, /web/, /QuickConnect/Authorize & Pocket-ID geschuetzt bleiben
+# AppSec Bot-Mode-Ausnahme nur fuer native Media-App-Endpunkte (jf./emby.), waehrend /, /web/ (bei jf.), /QuickConnect/Authorize & Pocket-ID geschuetzt bleiben
 domain="${SECRET_DOMAIN:-}"
 if [ -z "${domain}" ] || ! printf '%s' "${domain}" | grep -Eq '^[A-Za-z0-9.-]+$'; then
     echo "ERROR: SECRET_DOMAIN ist nicht gesetzt oder ungueltig; starte aus Sicherheitsgruenden nicht." >&2
@@ -44,7 +44,7 @@ inband:
     - filter: >-
         (req.Host in ['jf.${domain}', 'jf.${domain}:443']) &&
         (
-          req.URL.Path matches '(?i)^/(System/Info/Public|QuickConnect/(Enabled|Initiate|Connect)|Users/AuthenticateWithQuickConnect|Branding/|Videos/|Audio/|Items/|Images/|Shows/|Movies/|Sessions/|DisplayPreferences/|Library/|LiveTv/|Playlists/|Search/|Sync/|Plugins/|Environment/|Localization/|Playback/|socket)' ||
+          req.URL.Path matches '(?i)^/(System/Info/Public|QuickConnect/(Enabled|Initiate|Connect)|Users/AuthenticateWithQuickConnect|Users/[0-9a-fA-F-]+/Images/|Branding/|Videos/|Audio/|Items/|Images/|Shows/|Movies/|Sessions/|DisplayPreferences/|Library/|LiveTv/|Playlists/|Search/|Sync/|Plugins/|Environment/|Localization/|Playback/|socket)' ||
           (
             !(req.URL.Path == '/' || req.URL.Path startsWith '/web') &&
             (
@@ -57,6 +57,23 @@ inband:
         )
       apply:
         - ExemptFromChallenge("jellyfin-native-app")
+    - filter: >-
+        (req.Host in ['emby.${domain}', 'emby.${domain}:443']) &&
+        (
+          req.URL.Path matches '(?i)^/(emby/)?(System/Info/Public|Users/(AuthenticateByName|Public|AuthenticateWithQuickConnect)$|Users/[0-9a-fA-F-]+/Images/|Branding/|Connect/|Videos/|Audio/|Items/|Images/|Shows/|Movies/|Sessions/|DisplayPreferences/|Library/|LiveTv/|Playlists/|Search/|Sync/|Plugins/|Environment/|Localization/|Playback/|web/|socket|embywebsocket)' ||
+          (
+            !(req.URL.Path == '/' || req.URL.Path matches '(?i)^/(emby/)?web(/|$)') &&
+            (
+              req.Header.Get('X-Emby-Token') != '' ||
+              req.Header.Get('X-Emby-Authorization') != '' ||
+              req.Header.Get('X-MediaBrowser-Token') != '' ||
+              req.Header.Get('Authorization') startsWith 'MediaBrowser' ||
+              req.Header.Get('Authorization') startsWith 'Emby'
+            )
+          )
+        )
+      apply:
+        - ExemptFromChallenge("emby-native-app")
 EOF
 chmod 644 /etc/crowdsec/appsec-configs/bot-mode-control.yaml
 
