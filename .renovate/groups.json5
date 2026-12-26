@@ -5,7 +5,7 @@
       description: "Victoria Metrics Group",
       groupName: "victoriaMetrics",
       matchDatasources: ["docker"],
-      matchPackageNames: ["/victoria-metrics/", "/vmagent/", "/vmalert/", "/victoriametrics/"],
+      matchPackageNames: ["/victoria-metrics/", "/vmagent/", "/vmalert/"],
       group: {
         commitMessageTopic: "{{{groupName}}} group",
       },

@@ -22,6 +22,17 @@
   ],
   prConcurrentLimit: 30,
   pinDigests: false,
+  registryAliases: {
+    'lscr.io': 'ghcr.io',
+  },
+  hostRules: [
+    {
+      matchHost: 'docker.io',
+      hostType: 'docker',
+      concurrentRequestLimit: 2,
+      maxRequestsPerSecond: 3,
+    },
+  ],
   ignorePaths: [
     '**/*.sops.*',
     '**/resources/**',
