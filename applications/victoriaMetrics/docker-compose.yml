@@ -173,7 +173,7 @@ services:
 
   # VictoriaLogs instance (Zentrale Log-Datenbank, 30d Retention)
   victorialogs:
-    image: victoriametrics/victoria-logs:v1.56.0
+    image: victoriametrics/victoria-logs:v1.57.0
     container_name: victorialogs
     environment:
       - TZ=Europe/Berlin
