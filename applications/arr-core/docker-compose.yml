@@ -281,7 +281,7 @@ services:
 
   # Prowlarr - Indexer Management - https://github.com/Prowlarr/Prowlarr
   prowlarr:
-    image: lscr.io/linuxserver/prowlarr:version-3.0.2.5780
+    image: lscr.io/linuxserver/prowlarr:version-3.2.1.5871
     container_name: prowlarr
     security_opt:
       - no-new-privileges:true
