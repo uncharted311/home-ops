@@ -29,6 +29,7 @@ server {
         if ($request_method != POST) {
             return 405;
         }
+        access_log /dev/stdout combined if=$ingest_loggable;
         satisfy any;
         auth_request /_auth_ingest_token;
         auth_basic "VictoriaMetrics Ingest";

@@ -461,7 +461,10 @@
           tags:
             - log_shipper
             - logging
-      when: log_shipper_enabled | default(false) | bool
+      when: >-
+        (log_shipper_enabled | default(false) | bool)
+        or (proxmox_type | default('') | string | lower) == 'lxc'
+        or (ansible_facts['virtualization_type'] | default('') | string | lower) == 'lxc'
       tags:
         - log_shipper
         - logging

@@ -75,10 +75,24 @@ services:
               - monitoring-init
 
         transforms:
+          filter_host_logs:
+            type: filter
+            inputs:
+              - system_logs
+            condition: |
+              file_path = to_string(.file) ?? ""
+              msg = to_string(.message) ?? ""
+
+              is_auth = ends_with(file_path, "/auth.log")
+              is_important_msg = match(msg, r'(?i)\b(emerg|alert|crit|err|error|warn|warning|fatal|panic|oom|killed|segfault|failed|denied|refused|timeout|unhealthy|sshd|sudo|doas|dockerd|containerd|zfs|zpool|smartd|nfsd)\b')
+              is_noisy = match(msg, r'(?i)(CRON\[\d+\]|crond\[.*USER root pid|pam_unix\(cron:)')
+
+              (is_auth || is_important_msg) && !is_noisy
+
           normalize:
             type: remap
             inputs:
-              - system_logs
+              - filter_host_logs
               - docker_logs
             source: |
               .host = "nas"
@@ -96,11 +110,47 @@ services:
                 .message = encode_json(.)
               }
 
+          redact_secrets:
+            type: remap
+            inputs:
+              - normalize
+            source: |
+              . = map_values(., recursive: true) -> |val| {
+                if is_string(val) {
+                  s = to_string(val) ?? ""
+                  s = replace(s, r'(?i)((?:X-Emby-Token|X-MediaBrowser-Token|api[_-]?key|apikey|api[_-]?secret|access[_-]?token|refresh[_-]?token|id[_-]?token|client[_-]?secret|password|passwd|pwd|passphrase|secret|sid|session[_-]?id|auth[_-]?token|X-Amz-Signature|X-Amz-Credential|X-Amz-Security-Token|bot[_-]?token)=)([^\s&"\x27\\,;]+)', "$$$$1[REDACTED]")
+                  s = replace(s, r'(?i)((?:Authorization|Proxy-Authorization|X-Api-Key|X-Api-Secret|X-Emby-Token|X-Emby-Authorization|X-MediaBrowser-Token|X-Auth-Token|Cookie|Set-Cookie)\s*[:=]\s*(?:Bearer|Basic|Emby|MediaBrowser|Token)?\s*["\x27]?)([^\r\n"\x27,;]+)', "$$$$1[REDACTED]")
+                  s = replace(s, r'(?i)("(?:password|passwd|passphrase|secret|client_secret|api_?key|api_?secret|access_?token|refresh_?token|id_?token|private_?key|auth_?token|token|bot_token|webhook_url|request_Cookie|request_Authorization|request_X-Api-Key|request_X-Emby-Token)"\s*:\s*")([^"\\]*(?:\\.[^"\\]*)*)(")', "$$$$1[REDACTED]$$$$3")
+                  s = replace(s, r'(https?://)([^:@/\s]+:[^@/\s]+)(@)', "$$$$1[REDACTED]$$$$3")
+                  s = redact(s, filters: [
+                    r'-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----',
+                    r'AGE-SECRET-KEY-1[0-9A-Za-z]{20,}',
+                    r'ENC\[AES256_GCM,[^\]]+\]',
+                    r'\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b',
+                    r'\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|glsa_[A-Za-z0-9_]{20,})\b',
+                    r'https://(?:ptb\.|canary\.)?discord(?:app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]+',
+                    r'(?i)\b(?:Bearer|Basic)\s+[A-Za-z0-9._+/=-]{16,}'
+                  ])
+                  s
+                } else {
+                  val
+                }
+              }
+
+              if exists(.password) && is_string(.password) { .password = "[REDACTED]" }
+              if exists(.secret) && is_string(.secret) { .secret = "[REDACTED]" }
+              if exists(.token) && is_string(.token) { .token = "[REDACTED]" }
+              if exists(.api_key) && is_string(.api_key) { .api_key = "[REDACTED]" }
+              if exists(.access_token) && is_string(.access_token) { .access_token = "[REDACTED]" }
+              if exists(.refresh_token) && is_string(.refresh_token) { .refresh_token = "[REDACTED]" }
+              if exists(.client_secret) && is_string(.client_secret) { .client_secret = "[REDACTED]" }
+              if exists(.private_key) && is_string(.private_key) { .private_key = "[REDACTED]" }
+
         sinks:
           victorialogs:
             type: http
             inputs:
-              - normalize
+              - redact_secrets
             uri: "https://victorialogs.srv.seifert.dev/insert/jsonline?_stream_fields=host,env,source_type,container_name,unit&_msg_field=message&_time_field=timestamp"
             method: post
             compression: gzip

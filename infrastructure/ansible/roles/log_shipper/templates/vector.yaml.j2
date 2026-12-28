@@ -24,20 +24,53 @@ sources:
 {% if log_shipper_has_docker | default(false) | bool %}
   docker_logs:
     type: docker_logs
+    docker_host: unix://{{ log_shipper_docker_socket }}
     exclude_containers:
       - vector
       - victorialogs
+      - victorialogs-warm
+      - victorialogs-cold
+      - victorialogs-select
 {% endif %}
 
 transforms:
-  normalize:
-    type: remap
+  filter_host_logs:
+    type: filter
     inputs:
 {% if ansible_facts['service_mgr'] == "systemd" %}
       - journald_logs
 {% else %}
       - system_logs
 {% endif %}
+{% if ansible_facts['service_mgr'] == "systemd" %}
+    condition: |
+      prio = to_string(.PRIORITY) ?? "6"
+      unit = to_string(._SYSTEMD_UNIT) ?? ""
+      ident = to_string(.SYSLOG_IDENTIFIER) ?? ""
+      msg = to_string(.message) ?? ""
+
+      is_important_prio = includes(["0", "1", "2", "3", "4"], prio)
+      is_security_source = includes(["sshd", "sshd-session", "sudo", "su", "login", "systemd-logind", "crowdsec", "crowdsec-firewall-bouncer", "nftables", "auditd"], ident) || includes(["ssh.service", "sshd.service", "crowdsec.service", "crowdsec-firewall-bouncer.service", "tailscaled.service"], unit)
+      is_kernel_alert = (ident == "kernel" || to_string(._TRANSPORT) ?? "" == "kernel") && match(msg, r'(?i)(oom|out of memory|killed process|segfault|panic|call trace|nfs:.*not responding|i/o error|read-only file system)')
+      is_noisy_pam = match(msg, r'(?i)^(pam_unix\(cron:|Started session \d+|Removed session \d+|Created slice |Removed slice )')
+
+      (is_important_prio || is_security_source || is_kernel_alert) && !is_noisy_pam
+{% else %}
+    condition: |
+      file_path = to_string(.file) ?? ""
+      msg = to_string(.message) ?? ""
+
+      is_auth = ends_with(file_path, "/auth.log")
+      is_important_msg = match(msg, r'(?i)\b(emerg|alert|crit|err|error|warn|warning|fatal|panic|oom|killed|segfault|failed|denied|refused|timeout|unhealthy|sshd|sudo|doas|dockerd|containerd|nfsmount|nfs)\b')
+      is_noisy = match(msg, r'(?i)(CRON\[\d+\]|crond\[.*USER root pid|pam_unix\(cron:)')
+
+      (is_auth || is_important_msg) && !is_noisy
+{% endif %}
+
+  normalize:
+    type: remap
+    inputs:
+      - filter_host_logs
 {% if log_shipper_has_docker | default(false) | bool %}
       - docker_logs
 {% endif %}
@@ -51,23 +84,64 @@ transforms:
       } else if exists(._SYSTEMD_UNIT) || exists(.SYSLOG_IDENTIFIER) {
         .source_type = "journald"
         .container_name = ""
-        ident = to_string(.SYSLOG_IDENTIFIER) ?? ""
-        sysunit = to_string(._SYSTEMD_UNIT) ?? ""
-        .unit = if ident != "" { ident } else if sysunit != "" { sysunit } else { "system" }
+        .unit = to_string(._SYSTEMD_UNIT) ?? to_string(.SYSLOG_IDENTIFIER) ?? "systemd"
       } else {
         .source_type = "syslog"
         .container_name = ""
-        .unit = to_string(.file) ?? "syslog"
+        .unit = replace(to_string(.file) ?? "syslog", "/var/log/", "")
       }
       if !exists(.message) {
         .message = encode_json(.)
       }
 
+  redact_secrets:
+    type: remap
+    inputs:
+      - normalize
+    source: |
+      . = map_values(., recursive: true) -> |val| {
+        if is_string(val) {
+          s = to_string(val) ?? ""
+          # Query-/Key=Value-Secrets (Key-Name bleibt fuer Debugging erhalten)
+          s = replace(s, r'(?i)((?:X-Emby-Token|X-MediaBrowser-Token|api[_-]?key|apikey|api[_-]?secret|access[_-]?token|refresh[_-]?token|id[_-]?token|client[_-]?secret|password|passwd|pwd|passphrase|secret|sid|session[_-]?id|auth[_-]?token|X-Amz-Signature|X-Amz-Credential|X-Amz-Security-Token|bot[_-]?token)=)([^\s&"\x27\\,;]+)', "$$1[REDACTED]")
+          # HTTP-Auth-Header & Cookies
+          s = replace(s, r'(?i)((?:Authorization|Proxy-Authorization|X-Api-Key|X-Api-Secret|X-Emby-Token|X-Emby-Authorization|X-MediaBrowser-Token|X-Auth-Token|Cookie|Set-Cookie)\s*[:=]\s*(?:Bearer|Basic|Emby|MediaBrowser|Token)?\s*["\x27]?)([^\r\n"\x27,;]+)', "$$1[REDACTED]")
+          # JSON-Felder mit Secrets
+          s = replace(s, r'(?i)("(?:password|passwd|passphrase|secret|client_secret|api_?key|api_?secret|access_?token|refresh_?token|id_?token|private_?key|auth_?token|token|bot_token|webhook_url|request_Cookie|request_Authorization|request_X-Api-Key|request_X-Emby-Token)"\s*:\s*")([^"\\]*(?:\\.[^"\\]*)*)(")', "$$1[REDACTED]$$3")
+          # Basic-Auth in URLs (https://user:pass@host)
+          s = replace(s, r'(https?://)([^:@/\s]+:[^@/\s]+)(@)', "$$1[REDACTED]$$3")
+          # Standalone Tokens, Private Keys, Age/SOPS/JWT/Webhooks
+          s = redact(s, filters: [
+            r'-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----',
+            r'AGE-SECRET-KEY-1[0-9A-Za-z]{20,}',
+            r'ENC\[AES256_GCM,[^\]]+\]',
+            r'\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b',
+            r'\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|glsa_[A-Za-z0-9_]{20,})\b',
+            r'https://(?:ptb\.|canary\.)?discord(?:app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]+',
+            r'(?i)\b(?:Bearer|Basic)\s+[A-Za-z0-9._+/=-]{16,}'
+          ])
+          s
+        } else {
+          val
+        }
+      }
+
+      if exists(.password) && is_string(.password) { .password = "[REDACTED]" }
+      if exists(.secret) && is_string(.secret) { .secret = "[REDACTED]" }
+      if exists(.token) && is_string(.token) { .token = "[REDACTED]" }
+      if exists(.api_key) && is_string(.api_key) { .api_key = "[REDACTED]" }
+      if exists(.access_token) && is_string(.access_token) { .access_token = "[REDACTED]" }
+      if exists(.refresh_token) && is_string(.refresh_token) { .refresh_token = "[REDACTED]" }
+      if exists(.client_secret) && is_string(.client_secret) { .client_secret = "[REDACTED]" }
+      if exists(.private_key) && is_string(.private_key) { .private_key = "[REDACTED]" }
+      if exists(.request_Cookie) && is_string(.request_Cookie) { .request_Cookie = "[REDACTED]" }
+      if exists(.request_Authorization) && is_string(.request_Authorization) { .request_Authorization = "[REDACTED]" }
+
 sinks:
   victorialogs:
     type: http
     inputs:
-      - normalize
+      - redact_secrets
     uri: "{{ log_shipper_remote_url }}"
     method: post
     compression: gzip
@@ -75,9 +149,6 @@ sinks:
       codec: json
     framing:
       method: newline_delimited
-    batch:
-      max_bytes: 1048576
-      timeout_secs: 5
     auth:
       strategy: basic
       user: "{{ log_shipper_username }}"

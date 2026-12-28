@@ -14,15 +14,16 @@ server {
 
     client_max_body_size 50M;
 
-    # Log-Ingest-Endpunkte (nur POST, separater Log-Ingest-Account)
+    # Log-Ingest-Endpunkte (nur POST, ausschliesslich auf Warm-Storage, separater Ingest-Account)
     location ~ ^/insert/ {
         if ($request_method != POST) {
             return 405;
         }
+        access_log /dev/stdout combined if=$ingest_loggable;
         auth_basic "VictoriaLogs Ingest";
         auth_basic_user_file /etc/nginx/auth/vl_ingest.htpasswd;
 
-        set $upstream_victorialogs http://victorialogs:9428;
+        set $upstream_victorialogs http://victorialogs-warm:9428;
         proxy_pass $upstream_victorialogs;
         include /etc/nginx/includes/default_proxy_params.conf;
 
@@ -32,12 +33,17 @@ server {
         proxy_request_buffering off;
     }
 
-    # Query- & Web-UI-Endpunkte (nur autorisierter Grafana/Admin-Read-User)
+    # Interne Partitions-APIs nie ueber Reverse-Proxy freigeben
+    location ^~ /internal/ {
+        return 403;
+    }
+
+    # Query- & Web-UI-Endpunkte (kombiniert Warm + Cold via victorialogs-select)
     location / {
         auth_basic "VictoriaLogs";
         auth_basic_user_file /etc/nginx/auth/vl_read.htpasswd;
 
-        set $upstream_victorialogs_read http://victorialogs:9428;
+        set $upstream_victorialogs_read http://victorialogs-select:9428;
         proxy_pass $upstream_victorialogs_read;
         include /etc/nginx/includes/default_proxy_params.conf;
 

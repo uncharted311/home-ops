@@ -1,0 +1,3 @@
+---
+# Zentrale Log-Sammlung via Vector ist auf LXC-Containern deaktiviert
+log_shipper_enabled: false

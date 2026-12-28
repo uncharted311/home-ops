@@ -1,0 +1,10 @@
+---
+# Zentrale Log-Sammlung via Vector (TLS Push zu VictoriaLogs)
+log_shipper_enabled: true
+
+# NFS-Mount für VictoriaLogs Cold-Storage (NAS HDDs, >48h bis 30d, UID 3003)
+bootstrap_nfs_enabled: true
+bootstrap_nfs_mounts:
+  - src: "172.16.10.5:/mnt/hddstore/systeme/victorialogs"
+    path: "/mnt/logs"
+    fstype: "nfs"

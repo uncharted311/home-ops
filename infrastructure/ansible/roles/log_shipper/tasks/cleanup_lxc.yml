@@ -1,0 +1,38 @@
+---
+- name: Log Shipper - LXC - Systemd-Service-Datei prüfen
+  ansible.builtin.stat:
+    path: /etc/systemd/system/vector.service
+  register: log_shipper_lxc_systemd
+
+- name: Log Shipper - LXC - OpenRC-Service-Datei prüfen
+  ansible.builtin.stat:
+    path: /etc/init.d/vector
+  register: log_shipper_lxc_openrc
+
+- name: Log Shipper - LXC - Vector-Dienst stoppen und deaktivieren
+  ansible.builtin.service:
+    name: vector
+    enabled: false
+    state: stopped
+  when:
+    - (log_shipper_lxc_systemd.stat.exists | default(false)) or (log_shipper_lxc_openrc.stat.exists | default(false))
+    - not ansible_check_mode
+
+- name: Log Shipper - LXC - Vector-Dateien und -Verzeichnisse entfernen
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/vector.service
+    - /etc/init.d/vector
+    - /usr/local/bin/vector
+    - /etc/vector
+    - /var/lib/vector
+
+- name: Log Shipper - LXC - Systemd Daemon neu laden
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when:
+    - ansible_facts['service_mgr'] == "systemd"
+    - log_shipper_lxc_systemd.stat.exists | default(false)
+    - not ansible_check_mode

@@ -171,10 +171,46 @@ services:
         limits:
           memory: 768M
 
-  # VictoriaLogs instance (Zentrale Log-Datenbank, 30d Retention)
-  victorialogs:
+  # Stellt sicher, dass /opt/docker/victoria/vldata dem Non-Root-User 3003 (victorialogs) gehoert
+  victorialogs-init:
+    image: alpine:3.25
+    container_name: victorialogs-init
+    restart: "no"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+    environment:
+      - TZ=Europe/Berlin
+    volumes:
+      - /opt/docker/victoria/vldata:/victoria-logs-data
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        mkdir -p /victoria-logs-data
+        if [ "$$(stat -c '%u:%g' /victoria-logs-data 2>/dev/null)" != "3003:3003" ] || find /victoria-logs-data -mindepth 1 \( ! -user 3003 -o ! -group 3003 \) -print -quit | grep -q .; then
+          chown -R 3003:3003 /victoria-logs-data
+        fi
+    networks:
+      - localhost
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+
+  # VictoriaLogs Warm-Storage (lokale SSD, mindestens 48h Warm-Retention, Ziel fuer alle Ingests)
+  victorialogs-warm:
     image: victoriametrics/victoria-logs:v1.57.0
-    container_name: victorialogs
+    container_name: victorialogs-warm
+    user: "3003:3003"
+    depends_on:
+      victorialogs-init:
+        condition: service_completed_successfully
     environment:
       - TZ=Europe/Berlin
     volumes:
@@ -182,8 +218,9 @@ services:
     command:
       - "--storageDataPath=/victoria-logs-data"
       - "--httpListenAddr=:9428"
-      - "--retentionPeriod=30d"
-      - "--memory.allowedPercent=25"
+      - "--retentionPeriod=4d"
+      - "--retention.maxDiskUsagePercent=85"
+      - "--memory.allowedPercent=20"
     expose:
       - 9428
     networks:
@@ -204,6 +241,125 @@ services:
       resources:
         limits:
           memory: 512M
+
+  # VictoriaLogs Cold-Storage (TrueNAS NFS unter /mnt/logs, >48h bis 30d Retention)
+  victorialogs-cold:
+    image: victoriametrics/victoria-logs:v1.57.0
+    container_name: victorialogs-cold
+    user: "3003:3003"
+    environment:
+      - TZ=Europe/Berlin
+    volumes:
+      - /mnt/logs:/victoria-logs-cold
+    command:
+      - "--storageDataPath=/victoria-logs-cold"
+      - "--httpListenAddr=:9428"
+      - "--retentionPeriod=30d"
+      - "--retention.maxDiskSpaceUsageBytes=1800GiB"
+      - "--memory.allowedPercent=15"
+    expose:
+      - 9428
+    networks:
+      - localhost
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "/victoria-logs-prod", "-healthcheck", "-httpListenAddr=:9428"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  # VictoriaLogs Query-Gateway (kombiniert Warm + Cold fuer Grafana & LogsQL)
+  victorialogs-select:
+    image: victoriametrics/victoria-logs:v1.57.0
+    container_name: victorialogs-select
+    user: "3003:3003"
+    depends_on:
+      victorialogs-warm:
+        condition: service_started
+    environment:
+      - TZ=Europe/Berlin
+    command:
+      - "--storageNode=victorialogs-warm:9428,victorialogs-cold:9428"
+      - "--search.allowPartialResponse"
+      - "--httpListenAddr=:9428"
+      - "--memory.allowedPercent=15"
+    expose:
+      - 9428
+    networks:
+      - localhost
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "/victoria-logs-prod", "-healthcheck", "-httpListenAddr=:9428"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  # Verschiebt abgeschlossene UTC-Tagespartitionen (>48h) von Warm-SSD auf Cold-NAS-NFS
+  victorialogs-archiver:
+    image: python:3.15-alpine
+    container_name: victorialogs-archiver
+    user: "3003:3003"
+    depends_on:
+      victorialogs-warm:
+        condition: service_healthy
+    environment:
+      - TZ=Europe/Berlin
+      - VL_WARM_URL=http://victorialogs-warm:9428
+      - VL_COLD_URL=http://victorialogs-cold:9428
+      - VL_WARM_DIR=/victoria-logs-warm
+      - VL_COLD_DIR=/victoria-logs-cold
+      - VL_WARM_CONTAINER_DATA_DIR=/victoria-logs-data
+      - VL_ARCHIVE_MIN_AGE_DAYS=3
+      - VL_ARCHIVE_INTERVAL_SECONDS=3600
+    volumes:
+      - ./scripts/archive-victorialogs.py:/app/archive-victorialogs.py:ro
+      - /opt/docker/victoria/vldata:/victoria-logs-warm:rw
+      - /mnt/logs:/victoria-logs-cold:rw
+    command: ["python3", "-B", "/app/archive-victorialogs.py"]
+    networks:
+      - localhost
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/.archiver-ok || exit 1"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 45s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 128M
 
   # vmalert executes alerting and recording rules
   vmalert:

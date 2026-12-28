@@ -1,5 +1,6 @@
 ---
 log_shipper_enabled: false
+log_shipper_is_lxc: "{{ (proxmox_type | default('') | string | lower) == 'lxc' or (ansible_facts['virtualization_type'] | default('') | string | lower) == 'lxc' }}"
 log_shipper_version: "{{ vector_version | default('0.63.0') }}"
 log_shipper_env_label: "{{ 'public' if ('public' in group_names) else 'onprem' }}"
 log_shipper_remote_url: >-

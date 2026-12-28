@@ -12,6 +12,7 @@
     state: restarted
   when:
     - log_shipper_enabled | bool
+    - not (log_shipper_is_lxc | bool)
     - (log_shipper_username | default('') | length) > 0
     - (log_shipper_password | default('') | length) > 0
     - not ansible_check_mode

@@ -1,4 +1,7 @@
 ---
+# Zentrale Log-Sammlung via Vector (TLS Push zu VictoriaLogs) für alle Docker-Hosts
+log_shipper_enabled: true
+
 sysctl_overwrite:
   net.ipv4.ip_forward: 1
   net.ipv6.conf.all.forwarding: 1
