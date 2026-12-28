@@ -7,6 +7,13 @@ http:
       plugin:
         challengecookiedomain:
           domain: ".${SECRET_DOMAIN}"
+    emby-corp-override:
+      plugin:
+        hostresponseheaders:
+          hosts:
+            - "emby.${SECRET_DOMAIN}"
+          headers:
+            Cross-Origin-Resource-Policy: "cross-origin"
     badger:
       plugin:
         badger:
@@ -209,6 +216,7 @@ http:
     secured-stack:
       chain:
         middlewares:
+          - emby-corp-override@file
           - security-headers@file
           - geoblock@file
           - rate-limit@file

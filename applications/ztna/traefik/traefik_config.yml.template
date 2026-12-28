@@ -24,6 +24,8 @@ experimental:
   localPlugins:
     challengecookiedomain:
       moduleName: "github.com/uncharted311/traefik-challenge-cookie-domain"
+    hostresponseheaders:
+      moduleName: "github.com/uncharted311/traefik-host-response-headers"
 log:
   level: "INFO"
   format: json

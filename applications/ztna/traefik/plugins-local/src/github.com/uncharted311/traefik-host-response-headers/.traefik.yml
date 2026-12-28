@@ -1,0 +1,10 @@
+displayName: Host Response Headers
+type: middleware
+import: github.com/uncharted311/traefik-host-response-headers
+basePkg: hostresponseheaders
+summary: Applies per-host response header overrides after global entrypoint security headers.
+testData:
+  hosts:
+    - "emby.example.com"
+  headers:
+    Cross-Origin-Resource-Policy: "cross-origin"
