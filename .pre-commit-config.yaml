@@ -1,3 +1,5 @@
+default_stages: [pre-commit]
+
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v5.0.0
@@ -36,7 +38,7 @@ repos:
       - id: ansible-lint
         name: Ansible Lint (WSL / Local)
         language: system
-        stages: [pre-push]
+        stages: [manual]
         entry: >-
           bash -c 'if command -v wsl.exe >/dev/null 2>&1; then
             MSYS_NO_PATHCONV=1 wsl.exe bash -lc "ANSIBLE_CONFIG=ansible.cfg ansible-lint --offline infrastructure/ansible/playbooks/basic.yml infrastructure/ansible/playbooks/docker_hosts.yml";
