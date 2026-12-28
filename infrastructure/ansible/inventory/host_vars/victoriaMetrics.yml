@@ -2,6 +2,12 @@
 # Zentrale Log-Sammlung via Vector (TLS Push zu VictoriaLogs)
 log_shipper_enabled: true
 
+# Persistentes Warm-Verzeichnis fuer VictoriaLogs (Non-Root UID 3003)
+komodo_periphery_stack_directories:
+  - path: "/opt/docker/victoria/vldata"
+    owner: "3003"
+    group: "3003"
+
 # NFS-Mount für VictoriaLogs Cold-Storage (NAS HDDs, >48h bis 30d, UID 3003)
 bootstrap_nfs_enabled: true
 bootstrap_nfs_mounts:

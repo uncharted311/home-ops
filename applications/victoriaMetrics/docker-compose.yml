@@ -171,46 +171,11 @@ services:
         limits:
           memory: 768M
 
-  # Stellt sicher, dass /opt/docker/victoria/vldata dem Non-Root-User 3003 (victorialogs) gehoert
-  victorialogs-init:
-    image: alpine:3.25
-    container_name: victorialogs-init
-    restart: "no"
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    cap_add:
-      - CHOWN
-      - DAC_OVERRIDE
-      - FOWNER
-    environment:
-      - TZ=Europe/Berlin
-    volumes:
-      - /opt/docker/victoria/vldata:/victoria-logs-data
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - |
-        mkdir -p /victoria-logs-data
-        if [ "$$(stat -c '%u:%g' /victoria-logs-data 2>/dev/null)" != "3003:3003" ] || find /victoria-logs-data -mindepth 1 \( ! -user 3003 -o ! -group 3003 \) -print -quit | grep -q .; then
-          chown -R 3003:3003 /victoria-logs-data
-        fi
-    networks:
-      - localhost
-    logging: *default-logging
-    deploy:
-      resources:
-        limits:
-          memory: 64M
-
   # VictoriaLogs Warm-Storage (lokale SSD, mindestens 48h Warm-Retention, Ziel fuer alle Ingests)
   victorialogs-warm:
     image: victoriametrics/victoria-logs:v1.57.0
     container_name: victorialogs-warm
     user: "3003:3003"
-    depends_on:
-      victorialogs-init:
-        condition: service_completed_successfully
     environment:
       - TZ=Europe/Berlin
     volumes:
