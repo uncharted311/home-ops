@@ -55,9 +55,6 @@ scrape_configs:
       - targets: ['172.16.10.235:9100']
         labels:
           host: emby
-      - targets: ['172.16.10.236:9100']
-        labels:
-          host: jellyfin
       - targets: ['172.16.10.244:9100']
         labels:
           host: grafana
@@ -142,16 +139,6 @@ scrape_configs:
       - targets: ['172.16.10.235:443']
         labels:
           host: emby
-
-  - job_name: 'drm_exporter_jellyfin'
-    metrics_path: /drm-metrics
-    scheme: https
-    tls_config:
-      server_name: 'jellyfin.srv.__SECRET_DOMAIN__'
-    static_configs:
-      - targets: ['172.16.10.236:443']
-        labels:
-          host: jellyfin
 
   # Proxmox VE Exporter (PVE-Host-IP(s) eintragen und einkommentieren)
   # - job_name: 'pve'

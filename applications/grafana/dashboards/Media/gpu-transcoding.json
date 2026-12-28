@@ -484,7 +484,6 @@
     "gpu",
     "media",
     "emby",
-    "jellyfin",
     "drm-exporter"
   ],
   "templating": {
@@ -522,6 +521,6 @@
     "from": "now-3h",
     "to": "now"
   },
-  "title": "GPU & Media Transcoding (Emby / Jellyfin)",
+  "title": "GPU & Media Transcoding (Emby)",
   "uid": "homelab-gpu-media"
 }
