@@ -94,6 +94,63 @@ transforms:
         .message = encode_json(.)
       }
 
+      raw_level = ""
+      if exists(.level) && is_string(.level) {
+        raw_level = to_string(.level) ?? ""
+      } else if exists(.severity) && is_string(.severity) {
+        raw_level = to_string(.severity) ?? ""
+      } else if exists(.log_level) && is_string(.log_level) {
+        raw_level = to_string(.log_level) ?? ""
+      } else if exists(.lvl) && is_string(.lvl) {
+        raw_level = to_string(.lvl) ?? ""
+      }
+
+      msg_str = to_string(.message) ?? ""
+      if raw_level == "" && starts_with(strip_whitespace(msg_str), "{") {
+        j, jerr = parse_json(msg_str)
+        if jerr == null && is_object(j) {
+          if exists(j.level) && is_string(j.level) { raw_level = to_string(j.level) ?? "" }
+          else if exists(j.severity) && is_string(j.severity) { raw_level = to_string(j.severity) ?? "" }
+          else if exists(j.log_level) && is_string(j.log_level) { raw_level = to_string(j.log_level) ?? "" }
+          else if exists(j.lvl) && is_string(j.lvl) { raw_level = to_string(j.lvl) ?? "" }
+        }
+      }
+      if raw_level == "" {
+        m_br, e_br = parse_regex(msg_str, r'(?i)(?:^|\s)\[(?P<lvl>crit(?:ical)?|fatal|emerg|alert|panic|error|err|warn(?:ing)?|info|inf|debug|dbg|trace|trc)\]')
+        if e_br == null && exists(m_br.lvl) { raw_level = to_string(m_br.lvl) ?? "" }
+      }
+      if raw_level == "" {
+        m_kv, e_kv = parse_regex(msg_str, r'(?i)\b(?:level|lvl|severity)\s*=\s*"?(?P<lvl>crit(?:ical)?|fatal|emerg|alert|panic|error|err|warn(?:ing)?|info|inf|debug|dbg|trace|trc)\b')
+        if e_kv == null && exists(m_kv.lvl) { raw_level = to_string(m_kv.lvl) ?? "" }
+      }
+      if raw_level == "" {
+        m_pf, e_pf = parse_regex(msg_str, r'(?i)^(?:\d{4}[-/]\d{2}[-/]\d{2}[T\s]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?\s+)?(?P<lvl>critical|crit|fatal|emerg|alert|panic|error|err|warn(?:ing)?|info|inf|debug|dbg|trace|trc)\b[:\s]')
+        if e_pf == null && exists(m_pf.lvl) { raw_level = to_string(m_pf.lvl) ?? "" }
+      }
+      if raw_level == "" && exists(.PRIORITY) {
+        p = to_string(.PRIORITY) ?? ""
+        if includes(["0", "1", "2"], p) { raw_level = "critical" }
+        else if p == "3" { raw_level = "error" }
+        else if p == "4" { raw_level = "warning" }
+        else if includes(["5", "6"], p) { raw_level = "info" }
+        else if p == "7" { raw_level = "debug" }
+      }
+
+      lvl_norm = downcase(strip_whitespace(raw_level))
+      if includes(["crit", "critical", "fatal", "emerg", "emergency", "alert", "panic"], lvl_norm) {
+        .level = "critical"
+      } else if includes(["err", "error", "severe"], lvl_norm) {
+        .level = "error"
+      } else if includes(["warn", "warning"], lvl_norm) {
+        .level = "warning"
+      } else if includes(["dbg", "debug"], lvl_norm) {
+        .level = "debug"
+      } else if includes(["trc", "trace"], lvl_norm) {
+        .level = "trace"
+      } else {
+        .level = "info"
+      }
+
   redact_secrets:
     type: remap
     inputs:

@@ -11,7 +11,7 @@ server {
     include /etc/nginx/includes/default_reverse_proxys.conf;
     include /etc/nginx/includes/default_header_params.conf;
 
-    access_log /dev/stdout combined if=$loggable;
+    access_log /dev/stdout combined if=$ingest_loggable;
     error_log /dev/stderr;
 
     client_max_body_size 50M;
@@ -29,7 +29,6 @@ server {
         if ($request_method != POST) {
             return 405;
         }
-        access_log /dev/stdout combined if=$ingest_loggable;
         satisfy any;
         auth_request /_auth_ingest_token;
         auth_basic "VictoriaMetrics Ingest";

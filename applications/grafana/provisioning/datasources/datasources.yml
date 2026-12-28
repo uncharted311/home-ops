@@ -27,3 +27,55 @@ datasources:
     basicAuthUser: ${VL_GRAFANA_USER}
     secureJsonData:
       basicAuthPassword: $VL_GRAFANA_PASSWORD
+    jsonData:
+      logLevelRules:
+        - field: "level"
+          operator: "equals"
+          value: "critical"
+          level: "critical"
+          enabled: true
+        - field: "level"
+          operator: "equals"
+          value: "error"
+          level: "error"
+          enabled: true
+        - field: "level"
+          operator: "equals"
+          value: "warning"
+          level: "warning"
+          enabled: true
+        - field: "level"
+          operator: "equals"
+          value: "info"
+          level: "info"
+          enabled: true
+        - field: "level"
+          operator: "equals"
+          value: "debug"
+          level: "debug"
+          enabled: true
+        - field: "level"
+          operator: "equals"
+          value: "trace"
+          level: "trace"
+          enabled: true
+        - field: "PRIORITY"
+          operator: "regex"
+          value: "^[012]$"
+          level: "critical"
+          enabled: true
+        - field: "PRIORITY"
+          operator: "equals"
+          value: "3"
+          level: "error"
+          enabled: true
+        - field: "PRIORITY"
+          operator: "equals"
+          value: "4"
+          level: "warning"
+          enabled: true
+        - field: "_msg"
+          operator: "regex"
+          value: ".*"
+          level: "info"
+          enabled: true
