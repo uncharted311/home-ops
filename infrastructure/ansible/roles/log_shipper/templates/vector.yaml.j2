@@ -80,23 +80,10 @@ transforms:
       if exists(.container_name) {
         .source_type = "docker"
         .unit = ""
-        del(.label)
-        del(.container_created_at)
       } else if exists(._SYSTEMD_UNIT) || exists(.SYSLOG_IDENTIFIER) {
         .source_type = "journald"
         .container_name = ""
         .unit = to_string(._SYSTEMD_UNIT) ?? to_string(.SYSLOG_IDENTIFIER) ?? "systemd"
-        del(._MACHINE_ID)
-        del(._BOOT_ID)
-        del(._SYSTEMD_CGROUP)
-        del(._SYSTEMD_SLICE)
-        del(._SYSTEMD_INVOCATION_ID)
-        del(._CAP_EFFECTIVE)
-        del(._STREAM_ID)
-        del(._SOURCE_REALTIME_TIMESTAMP)
-        del(.__MONOTONIC_TIMESTAMP)
-        del(.__REALTIME_TIMESTAMP)
-        del(.SYSLOG_TIMESTAMP)
       } else {
         .source_type = "syslog"
         .container_name = ""
@@ -210,6 +197,17 @@ transforms:
       }
       if clean_msg != "" {
         .message = clean_msg
+      }
+
+      . = {
+        "timestamp": .timestamp,
+        "host": .host,
+        "env": .env,
+        "source_type": .source_type,
+        "container_name": .container_name,
+        "unit": .unit,
+        "level": .level,
+        "message": .message
       }
 
   redact_secrets:

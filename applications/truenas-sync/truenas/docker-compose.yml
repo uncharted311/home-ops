@@ -100,8 +100,6 @@ services:
               if exists(.container_name) {
                 .source_type = "docker"
                 .unit = ""
-                del(.label)
-                del(.container_created_at)
               } else {
                 .source_type = "syslog"
                 .container_name = ""
@@ -207,6 +205,17 @@ services:
               }
               if clean_msg != "" {
                 .message = clean_msg
+              }
+
+              . = {
+                "timestamp": .timestamp,
+                "host": .host,
+                "env": .env,
+                "source_type": .source_type,
+                "container_name": .container_name,
+                "unit": .unit,
+                "level": .level,
+                "message": .message
               }
 
           redact_secrets:

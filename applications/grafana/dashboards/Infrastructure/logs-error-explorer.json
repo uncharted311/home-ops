@@ -65,7 +65,7 @@
             "uid": "victorialogs"
           },
           "editorMode": "code",
-          "expr": "env:~\"^(${env:regex})$\" host:~\"^(${host:regex})$\" source_type:~\"^(${source_type:regex})$\" container_name:~\"^(${container_name:regex})$\" unit:~\"^(${unit:regex})$\" _msg:~\"${severity}\" _msg:~\"(?i)${search}\" | count()",
+          "expr": "env:~\"^(${env:regex})$\" host:~\"^(${host:regex})$\" source_type:~\"^(${source_type:regex})$\" container_name:~\"^(${container_name:regex})$\" unit:~\"^(${unit:regex})$\" ${severity} _msg:~\"(?i)${search}\" | count()",
           "queryType": "stats",
           "refId": "A"
         }
@@ -125,7 +125,7 @@
             "uid": "victorialogs"
           },
           "editorMode": "code",
-          "expr": "env:~\"^(${env:regex})$\" host:~\"^(${host:regex})$\" source_type:~\"^(${source_type:regex})$\" container_name:~\"^(${container_name:regex})$\" unit:~\"^(${unit:regex})$\" _msg:~\"(?i)(\\\\berror\\\\b|\\\\bfatal\\\\b|\\\\bcrit(ical)?\\\\b|\\\\bemerg\\\\b|\\\\bpanic\\\\b|exception|traceback|segfault|oom-killer|out of memory|failed to|\\\" 50[0-9] )\" _msg:~\"(?i)${search}\" | count()",
+          "expr": "env:~\"^(${env:regex})$\" host:~\"^(${host:regex})$\" source_type:~\"^(${source_type:regex})$\" container_name:~\"^(${container_name:regex})$\" unit:~\"^(${unit:regex})$\" (level:~\"^(critical|error)$\" OR _msg:~\"(?i)(\\\\berror\\\\b|\\\\bfatal\\\\b|\\\\bcrit(ical)?\\\\b|\\\\bemerg\\\\b|\\\\bpanic\\\\b|exception|traceback|segfault|oom-killer|out of memory|failed to|\\\" 50[0-9] )\") _msg:~\"(?i)${search}\" | count()",
           "queryType": "stats",
           "refId": "A"
         }
@@ -185,7 +185,7 @@
             "uid": "victorialogs"
           },
           "editorMode": "code",
-          "expr": "env:~\"^(${env:regex})$\" host:~\"^(${host:regex})$\" source_type:~\"^(${source_type:regex})$\" container_name:~\"^(${container_name:regex})$\" unit:~\"^(${unit:regex})$\" _msg:~\"(?i)(\\\\bwarn(ing)?\\\\b|timeout|timed out|refused|unreachable|retry)\" _msg:~\"(?i)${search}\" | count()",
+          "expr": "env:~\"^(${env:regex})$\" host:~\"^(${host:regex})$\" source_type:~\"^(${source_type:regex})$\" container_name:~\"^(${container_name:regex})$\" unit:~\"^(${unit:regex})$\" (level:\"warning\" OR _msg:~\"(?i)(\\\\bwarn(ing)?\\\\b|timeout|timed out|refused|unreachable|retry)\") _msg:~\"(?i)${search}\" | count()",
           "queryType": "stats",
           "refId": "A"
         }
@@ -295,7 +295,7 @@
             "uid": "victorialogs"
           },
           "editorMode": "code",
-          "expr": "env:~\"^(${env:regex})$\" host:~\"^(${host:regex})$\" source_type:~\"^(${source_type:regex})$\" container_name:~\"^(${container_name:regex})$\" unit:~\"^(${unit:regex})$\" _msg:~\"${severity}\" _msg:~\"(?i)${search}\" | stats by (host) count()",
+          "expr": "env:~\"^(${env:regex})$\" host:~\"^(${host:regex})$\" source_type:~\"^(${source_type:regex})$\" container_name:~\"^(${container_name:regex})$\" unit:~\"^(${unit:regex})$\" ${severity} _msg:~\"(?i)${search}\" | stats by (host) count()",
           "legendFormat": "{{host}}",
           "queryType": "statsRange",
           "refId": "A"
@@ -346,7 +346,7 @@
             "uid": "victorialogs"
           },
           "editorMode": "code",
-          "expr": "env:~\"^(${env:regex})$\" host:~\"^(${host:regex})$\" source_type:~\"^(${source_type:regex})$\" container_name:~\"^(${container_name:regex})$\" unit:~\"^(${unit:regex})$\" _msg:~\"${severity}\" _msg:~\"(?i)${search}\" | stats by (container_name, unit) count()",
+          "expr": "env:~\"^(${env:regex})$\" host:~\"^(${host:regex})$\" source_type:~\"^(${source_type:regex})$\" container_name:~\"^(${container_name:regex})$\" unit:~\"^(${unit:regex})$\" ${severity} _msg:~\"(?i)${search}\" | stats by (container_name, unit) count()",
           "legendFormat": "{{container_name}}{{unit}}",
           "queryType": "statsRange",
           "refId": "A"
@@ -384,7 +384,7 @@
             "uid": "victorialogs"
           },
           "editorMode": "code",
-          "expr": "env:~\"^(${env:regex})$\" host:~\"^(${host:regex})$\" source_type:~\"^(${source_type:regex})$\" container_name:~\"^(${container_name:regex})$\" unit:~\"^(${unit:regex})$\" _msg:~\"${severity}\" _msg:~\"(?i)${search}\" | sort by (_time desc) | limit 500",
+          "expr": "env:~\"^(${env:regex})$\" host:~\"^(${host:regex})$\" source_type:~\"^(${source_type:regex})$\" container_name:~\"^(${container_name:regex})$\" unit:~\"^(${unit:regex})$\" ${severity} _msg:~\"(?i)${search}\" | sort by (_time desc) | limit 500",
           "queryType": "instant",
           "refId": "A"
         }
@@ -547,7 +547,7 @@
         "current": {
           "selected": true,
           "text": "Fehler & Warnungen",
-          "value": "(?i)(\\\\berror\\\\b|\\\\bfail(ed|ure)?\\\\b|\\\\bfatal\\\\b|\\\\bcrit(ical)?\\\\b|\\\\bemerg\\\\b|\\\\balert\\\\b|\\\\bpanic\\\\b|exception|traceback|segfault|oom|killed|refused|timeout|timed out|denied|mismatch|unauthorized|\\\\bwarn(ing)?\\\\b|\\\" 50[0-9] |\\\" 40[13] |\\\" 429 )"
+          "value": "(level:~\"^(critical|error|warning)$\" OR _msg:~\"(?i)(\\\\berror\\\\b|\\\\bfail(ed|ure)?\\\\b|\\\\bfatal\\\\b|\\\\bcrit(ical)?\\\\b|\\\\bemerg\\\\b|\\\\balert\\\\b|\\\\bpanic\\\\b|exception|traceback|segfault|oom|killed|refused|timeout|timed out|denied|mismatch|unauthorized|\\\\bwarn(ing)?\\\\b|\\\" 50[0-9] |\\\" 40[13] |\\\" 429 )\")"
         },
         "hide": 0,
         "includeAll": false,
@@ -558,25 +558,25 @@
           {
             "selected": true,
             "text": "Fehler & Warnungen",
-            "value": "(?i)(\\\\berror\\\\b|\\\\bfail(ed|ure)?\\\\b|\\\\bfatal\\\\b|\\\\bcrit(ical)?\\\\b|\\\\bemerg\\\\b|\\\\balert\\\\b|\\\\bpanic\\\\b|exception|traceback|segfault|oom|killed|refused|timeout|timed out|denied|mismatch|unauthorized|\\\\bwarn(ing)?\\\\b|\\\" 50[0-9] |\\\" 40[13] |\\\" 429 )"
+            "value": "(level:~\"^(critical|error|warning)$\" OR _msg:~\"(?i)(\\\\berror\\\\b|\\\\bfail(ed|ure)?\\\\b|\\\\bfatal\\\\b|\\\\bcrit(ical)?\\\\b|\\\\bemerg\\\\b|\\\\balert\\\\b|\\\\bpanic\\\\b|exception|traceback|segfault|oom|killed|refused|timeout|timed out|denied|mismatch|unauthorized|\\\\bwarn(ing)?\\\\b|\\\" 50[0-9] |\\\" 40[13] |\\\" 429 )\")"
           },
           {
             "selected": false,
             "text": "Nur harte Fehler (Error / Fatal / 5xx)",
-            "value": "(?i)(\\\\berror\\\\b|\\\\bfatal\\\\b|\\\\bcrit(ical)?\\\\b|\\\\bemerg\\\\b|\\\\bpanic\\\\b|exception|traceback|segfault|oom-killer|out of memory|failed to|\\\" 50[0-9] )"
+            "value": "(level:~\"^(critical|error)$\" OR _msg:~\"(?i)(\\\\berror\\\\b|\\\\bfatal\\\\b|\\\\bcrit(ical)?\\\\b|\\\\bemerg\\\\b|\\\\bpanic\\\\b|exception|traceback|segfault|oom-killer|out of memory|failed to|\\\" 50[0-9] )\")"
           },
           {
             "selected": false,
             "text": "Auth / Security / 401 / 403 / 429",
-            "value": "(?i)(failed password|invalid user|authentication failure|password mismatch|crowdsec|banned|unauthorized|forbidden|\\\" 40[13] |\\\" 429 )"
+            "value": "_msg:~\"(?i)(failed password|invalid user|authentication failure|password mismatch|crowdsec|banned|unauthorized|forbidden|\\\" 40[13] |\\\" 429 )\""
           },
           {
             "selected": false,
             "text": "Alle Logs (ohne Level-Filter)",
-            "value": ".*"
+            "value": "*"
           }
         ],
-        "query": "Fehler & Warnungen : (?i)(\\\\berror\\\\b|\\\\bfail(ed|ure)?\\\\b|\\\\bfatal\\\\b|\\\\bcrit(ical)?\\\\b|\\\\bemerg\\\\b|\\\\balert\\\\b|\\\\bpanic\\\\b|exception|traceback|segfault|oom|killed|refused|timeout|timed out|denied|mismatch|unauthorized|\\\\bwarn(ing)?\\\\b|\\\" 50[0-9] |\\\" 40[13] |\\\" 429 ), Nur harte Fehler (Error / Fatal / 5xx) : (?i)(\\\\berror\\\\b|\\\\bfatal\\\\b|\\\\bcrit(ical)?\\\\b|\\\\bemerg\\\\b|\\\\bpanic\\\\b|exception|traceback|segfault|oom-killer|out of memory|failed to|\\\" 50[0-9] ), Auth / Security / 401 / 403 / 429 : (?i)(failed password|invalid user|authentication failure|password mismatch|crowdsec|banned|unauthorized|forbidden|\\\" 40[13] |\\\" 429 ), Alle Logs (ohne Level-Filter) : .*",
+        "query": "Fehler & Warnungen : (level:~\"^(critical|error|warning)$\" OR _msg:~\"(?i)(\\\\berror\\\\b|\\\\bfail(ed|ure)?\\\\b|\\\\bfatal\\\\b|\\\\bcrit(ical)?\\\\b|\\\\bemerg\\\\b|\\\\balert\\\\b|\\\\bpanic\\\\b|exception|traceback|segfault|oom|killed|refused|timeout|timed out|denied|mismatch|unauthorized|\\\\bwarn(ing)?\\\\b|\\\" 50[0-9] |\\\" 40[13] |\\\" 429 )\"), Nur harte Fehler (Error / Fatal / 5xx) : (level:~\"^(critical|error)$\" OR _msg:~\"(?i)(\\\\berror\\\\b|\\\\bfatal\\\\b|\\\\bcrit(ical)?\\\\b|\\\\bemerg\\\\b|\\\\bpanic\\\\b|exception|traceback|segfault|oom-killer|out of memory|failed to|\\\" 50[0-9] )\"), Auth / Security / 401 / 403 / 429 : _msg:~\"(?i)(failed password|invalid user|authentication failure|password mismatch|crowdsec|banned|unauthorized|forbidden|\\\" 40[13] |\\\" 429 )\", Alle Logs (ohne Level-Filter) : *",
         "skipUrlSync": false,
         "type": "custom"
       },
