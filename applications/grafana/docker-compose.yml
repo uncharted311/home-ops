@@ -148,6 +148,7 @@ services:
       - GF_USERS_ALLOW_SIGN_UP=false
       - GF_ANALYTICS_REPORTING_ENABLED=false
       - GF_ANALYTICS_CHECK_FOR_UPDATES=false
+      - GF_LOG_FILTERS=query_data:warn,plugin.victoriametrics-logs-datasource:warn,context:warn
       - GF_INSTALL_PLUGINS=victoriametrics-logs-datasource,victoriametrics-metrics-datasource
     volumes:
       - /opt/docker/grafana/data:/var/lib/grafana
