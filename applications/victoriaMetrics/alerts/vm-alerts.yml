@@ -1,0 +1,259 @@
+groups:
+  - name: vm-availability
+    interval: 30s
+    rules:
+      - alert: HostDown
+        expr: up{job="node_exporter"} == 0
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "VM nicht erreichbar: {{ $labels.host }}"
+          description: "node_exporter auf {{ $labels.host }} ({{ $labels.instance }}) antwortet seit über 3 Minuten nicht."
+
+      - alert: HostMetricsStale
+        expr: >
+          (
+            (time() - max by (host, instance) (last_over_time(timestamp(node_uname_info{job="node_exporter"})[30m:1m]))) > 240
+          ) unless (up{job="node_exporter"} == 0)
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Keine Metriken von {{ $labels.host }}"
+          description: "Host {{ $labels.host }} ({{ $labels.instance }}) liefert seit über 4 Minuten keine neuen Metriken mehr."
+
+      - alert: MonitoringTargetDown
+        expr: >
+          up{job=~"victoriametrics|victorialogs|vmagent|alertmanager|blackbox_exporter|smartctl|drm_exporter_emby"} == 0
+          or probe_success == 0
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Monitoring-Ziel/Probe down: {{ $labels.job }} ({{ $labels.instance }})"
+          description: "Target {{ $labels.instance }} im Job {{ $labels.job }} ist seit über 3 Minuten ausgefallen."
+
+  - name: vm-resources
+    interval: 1m
+    rules:
+      - alert: HostHighCpuUsage
+        expr: >
+          (100 - (avg by (host, instance) (rate(node_cpu_seconds_total{job="node_exporter",mode="idle"}[5m])) * 100)) > 85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Hohe CPU-Auslastung auf {{ $labels.host }} ({{ printf \"%.1f\" $value }}%)"
+          description: "CPU-Auslastung auf {{ $labels.host }} ({{ $labels.instance }}) liegt seit 10 Minuten über 85%."
+
+      - alert: HostHighCpuUsage
+        expr: >
+          (100 - (avg by (host, instance) (rate(node_cpu_seconds_total{job="node_exporter",mode="idle"}[5m])) * 100)) > 95
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Kritische CPU-Auslastung auf {{ $labels.host }} ({{ printf \"%.1f\" $value }}%)"
+          description: "CPU-Auslastung auf {{ $labels.host }} ({{ $labels.instance }}) liegt seit 10 Minuten über 95%."
+
+      - alert: HostHighLoad
+        expr: >
+          (node_load5{job="node_exporter"} / on(host, instance) group_left() count by (host, instance) (node_cpu_seconds_total{job="node_exporter",mode="idle"})) > 2
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Hohe System-Load auf {{ $labels.host }} ({{ printf \"%.2f\" $value }}/Core)"
+          description: "5m-Load pro CPU-Kern auf {{ $labels.host }} ({{ $labels.instance }}) liegt seit 15 Minuten über 2.0."
+
+      - alert: HostHighIoWait
+        expr: >
+          (avg by (host, instance) (rate(node_cpu_seconds_total{job="node_exporter",mode="iowait"}[5m])) * 100) > 25
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Hoher I/O-Wait auf {{ $labels.host }} ({{ printf \"%.1f\" $value }}%)"
+          description: "CPU-I/O-Wait auf {{ $labels.host }} ({{ $labels.instance }}) liegt seit 15 Minuten über 25%."
+
+      - alert: HostHighMemoryUsage
+        expr: >
+          ((1 - (node_memory_MemAvailable_bytes{job="node_exporter"} / node_memory_MemTotal_bytes{job="node_exporter"})) * 100) > 85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Hohe RAM-Auslastung auf {{ $labels.host }} ({{ printf \"%.1f\" $value }}%)"
+          description: "Verfügbarer Arbeitsspeicher auf {{ $labels.host }} ({{ $labels.instance }}) ist seit 10 Minuten unter 15%."
+
+      - alert: HostHighMemoryUsage
+        expr: >
+          ((1 - (node_memory_MemAvailable_bytes{job="node_exporter"} / node_memory_MemTotal_bytes{job="node_exporter"})) * 100) > 95
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Kritische RAM-Auslastung auf {{ $labels.host }} ({{ printf \"%.1f\" $value }}%)"
+          description: "Verfügbarer Arbeitsspeicher auf {{ $labels.host }} ({{ $labels.instance }}) ist seit 5 Minuten unter 5%."
+
+      - alert: HostOomKillDetected
+        expr: increase(node_vmstat_oom_kill{job="node_exporter"}[5m]) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "OOM-Kill auf {{ $labels.host }}"
+          description: "Der Linux-Kernel hat auf {{ $labels.host }} ({{ $labels.instance }}) innerhalb der letzten 5 Minuten mindestens einen Prozess wegen Speichermangel beendet."
+
+      - alert: HostClockDrift
+        expr: abs(node_timex_offset_seconds{job="node_exporter"}) > 0.05
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Zeitabweichung auf {{ $labels.host }}"
+          description: "Systemzeit auf {{ $labels.host }} ({{ $labels.instance }}) weicht seit 10 Minuten um {{ printf \"%.3f\" $value }}s ab."
+
+  - name: vm-storage
+    interval: 1m
+    rules:
+      - alert: HostDiskSpaceLow
+        expr: >
+          (
+            (
+              1 - (
+                node_filesystem_avail_bytes{job="node_exporter",fstype!~"tmpfs|fuse\\..*|squashfs|overlay|ramfs|devtmpfs|nsfs|proc|sysfs|cgroup2?|tracefs|debugfs|mqueue|hugetlbfs|autofs|rpc_pipefs|nfs.*",mountpoint!~"/var/lib/docker/.*|/mnt/\\.ix-apps.*|/boot/efi"}
+                / node_filesystem_size_bytes{job="node_exporter",fstype!~"tmpfs|fuse\\..*|squashfs|overlay|ramfs|devtmpfs|nsfs|proc|sysfs|cgroup2?|tracefs|debugfs|mqueue|hugetlbfs|autofs|rpc_pipefs|nfs.*",mountpoint!~"/var/lib/docker/.*|/mnt/\\.ix-apps.*|/boot/efi"}
+              )
+            ) * 100 > 80
+          ) and on(host, instance, mountpoint) (node_filesystem_readonly{job="node_exporter"} == 0)
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Festplatte über 80% belegt: {{ $labels.host }} ({{ $labels.mountpoint }})"
+          description: "Dateisystem {{ $labels.mountpoint }} auf {{ $labels.host }} ist zu {{ printf \"%.1f\" $value }}% belegt."
+
+      - alert: HostDiskSpaceLow
+        expr: >
+          (
+            (
+              1 - (
+                node_filesystem_avail_bytes{job="node_exporter",fstype!~"tmpfs|fuse\\..*|squashfs|overlay|ramfs|devtmpfs|nsfs|proc|sysfs|cgroup2?|tracefs|debugfs|mqueue|hugetlbfs|autofs|rpc_pipefs|nfs.*",mountpoint!~"/var/lib/docker/.*|/mnt/\\.ix-apps.*|/boot/efi"}
+                / node_filesystem_size_bytes{job="node_exporter",fstype!~"tmpfs|fuse\\..*|squashfs|overlay|ramfs|devtmpfs|nsfs|proc|sysfs|cgroup2?|tracefs|debugfs|mqueue|hugetlbfs|autofs|rpc_pipefs|nfs.*",mountpoint!~"/var/lib/docker/.*|/mnt/\\.ix-apps.*|/boot/efi"}
+              )
+            ) * 100 > 90
+          ) and on(host, instance, mountpoint) (node_filesystem_readonly{job="node_exporter"} == 0)
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Festplatte kritisch voll (>90%): {{ $labels.host }} ({{ $labels.mountpoint }})"
+          description: "Dateisystem {{ $labels.mountpoint }} auf {{ $labels.host }} ist zu {{ printf \"%.1f\" $value }}% belegt!"
+
+      - alert: HostDiskWillFillIn24h
+        expr: >
+          (
+            (
+              node_filesystem_avail_bytes{job="node_exporter",fstype!~"tmpfs|fuse\\..*|squashfs|overlay|ramfs|devtmpfs|nsfs|proc|sysfs|cgroup2?|tracefs|debugfs|mqueue|hugetlbfs|autofs|rpc_pipefs|nfs.*",mountpoint!~"/var/lib/docker/.*|/mnt/\\.ix-apps.*|/boot/efi"}
+              / node_filesystem_size_bytes{job="node_exporter",fstype!~"tmpfs|fuse\\..*|squashfs|overlay|ramfs|devtmpfs|nsfs|proc|sysfs|cgroup2?|tracefs|debugfs|mqueue|hugetlbfs|autofs|rpc_pipefs|nfs.*",mountpoint!~"/var/lib/docker/.*|/mnt/\\.ix-apps.*|/boot/efi"}
+            ) < 0.30
+            and predict_linear(node_filesystem_avail_bytes{job="node_exporter",fstype!~"tmpfs|fuse\\..*|squashfs|overlay|ramfs|devtmpfs|nsfs|proc|sysfs|cgroup2?|tracefs|debugfs|mqueue|hugetlbfs|autofs|rpc_pipefs|nfs.*",mountpoint!~"/var/lib/docker/.*|/mnt/\\.ix-apps.*|/boot/efi"}[6h], 24 * 3600) < 0
+          ) and on(host, instance, mountpoint) (node_filesystem_readonly{job="node_exporter"} == 0)
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "Festplatte droht in <24h vollzulaufen: {{ $labels.host }} ({{ $labels.mountpoint }})"
+          description: "Basierend auf dem 6h-Wachstumstrend wird {{ $labels.mountpoint }} auf {{ $labels.host }} innerhalb von 24 Stunden voll sein."
+
+      - alert: HostInodesLow
+        expr: >
+          (
+            (
+              1 - (
+                node_filesystem_files_free{job="node_exporter",fstype!~"tmpfs|fuse\\..*|squashfs|overlay|ramfs|devtmpfs|nsfs|proc|sysfs|cgroup2?|tracefs|debugfs|mqueue|hugetlbfs|autofs|rpc_pipefs|nfs.*",mountpoint!~"/var/lib/docker/.*|/mnt/\\.ix-apps.*|/boot/efi"}
+                / (node_filesystem_files{job="node_exporter",fstype!~"tmpfs|fuse\\..*|squashfs|overlay|ramfs|devtmpfs|nsfs|proc|sysfs|cgroup2?|tracefs|debugfs|mqueue|hugetlbfs|autofs|rpc_pipefs|nfs.*",mountpoint!~"/var/lib/docker/.*|/mnt/\\.ix-apps.*|/boot/efi"} > 0)
+              )
+            ) * 100 > 85
+          ) and on(host, instance, mountpoint) (node_filesystem_readonly{job="node_exporter"} == 0)
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Inodes knapp (>85%): {{ $labels.host }} ({{ $labels.mountpoint }})"
+          description: "Inode-Auslastung auf {{ $labels.mountpoint }} ({{ $labels.host }}) beträgt {{ printf \"%.1f\" $value }}%."
+
+      - alert: HostFilesystemReadOnly
+        expr: >
+          node_filesystem_readonly{job="node_exporter",host!="nas",fstype!~"tmpfs|fuse\\..*|squashfs|overlay|ramfs|devtmpfs|nsfs|proc|sysfs|cgroup2?|tracefs|debugfs|mqueue|hugetlbfs|autofs|rpc_pipefs|nfs.*",mountpoint!~".*/\\.zfs/.*"} == 1
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Dateisystem Read-Only: {{ $labels.host }} ({{ $labels.mountpoint }})"
+          description: "Dateisystem {{ $labels.mountpoint }} auf {{ $labels.host }} wurde unerwartet Read-Only gemountet."
+
+      - alert: SmartDiskUnhealthy
+        expr: smartctl_device_smart_status != 1
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "SMART-Fehler auf {{ $labels.host }} (/dev/{{ $labels.device }})"
+          description: "Laufwerk /dev/{{ $labels.device }} auf {{ $labels.host }} meldet SMART-Status != PASSED."
+
+      - alert: SmartDiskHighTemp
+        expr: max by (host, device, model_name) (smartctl_device_temperature{temperature_type=~"current|"}) > 55
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Hohe Festplattentemperatur auf {{ $labels.host }} (/dev/{{ $labels.device }}: {{ printf \"%.0f\" $value }}°C)"
+          description: "Temperatur von /dev/{{ $labels.device }} ({{ $labels.model_name }}) auf {{ $labels.host }} liegt seit 10 Minuten über 55°C."
+
+  - name: proxmox-pve
+    interval: 1m
+    rules:
+      - alert: PveExporterDown
+        expr: up{job="pve"} == 0
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "PVE-Exporter / API nicht erreichbar: {{ $labels.host }}"
+          description: "Proxmox API-Abfrage für {{ $labels.host }} ({{ $labels.instance }}) schlägt seit über 3 Minuten fehl."
+
+      - alert: PveNodeDown
+        expr: (pve_up == 0) and on(id, instance) pve_node_info
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Proxmox-Node offline: {{ $labels.name }} ({{ $labels.host }})"
+          description: "Proxmox meldet Node {{ $labels.id }} auf {{ $labels.instance }} seit über 3 Minuten als offline."
+
+      - alert: PveStorageSpaceLow
+        expr: >
+          (
+            (pve_disk_usage_bytes / (pve_disk_size_bytes > 0)) * 100 > 80
+          ) and on(id, instance) pve_storage_info{type!~"nfs|pbs|cifs|glusterfs|iscsi"}
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "PVE-Storage über 80% belegt: {{ $labels.host }} ({{ $labels.storage }})"
+          description: "Proxmox-Storage {{ $labels.storage }} ({{ $labels.id }}) auf {{ $labels.host }} ist zu {{ printf \"%.1f\" $value }}% belegt."
+
+      - alert: PveStorageSpaceLow
+        expr: >
+          (
+            (pve_disk_usage_bytes / (pve_disk_size_bytes > 0)) * 100 > 90
+          ) and on(id, instance) pve_storage_info{type!~"nfs|pbs|cifs|glusterfs|iscsi"}
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "PVE-Storage kritisch voll (>90%): {{ $labels.host }} ({{ $labels.storage }})"
+          description: "Proxmox-Storage {{ $labels.storage }} ({{ $labels.id }}) auf {{ $labels.host }} ist zu {{ printf \"%.1f\" $value }}% belegt!"

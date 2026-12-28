@@ -76,6 +76,22 @@ scrape_configs:
       - targets: ['172.16.66.10:9100']
         labels:
           host: proxy
+      - targets: ['172.16.10.11:9100']
+        labels:
+          host: pve-hpe
+      - targets: ['172.16.10.12:9100']
+        labels:
+          host: pve-msa2
+
+  # SMART-Metriken auf Proxmox-Hosts (natives smartctl_exporter systemd-Binary)
+  - job_name: 'smartctl'
+    static_configs:
+      - targets: ['172.16.10.11:9633']
+        labels:
+          host: pve-hpe
+      - targets: ['172.16.10.12:9633']
+        labels:
+          host: pve-msa2
 
   # Lokale Exporter im monitoring-Stack
   - job_name: 'mikrotik_mktxp'
@@ -140,18 +156,22 @@ scrape_configs:
         labels:
           host: emby
 
-  # Proxmox VE Exporter (PVE-Host-IP(s) eintragen und einkommentieren)
-  # - job_name: 'pve'
-  #   metrics_path: /pve
-  #   params:
-  #     module: [default]
-  #   static_configs:
-  #     - targets:
-  #         - 172.16.10.X
-  #   relabel_configs:
-  #     - source_labels: [__address__]
-  #       target_label: __param_target
-  #     - source_labels: [__param_target]
-  #       target_label: instance
-  #     - target_label: __address__
-  #       replacement: prometheus-pve-exporter:9221
+  # Proxmox VE Exporter (PVE API via prometheus-pve-exporter)
+  - job_name: 'pve'
+    metrics_path: /pve
+    params:
+      module: [default]
+    static_configs:
+      - targets: ['172.16.10.11']
+        labels:
+          host: pve-hpe
+      - targets: ['172.16.10.12']
+        labels:
+          host: pve-msa2
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: prometheus-pve-exporter:9221

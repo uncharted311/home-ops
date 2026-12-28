@@ -336,13 +336,14 @@ services:
       - "victoriametrics"
       - "alertmanager"
     volumes:
-      - /opt/docker/victoria-alert/rules:/etc/alerts:ro
+      - ./alerts:/etc/alerts:ro
     command:
       - "--datasource.url=http://victoriametrics:8428/"
       - "--remoteRead.url=http://victoriametrics:8428/"
       - "--remoteWrite.url=http://vmagent:8429/"
       - "--notifier.url=http://alertmanager:9093/"
       - "--rule=/etc/alerts/*.yml"
+      - "--configCheckInterval=1m"
       # display source of alerts in grafana
       - "--external.url=https://grafana.srv.${SECRET_DOMAIN:-}"
       - '--external.alert.source=explore?orgId=1&left={"datasource":"VictoriaMetrics","queries":[{"expr":{{.Expr|jsonEscape|queryEscape}},"refId":"A"}],"range":{"from":"{{ .ActiveAt.UnixMilli }}","to":"now"}}'

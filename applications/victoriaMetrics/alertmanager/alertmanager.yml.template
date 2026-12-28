@@ -2,14 +2,44 @@ global:
   resolve_timeout: 5m
 
 route:
-  group_by: ['alertname', 'cluster', 'service']
+  group_by: ['alertname', 'severity']
   group_wait: 30s
   group_interval: 5m
   repeat_interval: 4h
   receiver: 'discord-notifications'
+
+inhibit_rules:
+  - source_matchers:
+      - alertname="HostDown"
+    target_matchers:
+      - alertname=~"Host.*"
+      - alertname!="HostDown"
+    equal: ['host']
+  - source_matchers:
+      - alertname="HostMetricsStale"
+    target_matchers:
+      - alertname=~"Host.*"
+      - alertname!="HostMetricsStale"
+    equal: ['host']
+  - source_matchers:
+      - severity="critical"
+    target_matchers:
+      - severity="warning"
+    equal: ['alertname', 'host', 'mountpoint']
 
 receivers:
   - name: 'discord-notifications'
     discord_configs:
       - webhook_url: '__ALERTMANAGER_DISCORD_WEBHOOK_URL__'
         send_resolved: true
+        title: >-
+          [{{ .Status | toUpper }}{{ if eq .Status "firing" }}: {{ .Alerts.Firing | len }}{{ end }}]
+          {{ .CommonLabels.alertname }}{{ if .CommonLabels.severity }} ({{ .CommonLabels.severity }}){{ end }}
+        message: |-
+          {{ range .Alerts -}}
+          **{{ if .Annotations.summary }}{{ .Annotations.summary }}{{ else }}{{ .Labels.alertname }}{{ end }}**
+          {{ if .Labels.host }}Host: `{{ .Labels.host }}` {{ end }}{{ if .Labels.mountpoint }}Mount: `{{ .Labels.mountpoint }}` {{ end }}Severity: `{{ .Labels.severity | default "info" }}`
+          {{ if .Annotations.description }}{{ .Annotations.description }}{{ end }}
+          {{ if .GeneratorURL }}[In Grafana ansehen]({{ .GeneratorURL }}){{ end }}
+          ---
+          {{ end }}
