@@ -96,36 +96,36 @@ transforms:
 
       raw_level = ""
       if exists(.level) && is_string(.level) {
-        raw_level = to_string(.level) ?? ""
+        raw_level = .level
       } else if exists(.severity) && is_string(.severity) {
-        raw_level = to_string(.severity) ?? ""
+        raw_level = .severity
       } else if exists(.log_level) && is_string(.log_level) {
-        raw_level = to_string(.log_level) ?? ""
+        raw_level = .log_level
       } else if exists(.lvl) && is_string(.lvl) {
-        raw_level = to_string(.lvl) ?? ""
+        raw_level = .lvl
       }
 
       msg_str = to_string(.message) ?? ""
       if raw_level == "" && starts_with(strip_whitespace(msg_str), "{") {
         j, jerr = parse_json(msg_str)
         if jerr == null && is_object(j) {
-          if exists(j.level) && is_string(j.level) { raw_level = to_string(j.level) ?? "" }
-          else if exists(j.severity) && is_string(j.severity) { raw_level = to_string(j.severity) ?? "" }
-          else if exists(j.log_level) && is_string(j.log_level) { raw_level = to_string(j.log_level) ?? "" }
-          else if exists(j.lvl) && is_string(j.lvl) { raw_level = to_string(j.lvl) ?? "" }
+          if exists(j.level) && is_string(j.level) { raw_level = j.level }
+          else if exists(j.severity) && is_string(j.severity) { raw_level = j.severity }
+          else if exists(j.log_level) && is_string(j.log_level) { raw_level = j.log_level }
+          else if exists(j.lvl) && is_string(j.lvl) { raw_level = j.lvl }
         }
       }
       if raw_level == "" {
         m_br, e_br = parse_regex(msg_str, r'(?i)(?:^|\s)\[(?P<lvl>crit(?:ical)?|fatal|emerg|alert|panic|error|err|warn(?:ing)?|info|inf|debug|dbg|trace|trc)\]')
-        if e_br == null && exists(m_br.lvl) { raw_level = to_string(m_br.lvl) ?? "" }
+        if e_br == null && is_string(m_br.lvl) { raw_level = m_br.lvl }
       }
       if raw_level == "" {
         m_kv, e_kv = parse_regex(msg_str, r'(?i)\b(?:level|lvl|severity)\s*=\s*"?(?P<lvl>crit(?:ical)?|fatal|emerg|alert|panic|error|err|warn(?:ing)?|info|inf|debug|dbg|trace|trc)\b')
-        if e_kv == null && exists(m_kv.lvl) { raw_level = to_string(m_kv.lvl) ?? "" }
+        if e_kv == null && is_string(m_kv.lvl) { raw_level = m_kv.lvl }
       }
       if raw_level == "" {
         m_pf, e_pf = parse_regex(msg_str, r'(?i)^(?:\d{4}[-/]\d{2}[-/]\d{2}[T\s]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?\s+)?(?P<lvl>critical|crit|fatal|emerg|alert|panic|error|err|warn(?:ing)?|info|inf|debug|dbg|trace|trc)\b[:\s]')
-        if e_pf == null && exists(m_pf.lvl) { raw_level = to_string(m_pf.lvl) ?? "" }
+        if e_pf == null && is_string(m_pf.lvl) { raw_level = m_pf.lvl }
       }
       if raw_level == "" && exists(.PRIORITY) {
         p = to_string(.PRIORITY) ?? ""
@@ -158,7 +158,7 @@ transforms:
     source: |
       . = map_values(., recursive: true) -> |val| {
         if is_string(val) {
-          s = to_string(val) ?? ""
+          s = val
           # Query-/Key=Value-Secrets (Key-Name bleibt fuer Debugging erhalten)
           s = replace(s, r'(?i)((?:X-Emby-Token|X-MediaBrowser-Token|api[_-]?key|apikey|api[_-]?secret|access[_-]?token|refresh[_-]?token|id[_-]?token|client[_-]?secret|password|passwd|pwd|passphrase|secret|sid|session[_-]?id|auth[_-]?token|X-Amz-Signature|X-Amz-Credential|X-Amz-Security-Token|bot[_-]?token)=)([^\s&"\x27\\,;]+)', "$$1[REDACTED]")
           # HTTP-Auth-Header & Cookies
