@@ -81,10 +81,22 @@ transforms:
         .source_type = "docker"
         .unit = ""
         del(.label)
+        del(.container_created_at)
       } else if exists(._SYSTEMD_UNIT) || exists(.SYSLOG_IDENTIFIER) {
         .source_type = "journald"
         .container_name = ""
         .unit = to_string(._SYSTEMD_UNIT) ?? to_string(.SYSLOG_IDENTIFIER) ?? "systemd"
+        del(._MACHINE_ID)
+        del(._BOOT_ID)
+        del(._SYSTEMD_CGROUP)
+        del(._SYSTEMD_SLICE)
+        del(._SYSTEMD_INVOCATION_ID)
+        del(._CAP_EFFECTIVE)
+        del(._STREAM_ID)
+        del(._SOURCE_REALTIME_TIMESTAMP)
+        del(.__MONOTONIC_TIMESTAMP)
+        del(.__REALTIME_TIMESTAMP)
+        del(.SYSLOG_TIMESTAMP)
       } else {
         .source_type = "syslog"
         .container_name = ""
@@ -106,13 +118,49 @@ transforms:
       }
 
       msg_str = to_string(.message) ?? ""
-      if raw_level == "" && starts_with(strip_whitespace(msg_str), "{") {
+      clean_msg = msg_str
+      parsed_json = false
+
+      if starts_with(strip_whitespace(msg_str), "{") {
         j, jerr = parse_json(msg_str)
         if jerr == null && is_object(j) {
-          if exists(j.level) && is_string(j.level) { raw_level = j.level }
-          else if exists(j.severity) && is_string(j.severity) { raw_level = j.severity }
-          else if exists(j.log_level) && is_string(j.log_level) { raw_level = j.log_level }
-          else if exists(j.lvl) && is_string(j.lvl) { raw_level = j.lvl }
+          parsed_json = true
+          j_obj = object!(j)
+          if raw_level == "" {
+            if exists(j_obj.level) && is_string(j_obj.level) { raw_level = j_obj.level }
+            else if exists(j_obj.severity) && is_string(j_obj.severity) { raw_level = j_obj.severity }
+            else if exists(j_obj.log_level) && is_string(j_obj.log_level) { raw_level = j_obj.log_level }
+            else if exists(j_obj.lvl) && is_string(j_obj.lvl) { raw_level = j_obj.lvl }
+          }
+          del(j_obj.time)
+          del(j_obj.ts)
+          del(j_obj.timestamp)
+          del(j_obj.StartUTC)
+          del(j_obj.level)
+          del(j_obj.severity)
+          del(j_obj.log_level)
+          del(j_obj.lvl)
+          if exists(j_obj.msg) && is_string(j_obj.msg) {
+            msg_text = string!(j_obj.msg)
+            del(j_obj.msg)
+            rest_json = encode_json(j_obj)
+            if rest_json == "{}" {
+              clean_msg = msg_text
+            } else {
+              clean_msg = msg_text + " " + rest_json
+            }
+          } else if exists(j_obj.message) && is_string(j_obj.message) {
+            msg_text = string!(j_obj.message)
+            del(j_obj.message)
+            rest_json = encode_json(j_obj)
+            if rest_json == "{}" {
+              clean_msg = msg_text
+            } else {
+              clean_msg = msg_text + " " + rest_json
+            }
+          } else {
+            clean_msg = encode_json(j_obj)
+          }
         }
       }
       if raw_level == "" {
@@ -149,6 +197,19 @@ transforms:
         .level = "trace"
       } else {
         .level = "info"
+      }
+
+      if !parsed_json {
+        clean_msg = replace(clean_msg, r'^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+\S+\s+', "")
+        clean_msg = replace(clean_msg, r'^\[?\d{4}[-/]\d{2}[-/]\d{2}[T\s]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?\]?[\s\t]+', "")
+        clean_msg = replace(clean_msg, r'\[\d{2}/[A-Za-z]{3}/\d{4}:\d{2}:\d{2}:\d{2}\s+[+-]\d{4}\]\s+', "")
+        clean_msg = replace(clean_msg, r'(?:^|\s)time="?\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?"?\s*', " ")
+        clean_msg = replace(clean_msg, r'(?i)(?:^|\s)(?:level|lvl|severity)="?(?:crit(?:ical)?|fatal|emerg|alert|panic|error|err|warn(?:ing)?|info|inf|debug|dbg|trace|trc)"?\s*', " ")
+        clean_msg = replace(clean_msg, r'(?i)^(?:\[(?:crit(?:ical)?|fatal|emerg|alert|panic|error|err|warn(?:ing)?|info|inf|debug|dbg|trace|trc)\]|(?:critical|crit|fatal|emerg|alert|panic|error|err|warn(?:ing)?|info|inf|debug|dbg|trace|trc)\b[:\s\t]*)[\s\t]*', "")
+        clean_msg = strip_whitespace(clean_msg)
+      }
+      if clean_msg != "" {
+        .message = clean_msg
       }
 
   redact_secrets:
