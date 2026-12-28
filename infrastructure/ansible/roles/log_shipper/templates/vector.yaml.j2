@@ -136,7 +136,7 @@ transforms:
         else if p == "7" { raw_level = "debug" }
       }
 
-      lvl_norm = downcase(strip_whitespace(raw_level))
+      lvl_norm = downcase(strip_whitespace(string!(raw_level)))
       if includes(["crit", "critical", "fatal", "emerg", "emergency", "alert", "panic"], lvl_norm) {
         .level = "critical"
       } else if includes(["err", "error", "severe"], lvl_norm) {
@@ -158,7 +158,7 @@ transforms:
     source: |
       . = map_values(., recursive: true) -> |val| {
         if is_string(val) {
-          s = val
+          s = string!(val)
           # Query-/Key=Value-Secrets (Key-Name bleibt fuer Debugging erhalten)
           s = replace(s, r'(?i)((?:X-Emby-Token|X-MediaBrowser-Token|api[_-]?key|apikey|api[_-]?secret|access[_-]?token|refresh[_-]?token|id[_-]?token|client[_-]?secret|password|passwd|pwd|passphrase|secret|sid|session[_-]?id|auth[_-]?token|X-Amz-Signature|X-Amz-Credential|X-Amz-Security-Token|bot[_-]?token)=)([^\s&"\x27\\,;]+)', "$$1[REDACTED]")
           # HTTP-Auth-Header & Cookies

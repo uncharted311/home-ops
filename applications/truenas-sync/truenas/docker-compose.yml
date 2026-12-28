@@ -144,7 +144,7 @@ services:
                 if e_pf == null && is_string(m_pf.lvl) { raw_level = m_pf.lvl }
               }
 
-              lvl_norm = downcase(strip_whitespace(raw_level))
+              lvl_norm = downcase(strip_whitespace(string!(raw_level)))
               if includes(["crit", "critical", "fatal", "emerg", "emergency", "alert", "panic"], lvl_norm) {
                 .level = "critical"
               } else if includes(["err", "error", "severe"], lvl_norm) {
@@ -166,7 +166,7 @@ services:
             source: |
               . = map_values(., recursive: true) -> |val| {
                 if is_string(val) {
-                  s = val
+                  s = string!(val)
                   s = replace(s, r'(?i)((?:X-Emby-Token|X-MediaBrowser-Token|api[_-]?key|apikey|api[_-]?secret|access[_-]?token|refresh[_-]?token|id[_-]?token|client[_-]?secret|password|passwd|pwd|passphrase|secret|sid|session[_-]?id|auth[_-]?token|X-Amz-Signature|X-Amz-Credential|X-Amz-Security-Token|bot[_-]?token)=)([^\s&"\x27\\,;]+)', "$$$$1[REDACTED]")
                   s = replace(s, r'(?i)((?:Authorization|Proxy-Authorization|X-Api-Key|X-Api-Secret|X-Emby-Token|X-Emby-Authorization|X-MediaBrowser-Token|X-Auth-Token|Cookie|Set-Cookie)\s*[:=]\s*(?:Bearer|Basic|Emby|MediaBrowser|Token)?\s*["\x27]?)([^\r\n"\x27,;]+)', "$$$$1[REDACTED]")
                   s = replace(s, r'(?i)("(?:password|passwd|passphrase|secret|client_secret|api_?key|api_?secret|access_?token|refresh_?token|id_?token|private_?key|auth_?token|token|bot_token|webhook_url|request_Cookie|request_Authorization|request_X-Api-Key|request_X-Emby-Token)"\s*:\s*")([^"\\]*(?:\\.[^"\\]*)*)(")', "$$$$1[REDACTED]$$$$3")
