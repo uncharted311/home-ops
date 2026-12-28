@@ -256,7 +256,7 @@ services:
           memory: 64M
 
   smartctl-exporter:
-    image: prometheuscommunity/smartctl-exporter:v0.15.0
+    image: prometheuscommunity/smartctl-exporter:v0.14.0
     container_name: smartctl-exporter
     user: "0:0"
     restart: unless-stopped

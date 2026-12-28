@@ -148,5 +148,17 @@
       ],
       versioning: 'regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:\\.\\d+)?-(?<build>\\d+)$',
     },
+    {
+      description: 'Skip smartctl-exporter v0.15.0 (SAS/SCSI unregistered descriptor panic on PedanticRegistry)',
+      matchDatasources: [
+        'docker',
+      ],
+      matchPackageNames: [
+        'prometheuscommunity/smartctl-exporter',
+        'docker.io/prometheuscommunity/smartctl-exporter',
+        'quay.io/prometheuscommunity/smartctl-exporter',
+      ],
+      allowedVersions: '!/^v?0\\.15\\.0$/',
+    },
   ],
 }
