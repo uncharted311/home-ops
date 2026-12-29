@@ -13,3 +13,4 @@ pool = True
 interface = True
 firewall = True
 route = True
+poe = False
