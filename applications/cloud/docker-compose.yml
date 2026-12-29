@@ -113,9 +113,10 @@ services:
       - /opt/docker/nextcloud/html:/var/www/html
       - /opt/docker/nextcloud/data:/var/www/html/data
       - /opt/docker/nextcloud/log:/var/log/nextcloud
-      - /opt/docker/nextcloud/apache/security.conf:/etc/apache2/conf-enabled/security-custom.conf:ro
+      - ./apache/security.conf:/etc/apache2/conf-enabled/security-custom.conf:ro
       - /opt/docker/nextcloud/apache/servername.conf:/etc/apache2/conf-enabled/servername.conf
-      - /opt/docker/nextcloud/apache/proxy.conf:/etc/apache2/conf-enabled/proxy.conf:ro
+      - ./apache/proxy.conf:/etc/apache2/conf-enabled/proxy.conf:ro
+      - ./apache/000-default.conf:/etc/apache2/sites-enabled/000-default.conf:ro
       - /mnt/data/heinrich:/mnt/heinrich:rslave
       - /mnt/data/regina:/mnt/regina:rslave
       - /mnt/data/seifert:/mnt/seifert:rslave
