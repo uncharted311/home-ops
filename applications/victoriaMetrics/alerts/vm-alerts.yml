@@ -205,13 +205,22 @@ groups:
           description: "Laufwerk /dev/{{ $labels.device }} auf {{ $labels.host }} meldet SMART-Status != PASSED."
 
       - alert: SmartDiskHighTemp
-        expr: max by (host, device, model_name) (smartctl_device_temperature{temperature_type=~"current|"}) > 55
+        expr: max by (host, device, model_name) (smartctl_device_temperature{device!~"nvme.*",temperature_type=~"current|"}) > 55
         for: 10m
         labels:
           severity: warning
         annotations:
           summary: "Hohe Festplattentemperatur auf {{ $labels.host }} (/dev/{{ $labels.device }}: {{ printf \"%.0f\" $value }}°C)"
           description: "Temperatur von /dev/{{ $labels.device }} ({{ $labels.model_name }}) auf {{ $labels.host }} liegt seit 10 Minuten über 55°C."
+
+      - alert: SmartDiskHighTemp
+        expr: max by (host, device, model_name) (smartctl_device_temperature{device=~"nvme.*",temperature_type=~"current|"}) > 70
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Hohe NVMe-Temperatur auf {{ $labels.host }} (/dev/{{ $labels.device }}: {{ printf \"%.0f\" $value }}°C)"
+          description: "Temperatur von /dev/{{ $labels.device }} ({{ $labels.model_name }}) auf {{ $labels.host }} liegt seit 10 Minuten über 70°C."
 
   - name: proxmox-pve
     interval: 1m
