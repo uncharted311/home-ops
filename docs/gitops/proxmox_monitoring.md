@@ -37,12 +37,10 @@ sops applications/victoriaMetrics/secrets.sops.env
 
 ---
 
-## 4. Einmalige Installation auf `pve-hpe` und `pve-msa2`
-Auf beiden PVE-Hosts jeweils einmalig [`infrastructure/proxmox/install_monitoring.sh`](../../infrastructure/proxmox/install_monitoring.sh) als `root` ausführen (installiert keine Container, nur `prometheus-node-exporter`, `smartmontools` und `smartctl_exporter` `v0.14.0` mit SHA-256-Prüfung):
-```bash
-bash install_monitoring.sh
-```
-Falls auf den PVEs die Proxmox-Firewall (`pve-firewall`) auf Host-Ebene aktiv ist, `172.16.10.251` (`victoriaMetrics`) explizit freigeben für:
+## 4. Einmalige Einrichtung auf `pve-hpe` und `pve-msa2` (abgeschlossen)
+Auf beiden PVE-Hosts laufen `prometheus-node-exporter` (Port `9100`) und `smartctl_exporter` `v0.14.0` (Port `9633`) nativ per Systemd-Service (ohne Docker-Container). Das einmalige Setup-Skript wurde nach Abschluss entfernt.
+
+Firewall-Freigaben von `172.16.10.251` (`victoriaMetrics`) zu beiden PVEs:
 - TCP `8006` (PVE API für `prometheus-pve-exporter`)
 - TCP `9100` (`prometheus-node-exporter`)
 - TCP `9633` (`smartctl_exporter`)

@@ -165,10 +165,11 @@ services:
       - SECRET_KEY=${TURNSTILE_SECRET_KEY:-}
       - CAPTCHA_EXPIRATION=3600
       - APPSEC_URL=http://crowdsec:7422
-      - APPSEC_FAILURE_ACTION=deny
-      - APPSEC_CONNECT_TIMEOUT=200
-      - APPSEC_SEND_TIMEOUT=200
-      - APPSEC_PROCESS_TIMEOUT=1500
+      # Trade-off (Verfuegbarkeit vs. WAF): Bei LAPI-Timeout/Restart (8443) nur AppSec ueberspringen statt Tunnel/Clients hart per 403 zu bannen; LAPI-Stream-IP-Bouncer bleibt aktiv.
+      - APPSEC_FAILURE_ACTION=passthrough
+      - APPSEC_CONNECT_TIMEOUT=1000
+      - APPSEC_SEND_TIMEOUT=1000
+      - APPSEC_PROCESS_TIMEOUT=3000
       - BAN_TEMPLATE_PATH=/etc/nginx/sites/ban.html
       - RET_CODE=403
       - SSL_CERTS_PATH=/etc/ssl/certs/ca-certificates.crt
