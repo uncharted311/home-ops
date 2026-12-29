@@ -38,7 +38,7 @@ receivers:
         message: |-
           {{ range .Alerts -}}
           **{{ if .Annotations.summary }}{{ .Annotations.summary }}{{ else }}{{ .Labels.alertname }}{{ end }}**
-          {{ if .Labels.host }}Host: `{{ .Labels.host }}` {{ end }}{{ if .Labels.mountpoint }}Mount: `{{ .Labels.mountpoint }}` {{ end }}Severity: `{{ .Labels.severity | default "info" }}`
+          {{ if .Labels.host }}Host: `{{ .Labels.host }}` {{ end }}{{ if .Labels.mountpoint }}Mount: `{{ .Labels.mountpoint }}` {{ end }}Severity: `{{ if .Labels.severity }}{{ .Labels.severity }}{{ else }}info{{ end }}`
           {{ if .Annotations.description }}{{ .Annotations.description }}{{ end }}
           {{ if .GeneratorURL }}[In Grafana ansehen]({{ .GeneratorURL }}){{ end }}
           ---

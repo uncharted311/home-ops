@@ -86,8 +86,6 @@ systemctl restart smartctl-exporter
 
 echo "[4/4] Lokale Metrik-Endpunkte pruefen..."
 sleep 2
-NODE_METRICS=$(curl -fsS "http://${NODE_LISTEN}/metrics")
-SMARTCTL_METRICS=$(curl -fsS "http://${SMARTCTL_LISTEN}/metrics")
-printf '%s\n' "$NODE_METRICS" | head -n 3
-printf '%s\n' "$SMARTCTL_METRICS" | grep -E '^smartctl_(version|devices)' | head -n 5
+curl -fsS "http://${NODE_LISTEN}/metrics" | head -n 3
+curl -fsS "http://${SMARTCTL_LISTEN}/metrics" | grep -E '^smartctl_(version|devices)' | head -n 5
 echo "Fertig! Erreichbarkeit von ${VICTORIAMETRICS_IP} -> ${NODE_LISTEN} und ${SMARTCTL_LISTEN} sicherstellen."
