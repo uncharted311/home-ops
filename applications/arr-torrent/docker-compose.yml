@@ -99,15 +99,15 @@ services:
     container_name: qbittorrent
     security_opt:
       - no-new-privileges:true
-    cap_drop:
-      - ALL
-    cap_add:
-      - NET_ADMIN
-      - CHOWN
-      - DAC_OVERRIDE
-      - FOWNER
-      - SETGID
-      - SETUID
+#    cap_drop:
+#      - ALL
+#    cap_add:
+#      - NET_ADMIN
+#      - CHOWN
+#      - DAC_OVERRIDE
+#      - FOWNER
+#      - SETGID
+#      - SETUID
     environment:
       - TZ=Europe/Berlin
       - PUID=3006
