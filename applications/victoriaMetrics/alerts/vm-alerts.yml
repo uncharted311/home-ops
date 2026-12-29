@@ -79,23 +79,43 @@ groups:
 
       - alert: HostHighMemoryUsage
         expr: >
-          ((1 - (node_memory_MemAvailable_bytes{job="node_exporter"} / node_memory_MemTotal_bytes{job="node_exporter"})) * 100) > 85
+          (
+            (
+              1 - (
+                (
+                  node_memory_MemAvailable_bytes{job="node_exporter"}
+                  + ((node_zfs_arc_size{job="node_exporter"} - node_zfs_arc_c_min{job="node_exporter"} > 0) or on(host, instance) (node_memory_MemTotal_bytes{job="node_exporter"} * 0))
+                )
+                / node_memory_MemTotal_bytes{job="node_exporter"}
+              )
+            ) * 100
+          ) > 85
         for: 10m
         labels:
           severity: warning
         annotations:
           summary: "Hohe RAM-Auslastung auf {{ $labels.host }} ({{ printf \"%.1f\" $value }}%)"
-          description: "Verfügbarer Arbeitsspeicher auf {{ $labels.host }} ({{ $labels.instance }}) ist seit 10 Minuten unter 15%."
+          description: "Verfügbarer Arbeitsspeicher (inkl. freigebbarem ZFS-ARC) auf {{ $labels.host }} ({{ $labels.instance }}) ist seit 10 Minuten unter 15%."
 
       - alert: HostHighMemoryUsage
         expr: >
-          ((1 - (node_memory_MemAvailable_bytes{job="node_exporter"} / node_memory_MemTotal_bytes{job="node_exporter"})) * 100) > 95
+          (
+            (
+              1 - (
+                (
+                  node_memory_MemAvailable_bytes{job="node_exporter"}
+                  + ((node_zfs_arc_size{job="node_exporter"} - node_zfs_arc_c_min{job="node_exporter"} > 0) or on(host, instance) (node_memory_MemTotal_bytes{job="node_exporter"} * 0))
+                )
+                / node_memory_MemTotal_bytes{job="node_exporter"}
+              )
+            ) * 100
+          ) > 95
         for: 5m
         labels:
           severity: critical
         annotations:
           summary: "Kritische RAM-Auslastung auf {{ $labels.host }} ({{ printf \"%.1f\" $value }}%)"
-          description: "Verfügbarer Arbeitsspeicher auf {{ $labels.host }} ({{ $labels.instance }}) ist seit 5 Minuten unter 5%."
+          description: "Verfügbarer Arbeitsspeicher (inkl. freigebbarem ZFS-ARC) auf {{ $labels.host }} ({{ $labels.instance }}) ist seit 5 Minuten unter 5%."
 
       - alert: HostOomKillDetected
         expr: increase(node_vmstat_oom_kill{job="node_exporter"}[5m]) > 0

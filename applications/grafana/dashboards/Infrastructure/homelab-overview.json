@@ -308,7 +308,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "100 * (1 - (node_memory_MemAvailable_bytes{job=\"node_exporter\"} / node_memory_MemTotal_bytes{job=\"node_exporter\"}))",
+          "expr": "100 * (1 - ((node_memory_MemAvailable_bytes{job=\"node_exporter\"} + ((node_zfs_arc_size{job=\"node_exporter\"} - node_zfs_arc_c_min{job=\"node_exporter\"} > 0) or on(host, instance) (node_memory_MemTotal_bytes{job=\"node_exporter\"} * 0))) / node_memory_MemTotal_bytes{job=\"node_exporter\"}))",
           "legendFormat": "{{host}}",
           "refId": "A"
         }
