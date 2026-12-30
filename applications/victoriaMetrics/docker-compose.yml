@@ -537,7 +537,7 @@ services:
 
   ## ISG Exporter - https://github.com/sfudeus/isg_exporter
   isg-exporter:
-    image: sfudeus/isg_exporter:1.5.38
+    image: sfudeus/isg_exporter:1.5.39
     container_name: isg-exporter
     environment:
       - TZ=Europe/Berlin
