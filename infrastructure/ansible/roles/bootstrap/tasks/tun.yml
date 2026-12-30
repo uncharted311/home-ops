@@ -1,0 +1,40 @@
+---
+- name: Bootstrap - TUN - Kernelmodul tun laden und dauerhaft aktivieren
+  community.general.modprobe:
+    name: tun
+    state: present
+    persistent: present
+  when:
+    - not (bootstrap_is_lxc | bool)
+    - not (bootstrap_reboot_required | default(false) | bool)
+
+- name: Bootstrap - TUN - Debian - Kernelmodul tun in /etc/modules-load.d hinterlegen
+  ansible.builtin.copy:
+    dest: /etc/modules-load.d/tun.conf
+    content: "tun\n"
+    owner: root
+    group: root
+    mode: "0644"
+  when: ansible_facts['os_family'] == "Debian"
+
+- name: Bootstrap - TUN - Prüfen ob /dev/net/tun vorhanden ist
+  ansible.builtin.stat:
+    path: /dev/net/tun
+  register: bootstrap_tun_device
+  when:
+    - not ansible_check_mode
+    - not (bootstrap_reboot_required | default(false) | bool)
+
+- name: Bootstrap - TUN - Sicherstellen dass /dev/net/tun verfügbar ist
+  ansible.builtin.assert:
+    that:
+      - bootstrap_tun_device.stat.exists | default(false)
+    fail_msg: "/dev/net/tun ist auf {{ inventory_hostname }} nach dem Laden des Moduls 'tun' nicht vorhanden."
+  when:
+    - not ansible_check_mode
+    - not (bootstrap_reboot_required | default(false) | bool)
+
+- name: Bootstrap - TUN - Hinweis bei ausstehendem Kernel-Reboot
+  ansible.builtin.debug:
+    msg: "HINWEIS: Für {{ inventory_hostname }} steht ein Kernel-Reboot aus – das Kernelmodul 'tun' wird nach dem Neustart geladen."
+  when: bootstrap_reboot_required | default(false) | bool

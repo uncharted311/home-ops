@@ -201,6 +201,14 @@
   tags:
     - nfs
 
+- name: Bootstrap - TUN-Kernelmodul (/dev/net/tun) einrichten (falls für Host aktiviert)
+  ansible.builtin.include_tasks: tun.yml
+  when:
+    - bootstrap_tun_enabled | bool
+    - not (bootstrap_is_lxc | bool)
+  tags:
+    - tun
+
 - name: Bootstrap - Statische IPv4/IPv6-Netzwerkkonfiguration einrichten (falls für Host aktiviert)
   ansible.builtin.include_tasks: network.yml
   when: bootstrap_network_enabled | bool

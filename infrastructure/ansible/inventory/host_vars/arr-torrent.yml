@@ -6,6 +6,9 @@ bootstrap_nfs_mounts:
     path: "/mnt/data"
     fstype: "nfs"
 
+# TUN-Kernelmodul (/dev/net/tun) für Gluetun VPN-Container aktivieren
+bootstrap_tun_enabled: true
+
 # Persistente App-Verzeichnisse mit PUID/PGID 3006
 komodo_periphery_stack_directories:
   - path: "/opt/docker/qbittorrent-vpn"

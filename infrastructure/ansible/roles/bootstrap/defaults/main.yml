@@ -24,6 +24,9 @@ bootstrap_nfs_enabled: false
 bootstrap_nfs_default_opts: "rw,noatime,_netdev,nofail,hard,nfsvers=4.2,nconnect=8,timeo=150,retrans=3"
 bootstrap_nfs_mounts: []
 
+# TUN-Kernelmodul (/dev/net/tun) für VPN-Container wie Gluetun (pro Host über host_vars/<host>.yml aktivierbar)
+bootstrap_tun_enabled: false
+
 # Optionale statische IPv4/IPv6-Netzwerkkonfiguration (pro Host über host_vars/<host>.yml aktivierbar)
 bootstrap_network_enabled: false
 bootstrap_network_interface: ""
