@@ -95,7 +95,7 @@ services:
 
   # SABnzbd - https://hub.docker.com/r/linuxserver/sabnzbd
   sabnzbd:
-    image: lscr.io/linuxserver/sabnzbd:version-5.2.0
+    image: lscr.io/linuxserver/sabnzbd:version-5.2.1
     container_name: sabnzbd
     security_opt:
       - no-new-privileges:true
