@@ -19,7 +19,6 @@ server {
         proxy_pass $upstream_backend;
         include /etc/nginx/includes/default_proxy_params.conf;
 
-        proxy_http_version 1.1;
         proxy_set_header Connection "";
         proxy_buffering off;
         proxy_cache off;
