@@ -14,9 +14,11 @@
 - **Redaction:** `redact_secrets` maskiert rekursiv vor Buffer/Transport Query-Secrets, Auth-Header/Cookies, Basic-Auth-URLs, JSON-Secrets, JWTs, PEMs, Age/SOPS, GitHub-/Grafana-Tokens & Discord-Webhooks (`[REDACTED]`).
 
 ## 3. Grafana Read-Only API
-- Service-Account-Rolle **`Viewer`**, Token (`glsa_...`) **nur** lokal (z. B. Windows `$env:GRAFANA_VIEWER_TOKEN`, nie im Repo).
+- Service-Account-Rolle **`Viewer`**; Token (`GRAFANA_VIEWER_TOKEN` / `glsa_...`) und Domain (`SECRET_DOMAIN`) liegen **nur** lokal (z. B. Windows User-Env, nie im Repo).
+- **Ausführung im Agenten:** Da die Standard-Sandbox kein Netzwerk hat, den Abfragebefehl auf der Workstation **außerhalb der Netzwerk-Sandbox** (`BypassSandbox: true`) ausführen.
 ```powershell
-$token = $env:GRAFANA_VIEWER_TOKEN; if (-not $token) { $token = [Environment]::GetEnvironmentVariable("GRAFANA_VIEWER_TOKEN", "User") }
+$token = if ($env:GRAFANA_VIEWER_TOKEN) { $env:GRAFANA_VIEWER_TOKEN } else { [Environment]::GetEnvironmentVariable("GRAFANA_VIEWER_TOKEN", "User") }
+$domain = if ($env:SECRET_DOMAIN) { $env:SECRET_DOMAIN } else { [Environment]::GetEnvironmentVariable("SECRET_DOMAIN", "User") }
 $body = '{"queries":[{"refId":"A","datasource":{"type":"victoriametrics-logs-datasource","uid":"victorialogs"},"editorMode":"code","queryType":"instant","expr":"* | sort by (_time desc) | limit 20"}],"from":"now-1h","to":"now"}'
-Invoke-RestMethod -Method Post -Uri "https://grafana.srv.${SECRET_DOMAIN}/api/ds/query" -Headers @{ Authorization = "Bearer $token" } -ContentType "application/json" -Body $body
+Invoke-RestMethod -Method Post -Uri "https://grafana.srv.$domain/api/ds/query" -Headers @{ Authorization = "Bearer $token" } -ContentType "application/json" -Body $body
 ```

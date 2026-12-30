@@ -5,6 +5,7 @@
   - **Host-Typ (VM vs. LXC vs. VPS), IPs & Gruppen:** [`hosts.yml`](infrastructure/ansible/inventory/hosts.yml) (`onprem_docker` = VMs mit `proxmox_guest: true`; `onprem_generic` = LXC mit `proxmox_type: lxc`; `public_*` = Cloud VPS), `host_vars/` & `group_vars/`.
   - **Host-Konfiguration & Provisioning:** [`infrastructure/ansible/playbooks/`](infrastructure/ansible/playbooks/) und `infrastructure/ansible/roles/*/tasks/*.yml` prüfen, um OS, installierte Dienste und Pfade sicher zu bestimmen.
   - **Stacks & Pipeline:** [`applications/`](applications/), [`docs/`](docs/README.md) (z. B. [komodo_deploy_hooks.md](docs/gitops/komodo_deploy_hooks.md)) und `.github/` prüfen.
+  - **Logs & Metriken:** Bei Fehlersuche direkt über die Grafana Read-Only-API ([victorialogs_observability.md](docs/monitoring/victorialogs_observability.md)) abfragen.
 - **Befehle über Taskfile:** Für Ansible- und Secret-Aufgaben immer [`Taskfile.yml`](Taskfile.yml) prüfen und `task <name> -- ...` statt roher `ansible-playbook`-Befehle liefern (Details: [docs/ansible/README.md](docs/ansible/README.md)).
 - Nur nachfragen, wenn nicht-versionierte Stände fehlen (z. B. Komodo-UI, Proxmox-UI, DNS, laufende Container); bestätigte Stände direkt unter `docs/` dokumentieren.
 
