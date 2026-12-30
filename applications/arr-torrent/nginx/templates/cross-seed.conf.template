@@ -1,0 +1,35 @@
+server {
+    listen 443 ssl;
+    server_name cross-seed.${SECRET_CERT_NAME};
+
+    ssl_certificate /etc/letsencrypt/live/${SECRET_CERT_NAME}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${SECRET_CERT_NAME}/privkey.pem;
+
+    include /etc/nginx/includes/default_ssl_params.conf;
+    include /etc/nginx/includes/default_reverse_proxys.conf;
+    include /etc/nginx/includes/default_header_params.conf;
+
+    access_log off;
+    error_log /dev/stderr;
+
+    # Interner Webhook-Endpunkt fuer xseed.sh von arr-core (172.16.10.230)
+    location = /api/webhook {
+        allow 172.16.10.230;
+        deny all;
+
+        limit_except POST {
+            deny all;
+        }
+
+        set $upstream_backend http://cross-seed:2468;
+        proxy_pass $upstream_backend;
+        include /etc/nginx/includes/default_proxy_params.conf;
+
+        proxy_read_timeout 60s;
+        proxy_send_timeout 60s;
+    }
+
+    location / {
+        return 404;
+    }
+}

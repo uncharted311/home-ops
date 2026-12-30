@@ -142,9 +142,12 @@ services:
       - PUID=3006
       - PGID=3006
       - UMASK=002
+      - CROSS_SEED_URL=https://cross-seed.srv.${SECRET_DOMAIN:-}
+      - CROSS_SEED_API_KEY=${CROSS_SEED_API_KEY:-}
     volumes:
       - /opt/docker/radarr/config:/config
       - /mnt/data:/data
+      - ./scripts:/scripts:ro
     expose:
       - 7878
     networks:
@@ -181,9 +184,12 @@ services:
       - PUID=3006
       - PGID=3006
       - UMASK=002
+      - CROSS_SEED_URL=https://cross-seed.srv.${SECRET_DOMAIN:-}
+      - CROSS_SEED_API_KEY=${CROSS_SEED_API_KEY:-}
     volumes:
       - /opt/docker/radarr-list/config:/config
       - /mnt/data:/data
+      - ./scripts:/scripts:ro
     expose:
       - 7878
     networks:
@@ -220,9 +226,12 @@ services:
       - PUID=3006
       - PGID=3006
       - UMASK=002
+      - CROSS_SEED_URL=https://cross-seed.srv.${SECRET_DOMAIN:-}
+      - CROSS_SEED_API_KEY=${CROSS_SEED_API_KEY:-}
     volumes:
       - /opt/docker/sonarr/config:/config
       - /mnt/data:/data
+      - ./scripts:/scripts:ro
     expose:
       - 8989
     networks:
@@ -259,9 +268,12 @@ services:
       - PUID=3006
       - PGID=3006
       - UMASK=002
+      - CROSS_SEED_URL=https://cross-seed.srv.${SECRET_DOMAIN:-}
+      - CROSS_SEED_API_KEY=${CROSS_SEED_API_KEY:-}
     volumes:
       - /opt/docker/sonarr-anime/config:/config
       - /mnt/data:/data
+      - ./scripts:/scripts:ro
     expose:
       - 8989
     networks:
