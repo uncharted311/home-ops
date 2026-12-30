@@ -11,7 +11,7 @@ Ersetzt `crowdsec-cloudflare-worker` auf `oc-arm2` (`130.162.231.88`), da der Wo
   1. `PRIORITY_ORIGINS` (`cscli,crowdsec`) werden immer zuerst übernommen und dürfen bis **100 %** (`10.000`) belegen.
   2. `FILL_ORIGINS` (`CAPI,lists`) füllen nur bis `CF_LIST_FILL_PERCENT` (**90 % = `9.000`**), sodass **10 % (`1.000` Slots)** für manuelle (`cscli`) und automatisierte (`crowdsec`) Sperren frei bleiben. (`blocklist-import` wird bewusst ausgespart, um das 157k-JSON nicht in den `256M`-Container zu laden; `CAPI` + `lists` liefern bereits ~20k Einträge.)
 - **Normalisierung & Security:**
-  - Private/Loopback/Link-Local/Multicast/Reserved-Netze sowie `ALLOWLIST` (inkl. eigener `PUBLIC_IPv4_*`/`PUBLIC_IPv6_*` und `DNS_ADMIN_*` per `overlaps()`-Prüfung gegen IPv6-`/64`-Kollisionen) werden verworfen.
+  - Private/Loopback/Link-Local/Multicast/Reserved-Netze sowie `ALLOWLIST` (inkl. eigener `PUBLIC_IPv4_*`/`PUBLIC_IPv6_*` und DynDNS-FQDNs `DNS_ADMIN_*`, die bei jedem Sync-Zyklus frisch aufgelöst und bei DNS-Fehlern gecacht werden; `overlaps()`-Prüfung gegen IPv6-`/64`-Kollisionen) werden verworfen.
   - `FILL_ORIGINS` werden deterministisch nach `id` absteigend sortiert, um unnötige Cloudflare-`PUT`s zu vermeiden.
   - IPv4 `/32` → Einzel-IP; IPv4-CIDR `< /8` werden übersprungen.
   - IPv6-Hostadressen / Präfixe `> /64` → `/64` (Cloudflare IP Lists akzeptieren nur `/4`–`/64`); Präfixe `< /16` werden übersprungen.
@@ -30,10 +30,10 @@ Ersetzt `crowdsec-cloudflare-worker` auf `oc-arm2` (`130.162.231.88`), da der Wo
    - Permission: `Account` → `Account Filter Lists` → `Edit`
    - Account Resources: nur den eigenen Account einschließen.
 2. **Secrets eintragen:** `CLOUDFLARE_ACCOUNT_ID` und `CLOUDFLARE_WAF_API_TOKEN` via `sops applications/crowdsec/secrets.sops.env` ergänzen.
-3. **Stack deployen** (legt die Liste `crowdsec_blocklist` automatisch an und befüllt sie).
+3. **Stack deployen** (übernimmt die bestehende Free-Tier-IP-List `crowdsec_managed_challenge` und befüllt sie mit max. `9.000 / 10.000` Einträgen).
 4. **WAF Custom Rule in *jeder* Zone anlegen** (`*.${SECRET_DOMAIN}` usw.):
    - *Security → WAF → Custom rules → Create rule*
-   - Expression: `(ip.src in $crowdsec_blocklist)`
+   - Expression: `(ip.src in $crowdsec_managed_challenge)`
    - Action: `Managed Challenge` (empfohlen) oder `Block`
 5. **Nach erfolgreicher Prüfung:** Alte Worker-Routen (`crowdsec-cloudflare-worker-bouncer`) unter *Workers & Pages → Settings → Domains & Routes* entfernen, damit keine KV-Reads mehr anfallen.
 

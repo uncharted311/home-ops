@@ -18,6 +18,7 @@ import ipaddress
 import json
 import os
 import signal
+import socket
 import sys
 import time
 import urllib.error
@@ -69,13 +70,50 @@ def _parse_csv(raw: str) -> list[str]:
     return [item.strip() for item in raw.split(",") if item.strip()]
 
 
-def _parse_allowlist(raw: str) -> list[ipaddress.IPv4Network | ipaddress.IPv6Network]:
+def _parse_allowlist(
+    raw: str,
+) -> tuple[list[ipaddress.IPv4Network | ipaddress.IPv6Network], list[str]]:
     nets: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
+    hosts: list[str] = []
     for item in _parse_csv(raw):
         try:
             nets.append(ipaddress.ip_network(item, strict=False))
         except ValueError:
-            _log(f"Ignoring invalid ALLOWLIST entry: {item!r}", "WARNING")
+            hosts.append(item)
+    return nets, hosts
+
+
+def _resolve_allowlist(
+    static_nets: list[ipaddress.IPv4Network | ipaddress.IPv6Network],
+    hosts: list[str],
+    cache: dict[str, list[ipaddress.IPv4Network | ipaddress.IPv6Network]],
+) -> list[ipaddress.IPv4Network | ipaddress.IPv6Network]:
+    nets = list(static_nets)
+    for host in hosts:
+        resolved: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
+        try:
+            infos = socket.getaddrinfo(host, None, proto=socket.IPPROTO_TCP)
+            seen_ips: set[str] = set()
+            for info in infos:
+                addr = info[4][0]
+                if addr not in seen_ips:
+                    seen_ips.add(addr)
+                    resolved.append(ipaddress.ip_network(addr, strict=False))
+        except (OSError, ValueError) as exc:
+            cached = cache.get(host, [])
+            _log(
+                f"Failed to resolve ALLOWLIST host {host!r} ({exc}); keeping {len(cached)} cached IP(s).",
+                "WARNING",
+            )
+            nets.extend(cached)
+            continue
+        if resolved:
+            cache[host] = resolved
+            nets.extend(resolved)
+        else:
+            cached = cache.get(host, [])
+            if cached:
+                nets.extend(cached)
     return nets
 
 
@@ -332,7 +370,14 @@ def cf_replace_list_items(
     raise RuntimeError(f"Timed out waiting for Cloudflare bulk operation {operation_id}")
 
 
-def sync_once(cfg: dict[str, Any], list_id_cache: list[str | None]) -> None:
+def sync_once(
+    cfg: dict[str, Any],
+    list_id_cache: list[str | None],
+    allowlist_host_cache: dict[str, list[ipaddress.IPv4Network | ipaddress.IPv6Network]],
+) -> None:
+    allowlist = _resolve_allowlist(
+        cfg["allowlist_nets"], cfg["allowlist_hosts"], allowlist_host_cache
+    )
     entries, stats = build_ip_list(
         lapi_url=cfg["lapi_url"],
         lapi_key=cfg["lapi_key"],
@@ -342,7 +387,7 @@ def sync_once(cfg: dict[str, Any], list_id_cache: list[str | None]) -> None:
         capacity=cfg["capacity"],
         fill_percent=cfg["fill_percent"],
         ipv6_prefix=cfg["ipv6_prefix"],
-        allowlist=cfg["allowlist"],
+        allowlist=allowlist,
         timeout=cfg["timeout"],
     )
 
@@ -399,6 +444,7 @@ def main() -> int:
         _log("Missing required CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID.", "ERROR")
         return 1
 
+    allowlist_nets, allowlist_hosts = _parse_allowlist(os.environ.get("ALLOWLIST", ""))
     cfg: dict[str, Any] = {
         "lapi_url": lapi_url,
         "lapi_key": lapi_key,
@@ -411,7 +457,8 @@ def main() -> int:
         "capacity": _env_int("CF_LIST_CAPACITY", 10000, 100, 1000000),
         "fill_percent": _env_int("CF_LIST_FILL_PERCENT", 90, 0, 100),
         "ipv6_prefix": _env_int("NORMALIZE_IPV6_PREFIX", 64, 16, 64),
-        "allowlist": _parse_allowlist(os.environ.get("ALLOWLIST", "")),
+        "allowlist_nets": allowlist_nets,
+        "allowlist_hosts": allowlist_hosts,
         "interval": _env_int("SYNC_INTERVAL_SECONDS", 300, 60, 86400),
         "timeout": _env_int("HTTP_TIMEOUT_SECONDS", 60, 10, 300),
         "dry_run": dry_run,
@@ -421,13 +468,15 @@ def main() -> int:
     _log(
         f"Starting Cloudflare IP List sync (list={list_name!r}, capacity={cfg['capacity']}, "
         f"fill_percent={cfg['fill_percent']}%, interval={cfg['interval']}s, "
-        f"priority={cfg['priority_origins']}, fill={cfg['fill_origins']}, dry_run={dry_run})."
+        f"priority={cfg['priority_origins']}, fill={cfg['fill_origins']}, "
+        f"allowlist_hosts={allowlist_hosts}, dry_run={dry_run})."
     )
 
     list_id_cache: list[str | None] = [None]
+    allowlist_host_cache: dict[str, list[ipaddress.IPv4Network | ipaddress.IPv6Network]] = {}
     while not _STOP:
         try:
-            sync_once(cfg, list_id_cache)
+            sync_once(cfg, list_id_cache, allowlist_host_cache)
         except Exception as exc:
             # Invalidate list ID cache in case the list was recreated externally.
             list_id_cache[0] = None
