@@ -1,8 +1,10 @@
 name: silo
+# Geparkt bis Silo v1: Alle Services liegen im Profil "disabled" und starten nicht bei regulärem `docker compose up`.
 services:
 
   # Nginx Reverse Proxy - https://github.com/nginx/nginx
   nginx:
+    profiles: ["disabled"]
     image: nginx:1.31.9-alpine
     container_name: nginx
     depends_on:
@@ -59,6 +61,7 @@ services:
 
   # Certbot - https://github.com/cloudflare/certbot-dns-cloudflare
   certbot:
+    profiles: ["disabled"]
     image: certbot/dns-cloudflare:v5.12.1
     container_name: certbot
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
@@ -96,6 +99,7 @@ services:
 
   # Silo Medienserver (Omnibus: Silo + PostgreSQL/pgvector + Redis) - https://github.com/Silo-Server/silo-server
   silo:
+    profiles: ["disabled"]
     # Hinweis: Pre-1.0 Projekt nutzt latest bzw. build-N Tags (nach Prüfung in GHCR optional pinnen).
     image: ghcr.io/silo-server/silo-server:latest
     container_name: silo
@@ -149,6 +153,7 @@ services:
 
   # Eingeschraenkter Docker-Socket-Proxy fuer CrowdSec (nur Read-Only Container-Logs/Events)
   socket-proxy:
+    profiles: ["disabled"]
     image: ghcr.io/wollomatic/socket-proxy:1.14.0
     container_name: socket-proxy
     user: "0:0"
@@ -185,6 +190,7 @@ services:
 
   # Crowdsec Agent for Silo
   crowdsec:
+    profiles: ["disabled"]
     image: crowdsecurity/crowdsec:v1.8.3
     container_name: crowdsec
     depends_on:
@@ -232,6 +238,7 @@ services:
 
   # Intel/AMD GPU Prometheus Exporter - https://github.com/home-operations/drm-exporter
   drm-exporter:
+    profiles: ["disabled"]
     image: ghcr.io/home-operations/drm-exporter:0.3.7
     container_name: drm-exporter
     restart: unless-stopped
