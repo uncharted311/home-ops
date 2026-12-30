@@ -248,7 +248,7 @@ services:
 
   # Crowdsec Blocklist Import - https://github.com/wolffcatskyy/crowdsec-blocklist-import
   crowdsec-blocklist-import:
-    image: ghcr.io/wolffcatskyy/crowdsec-blocklist-import:3.9.0
+    image: ghcr.io/wolffcatskyy/crowdsec-blocklist-import:3.10.0
     container_name: crowdsec-blocklist-import
     depends_on:
       crowdsec:
