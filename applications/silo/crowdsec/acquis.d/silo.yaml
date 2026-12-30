@@ -1,0 +1,6 @@
+source: docker
+container_name:
+  - silo
+labels:
+  type: silo
+---

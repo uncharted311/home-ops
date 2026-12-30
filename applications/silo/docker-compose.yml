@@ -1,0 +1,269 @@
+name: silo
+services:
+
+  # Nginx Reverse Proxy - https://github.com/nginx/nginx
+  nginx:
+    image: nginx:1.31.9-alpine
+    container_name: nginx
+    depends_on:
+      certbot:
+        condition: service_healthy
+      silo:
+        condition: service_healthy
+    environment:
+      - TZ=Europe/Berlin
+      - NGINX_ENVSUBST_FILTERED_VAR_NAMES=SECRET_DOMAIN SECRET_CERT_NAME
+      - SECRET_DOMAIN=${SECRET_DOMAIN:-}
+      - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
+    volumes:
+      - /opt/docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - /opt/docker/nginx/templates:/etc/nginx/templates:ro
+      - /opt/docker/nginx/includes:/etc/nginx/includes:ro
+      - /opt/docker/certbot/certs:/etc/letsencrypt:ro
+    ports:
+      - "80:80"
+      - "443:443"
+    networks:
+      - localhost
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+      - /var/run
+      - /etc/nginx/conf.d
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - CHOWN
+      - SETUID
+      - SETGID
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/healthz || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    logging: &default-logging # default logging
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+  # Certbot - https://github.com/cloudflare/certbot-dns-cloudflare
+  certbot:
+    image: certbot/dns-cloudflare:v5.12.1
+    container_name: certbot
+    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+    environment:
+      - TZ=Europe/Berlin
+      - SECRET_DOMAIN=${SECRET_DOMAIN:-}
+      - SECRET_CERT_NAME=${SECRET_CERT_NAME:-}
+      - SECRET_ADMIN_EMAIL=${SECRET_ADMIN_EMAIL:-}
+      - SECRET_CLOUDFLARE_API_TOKEN=${SECRET_CLOUDFLARE_API_TOKEN:-}
+    volumes:
+      - /opt/docker/certbot/certs:/etc/letsencrypt
+      - /opt/docker/certbot/certbot-entrypoint.sh:/entrypoint.sh:ro
+    networks:
+      - localhost
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/log/letsencrypt
+      - /var/lib/letsencrypt
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD-SHELL", "openssl x509 -checkend 604800 -noout -in /etc/letsencrypt/live/${SECRET_CERT_NAME:-${SECRET_DOMAIN:-}}/fullchain.pem || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+  # Silo Medienserver (Omnibus: Silo + PostgreSQL/pgvector + Redis) - https://github.com/Silo-Server/silo-server
+  silo:
+    # Hinweis: Pre-1.0 Projekt nutzt latest bzw. build-N Tags (nach Prüfung in GHCR optional pinnen).
+    image: ghcr.io/silo-server/silo-server:latest
+    container_name: silo
+    stop_grace_period: 2m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+      # Optional fuer BBR Congestion Control / groessere TCP-Send-Buffer (nur fuer Remote-Links sinnvoll):
+      # - NET_ADMIN
+    environment:
+      - TZ=Europe/Berlin
+      - PUID=3006
+      - PGID=3006
+      - PORT=8080
+      - JF_PORT=8096
+      - ABS_PORT=13378
+      - SILO_NET_DIRECT_UDP_PORT=8094
+      - SILO_PUBLIC_URL=https://silo.srv.${SECRET_DOMAIN:-}
+      - SECRET_KEY=${SECRET_KEY:?SECRET_KEY must be set in secrets.sops.env}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in secrets.sops.env}
+    group_add:
+      - "27" # Alpine video group für /dev/dri/card* (render-GID ggf. nach Bootstrap prüfen)
+    volumes:
+      - /opt/docker/silo/config:/config    # App-Daten, PostgreSQL (pgvector) & Redis
+      - /mnt/data/content:/mnt/media:ro    # Media Content (NFS, read-only)
+    expose:
+      - 8080  # Silo Web-UI & API (via Nginx HTTPS)
+      - 8096  # Jellyfin-Kompatibilitaets-API (intern; optional via separatem TLS-VHost)
+      - 13378 # Audiobookshelf-Kompatibilitaets-API (intern; optional via separatem TLS-VHost)
+    # Optional fuer direktes UDP-Streaming (nur bei Bedarf aktivieren):
+    # ports:
+    #   - "8094:8094/udp"
+    devices:
+      - /dev/dri:/dev/dri # Intel QSV/VAAPI render nodes (UHD 770 SR-IOV vGPU)
+    restart: unless-stopped
+    networks:
+      - localhost
+    # Nutzt bewusst den eingebauten Image-Healthcheck (laengere Start-Grace-Period fuer DB-Migrationen/Backups).
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 6144M
+
+  # Eingeschraenkter Docker-Socket-Proxy fuer CrowdSec (nur Read-Only Container-Logs/Events)
+  socket-proxy:
+    image: ghcr.io/wollomatic/socket-proxy:1.14.0
+    container_name: socket-proxy
+    user: "0:0"
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      - TZ=Europe/Berlin
+      - SP_LISTENIP=0.0.0.0
+      - SP_ALLOWHEALTHCHECK=true
+      - SP_ALLOWFROM=127.0.0.1/32,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      - SP_ALLOW_GET=(/v1\..{1,2})?/(version|info|_ping|events.*|containers/.*)
+      - SP_ALLOW_HEAD=(/v1\..{1,2})?/_ping
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    expose:
+      - 2375
+    networks:
+      - socket-proxy-net
+    healthcheck:
+      test: ["CMD", "./healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 32M
+
+  # Crowdsec Agent for Silo
+  crowdsec:
+    image: crowdsecurity/crowdsec:v1.8.3
+    container_name: crowdsec
+    depends_on:
+      socket-proxy:
+        condition: service_healthy
+    networks:
+      - localhost
+      - socket-proxy-net
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    environment:
+      TZ: Europe/Berlin
+      DOCKER_HOST: tcp://socket-proxy:2375
+      ENROLL_TAGS: docker
+      GID: "1000"
+      DISABLE_LOCAL_API: true
+      LOCAL_API_URL: ${CROWDSEC_LAPI_URL:-}
+      AGENT_USERNAME: ${CROWDSEC_LAPI_USERNAME:-}
+      AGENT_PASSWORD: ${CROWDSEC_LAPI_KEY:-}
+      COLLECTIONS: crowdsecurity/linux crowdsecurity/nginx crowdsecurity/base-http-scenarios
+      PARSERS: crowdsecurity/whitelists
+    volumes:
+      - /opt/docker/crowdsec/acquis.d:/etc/crowdsec/acquis.d:ro
+      - /opt/docker/crowdsec/data:/var/lib/crowdsec/data
+    healthcheck:
+      test: ["CMD-SHELL", "pidof crowdsec >/dev/null && ( ! grep -rqE '^[[:space:]]*source:[[:space:]]*appsec' /etc/crowdsec/acquis* 2>/dev/null || grep -qiE ':1CFE [0-9a-f]+:0000 0A ' /proc/net/tcp /proc/net/tcp6 )"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  # Intel/AMD GPU Prometheus Exporter - https://github.com/home-operations/drm-exporter
+  drm-exporter:
+    image: ghcr.io/home-operations/drm-exporter:0.3.7
+    container_name: drm-exporter
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - PERFMON
+      - SYS_RAWIO
+      - DAC_OVERRIDE
+    group_add:
+      - "27" # Alpine video group für /dev/dri/card*
+    devices:
+      - /dev/dri:/dev/dri
+    volumes:
+      - /sys:/sys:ro
+    expose:
+      - 8081
+    networks:
+      - localhost
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+
+networks:
+  localhost:
+    name: localhost
+    external: false
+  socket-proxy-net:
+    driver: bridge
+    internal: true

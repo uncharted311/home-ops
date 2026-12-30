@@ -25,7 +25,7 @@ groups:
 
       - alert: MonitoringTargetDown
         expr: >
-          up{job=~"victoriametrics|victorialogs|vmagent|alertmanager|blackbox_exporter|smartctl|drm_exporter_emby"} == 0
+          up{job=~"victoriametrics|victorialogs|vmagent|alertmanager|blackbox_exporter|smartctl|drm_exporter_emby|drm_exporter_silo"} == 0
           or probe_success == 0
         for: 3m
         labels:

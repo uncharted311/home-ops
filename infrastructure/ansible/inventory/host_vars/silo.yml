@@ -1,0 +1,23 @@
+---
+# Zentrale Log-Sammlung via Vector (TLS Push zu VictoriaLogs)
+log_shipper_enabled: true
+
+# GPU-Passthrough (Intel UHD 770 SR-IOV vGPU von pve-hpe -> linux-lts, xe & Limine)
+bootstrap_alpine_gpu_enabled: true
+bootstrap_alpine_gpu_cmdline: "i915.force_probe=!4690 xe.force_probe=4690"
+bootstrap_alpine_gpu_modprobe_options:
+  - "options i915 force_probe=!4690"
+  - "options xe force_probe=4690"
+
+# NFS-Konfiguration für silo
+bootstrap_nfs_enabled: true
+bootstrap_nfs_mounts:
+  - src: "172.16.10.5:/mnt/hddstore/media"
+    path: "/mnt/data"
+    fstype: "nfs"
+
+# Persistente App-Verzeichnisse mit PUID/PGID 3006
+komodo_periphery_stack_directories:
+  - path: "/opt/docker/silo/config"
+    owner: "3006"
+    group: "3006"
