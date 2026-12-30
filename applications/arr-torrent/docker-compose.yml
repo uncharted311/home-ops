@@ -93,16 +93,64 @@ services:
         limits:
           memory: 128M
 
-  # qBittorrent - Torrent Downloader mit WireGuard VPN
-  qbittorrent:
-    image: ghcr.io/hotio/qbittorrent:release-v5.3.0
-    container_name: qbittorrent
-#    security_opt:
-#      - no-new-privileges:true
-#    cap_drop:
-#      - ALL
+  # VPN Container for qBittorrent with WireGuard and ProtonVPN
+  qbittorrent-vpn:
+    image: qmcgaw/gluetun:v3.41.4
+    container_name: qbittorrent-vpn
     cap_add:
       - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    environment:
+      - TZ=Europe/Berlin
+      - VPN_SERVICE_PROVIDER=protonvpn
+      - VPN_TYPE=wireguard
+      - WIREGUARD_PRIVATE_KEY=${QBIT_PROTON_PRIVATE_KEY:-}
+      - WIREGUARD_PERSISTENT_KEEPALIVE_INTERVAL=25s
+      - SERVER_COUNTRIES=Netherlands
+      - UPDATER_PROTONVPN_EMAIL=${PROTON_VPN_EMAIL:-}
+      - UPDATER_PROTONVPN_PASSWORD=${PROTON_VPN_PASSWORD:-}
+      - UPDATER_PERIOD=24h
+      - PORT_FORWARD_ONLY=on
+      - VPN_PORT_FORWARDING=on
+      - VPN_PORT_FORWARDING_PROVIDER=protonvpn
+      - HTTP_CONTROL_SERVER_ADDRESS=:8000
+      - HEALTH_SERVER_ADDRESS=0.0.0.0:9999
+      - HTTP_CONTROL_SERVER_AUTH_DEFAULT_ROLE={"auth":"apikey","apikey":"${GLUETUN_API_KEY:-}"}
+      - FIREWALL_OUTBOUND_SUBNETS=172.16.0.0/16,172.17.0.0/16
+    volumes:
+      - /opt/docker/qbittorrent-vpn:/gluetun
+    expose:
+      - 8000 # Gluetun Control Server (API-Key geschützt)
+      - 8080 # qBittorrent WebUI
+    networks:
+      - arr_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9999/health && ping -c 1 1.1.1.1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  # qBittorrent - Torrent Downloader (läuft im Network-Stack von qbittorrent-vpn)
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:5.3.0-libtorrentv1
+    container_name: qbittorrent
+    depends_on:
+      qbittorrent-vpn:
+        condition: service_healthy
+    network_mode: "service:qbittorrent-vpn"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
       - CHOWN
       - DAC_OVERRIDE
       - FOWNER
@@ -113,29 +161,13 @@ services:
       - PUID=3006
       - PGID=3006
       - UMASK=002
-      - WEBUI_PORTS=8080/tcp
-      - LIBTORRENT=v1
-      - VPN_ENABLED=true
-      - VPN_CONF=wg0
-      - VPN_PROVIDER=proton
-      - VPN_LAN_NETWORK=172.16.0.0/16,172.17.0.0/16
-      - VPN_LAN_LEAK_ENABLE=false
-      - VPN_EXPOSE_PORTS_ON_LAN=8080/tcp
-      - VPN_AUTO_PORT_FORWARD=true
-      - VPN_HEALTHCHECK_ENABLED=false
-      - VPN_NAMESERVERS=1.1.1.1
-      - PRIVOXY_ENABLED=false
-      - UNBOUND_ENABLED=false
-    expose:
-      - 8080 # qBittorrent WebUI
-    networks:
-      - arr_network
+      - WEBUI_PORT=8080
     volumes:
       - /opt/docker/qbit:/config
       - /mnt/data:/data
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "bash", "-c", "curl -f http://localhost:8080/api/v2/app/version && ping -c1 1.1.1.1"]
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/api/v2/app/version || exit 1"]
       interval: 1m
       timeout: 10s
       retries: 3
@@ -145,6 +177,49 @@ services:
       resources:
         limits:
           memory: 1280M
+
+  # Synchronisiert ProtonVPN Port-Forwarding zwischen Gluetun und qBittorrent (API-only, ohne Docker-Socket)
+  gluetun-qbt-watchdog:
+    image: ghcr.io/brunoorsolon/gluetun-qbt-watchdog:2.1.1
+    container_name: gluetun-qbt-watchdog
+    depends_on:
+      - qbittorrent-vpn
+      - qbittorrent
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      - TZ=Europe/Berlin
+      - DOCKER_ENABLED=false
+      - GLUETUN_API=http://qbittorrent-vpn:8000
+      - GLUETUN_API_KEY=${GLUETUN_API_KEY:-}
+      - QBT_API=http://qbittorrent-vpn:8080
+      - QBT_API_KEY=${QBIT_API_KEY:-}
+      - QBT_AUTH_MODE=${QBT_AUTH_MODE:-auto}
+      - QBT_USER=${QBIT_USER:-}
+      - QBT_PASS=${QBIT_PASSWORD:-}
+      - CHECK_INTERVAL=${CHECK_INTERVAL:-60}
+      - PORT_MISS_THRESHOLD=${PORT_MISS_THRESHOLD:-3}
+      - MISSING_PORT_GRACE=${MISSING_PORT_GRACE:-300}
+      - GLUETUN_RECOVERY_GRACE=${GLUETUN_RECOVERY_GRACE:-300}
+      - RESTART_COOLDOWN=${RESTART_COOLDOWN:-900}
+      - MAX_VPN_RESTARTS=${MAX_VPN_RESTARTS:-2}
+      - RESTART_GLUETUN_CONTAINER=false
+      - STATE_DIR=/state
+      - HEALTH_BIND=0.0.0.0
+      - HEALTH_PORT=${HEALTH_PORT:-8081}
+      - HEARTBEAT_CYCLE_FREQUENCY=${HEARTBEAT_CYCLE_FREQUENCY:-10}
+    volumes:
+      - watchdog-state:/state
+    networks:
+      - arr_network
+    restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 128M
 
   # Qbit Torrent WebUI - Automation
   qui:
@@ -305,3 +380,6 @@ networks:
   arr_network:
     name: arr_network
     external: false
+
+volumes:
+  watchdog-state:

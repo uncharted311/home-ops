@@ -46,10 +46,10 @@ const torrentClients = qbitUrl
 	? [qbitUrl]
 	: qbitUser && qbitPassword
 		? [
-				`qbittorrent:http://${encodeURIComponent(qbitUser)}:${encodeURIComponent(qbitPassword)}@qbittorrent:8080`,
+				`qbittorrent:http://${encodeURIComponent(qbitUser)}:${encodeURIComponent(qbitPassword)}@qbittorrent-vpn:8080`,
 			]
 		: qbitApiKey
-			? [`qbittorrent:http://qbittorrent:8080/?apikey=${encodeURIComponent(qbitApiKey)}`]
+			? [`qbittorrent:http://qbittorrent-vpn:8080/?apikey=${encodeURIComponent(qbitApiKey)}`]
 			: [];
 
 const sonarr =

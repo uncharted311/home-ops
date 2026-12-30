@@ -8,6 +8,9 @@ bootstrap_nfs_mounts:
 
 # Persistente App-Verzeichnisse mit PUID/PGID 3006
 komodo_periphery_stack_directories:
+  - path: "/opt/docker/qbittorrent-vpn"
+    owner: "0"
+    group: "0"
   - path: "/opt/docker/qbit"
     owner: "3006"
     group: "3006"
