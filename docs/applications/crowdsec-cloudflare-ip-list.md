@@ -1,0 +1,42 @@
+# CrowdSec → Cloudflare Custom IP List Sync
+
+Ersetzt `crowdsec-cloudflare-worker` auf `oc-arm2` (`130.162.231.88`), da der Worker-Bouncer (`v0.0.18`) im Cloudflare Free Tier pro eingehendem HTTP-Request ~4 KV-Reads auslöst (Limit: `100.000 Reads/Tag`), während `crowdsecurity/cs-cloudflare-bouncer` seit **02.09.2026** archiviert ist.
+
+## Architektur & 90/10-Budget
+- **Dienst:** `crowdsec-cf-ip-list-sync` (`python:3.15-alpine`, keine externen Pakete, `read_only: true`, `cap_drop: [ALL]`, Non-Root `65532:65532`) in [`applications/crowdsec/docker-compose.yml`](../../applications/crowdsec/docker-compose.yml).
+- **Skript:** [`applications/crowdsec/scripts/sync-cloudflare-ip-list.py`](../../applications/crowdsec/scripts/sync-cloudflare-ip-list.py).
+- **API:** Nutzt CrowdSec-LAPI (`http://crowdsec:8080/v1/decisions`) und die Cloudflare Rules Lists API (`PUT /accounts/{id}/rules/lists/{list_id}/items`).
+- **Cloudflare Free-Tier-Limit:** `1` Custom IP List mit max. `10.000` Einträgen Account-weit, **0 KV-Reads pro Request**.
+- **Priorisierung (90/10-Regel):**
+  1. `PRIORITY_ORIGINS` (`cscli,crowdsec`) werden immer zuerst übernommen und dürfen bis **100 %** (`10.000`) belegen.
+  2. `FILL_ORIGINS` (`CAPI,lists,blocklist-import`) füllen nur bis `CF_LIST_FILL_PERCENT` (**90 % = `9.000`**), sodass **10 % (`1.000` Slots)** für manuelle (`cscli`) und automatisierte (`crowdsec`) Sperren frei bleiben.
+- **Normalisierung & Security:**
+  - Private/Loopback/Link-Local/Multicast/Reserved-Netze sowie `ALLOWLIST` werden verworfen.
+  - IPv4 `/32` → Einzel-IP; IPv4-CIDR `< /8` werden übersprungen.
+  - IPv6-Hostadressen / Präfixe `> /64` → `/64` (Cloudflare IP Lists akzeptieren nur `/4`–`/64`); Präfixe `< /16` werden übersprungen.
+  - **Fail-Closed:** Bei LAPI- oder API-Fehlern wird die bestehende Cloudflare-Liste **nicht** überschrieben oder geleert.
+  - SHA-256-Change-Detection unter `/tmp/.cf-sync-sha256` vermeidet unnötige Cloudflare-`PUT`-Calls.
+
+## Benötigte Secrets (`applications/crowdsec/secrets.sops.env`)
+| Variable | Beschreibung |
+| --- | --- |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare Account-ID |
+| `CLOUDFLARE_WAF_API_TOKEN` | Scoped API-Token **nur** mit Berechtigung `Account → Account Filter Lists → Edit` (Least Privilege) |
+| `CROWDSEC_CLOUDFLARE_WORKER_API_KEY` | Bestehender CrowdSec-LAPI-Bouncer-Key (wiederverwendet, keine Neuregistrierung nötig) |
+
+## Einmalige Einrichtung in Cloudflare
+1. **API-Token erstellen:** *My Profile → API Tokens → Create Token → Custom Token*:
+   - Permission: `Account` → `Account Filter Lists` → `Edit`
+   - Account Resources: nur den eigenen Account einschließen.
+2. **Secrets eintragen:** `CLOUDFLARE_ACCOUNT_ID` und `CLOUDFLARE_WAF_API_TOKEN` via `sops applications/crowdsec/secrets.sops.env` ergänzen.
+3. **Stack deployen** (legt die Liste `crowdsec_blocklist` automatisch an und befüllt sie).
+4. **WAF Custom Rule in *jeder* Zone anlegen** (`*.${SECRET_DOMAIN}` usw.):
+   - *Security → WAF → Custom rules → Create rule*
+   - Expression: `(ip.src in $crowdsec_blocklist)`
+   - Action: `Managed Challenge` (empfohlen) oder `Block`
+5. **Nach erfolgreicher Prüfung:** Alte Worker-Routen (`crowdsec-cloudflare-worker-bouncer`) unter *Workers & Pages → Settings → Domains & Routes* entfernen, damit keine KV-Reads mehr anfallen.
+
+## Betrieb & Prüfung
+- **Logs prüfen:** `docker logs -f crowdsec-cf-ip-list-sync`
+- **Trockenlauf (ohne Cloudflare-Write):** `DRY_RUN=true RUN_ONCE=true` setzen.
+- **Healthcheck:** Prüft `/tmp/.cf-sync-ok` (`-mmin -20`, Aktualisierung nach jedem erfolgreichen Sync/No-Op alle `300s`).

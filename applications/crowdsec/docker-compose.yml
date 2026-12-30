@@ -296,33 +296,48 @@ services:
         limits:
           memory: 512M
 
-  # Crowdsec Cloudflare Worker Bouncer - https://github.com/crowdsecurity/cs-cloudflare-worker-bouncer
-  crowdsec-cloudflare-worker:
-    image: ghcr.io/crowdsecurity/cloudflare-worker-bouncer:v0.0.18
-    container_name: crowdsec-cloudflare-worker
-    restart: unless-stopped
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
+  # Cloudflare WAF Custom IP List Sync (Free Tier: 10.000 Eintraege, 90% Fill / 10% Priority Reserve)
+  crowdsec-cf-ip-list-sync:
+    image: python:3.15-alpine
+    container_name: crowdsec-cf-ip-list-sync
+    user: "65532:65532"
     depends_on:
       crowdsec:
         condition: service_healthy
     environment:
       - TZ=Europe/Berlin
       - CROWDSEC_LAPI_URL=http://crowdsec:8080
-      - API_KEY=${CROWDSEC_CLOUDFLARE_WORKER_API_KEY:-}
+      - CROWDSEC_LAPI_KEY=${CROWDSEC_CLOUDFLARE_WORKER_API_KEY:-}
+      - CLOUDFLARE_ACCOUNT_ID=${CLOUDFLARE_ACCOUNT_ID:-}
+      - CLOUDFLARE_API_TOKEN=${CLOUDFLARE_WAF_API_TOKEN:-}
+      - CLOUDFLARE_LIST_NAME=crowdsec_blocklist
+      - CF_LIST_CAPACITY=10000
+      - CF_LIST_FILL_PERCENT=90
+      - PRIORITY_ORIGINS=cscli,crowdsec
+      - FILL_ORIGINS=CAPI,lists,blocklist-import
+      - CROWDSEC_DECISION_TYPE=ban
+      - ALLOWLIST=1.1.1.1,9.9.9.9
+      - SYNC_INTERVAL_SECONDS=300
     volumes:
-      - /opt/docker/cloudflare-worker/config:/etc/crowdsec/bouncers/
+      - ./scripts/sync-cloudflare-ip-list.py:/app/sync-cloudflare-ip-list.py:ro
+    command: ["python3", "-B", "/app/sync-cloudflare-ip-list.py"]
     networks:
       crowdsec-net:
         ipv4_address: 172.28.0.16
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
-      test: ["CMD-SHELL", "pgrep -f crowdsec-cloudflare || pgrep -f cloudflare-bouncer || exit 1"]
-      interval: 30s
-      timeout: 10s
+      test: ["CMD-SHELL", "find /tmp -maxdepth 1 -name .cf-sync-ok -mmin -20 | grep -q ."]
+      interval: 60s
+      timeout: 5s
       retries: 3
-      start_period: 20s
+      start_period: 60s
     logging: *default-logging
     deploy:
       resources:

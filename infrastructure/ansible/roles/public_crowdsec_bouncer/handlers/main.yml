@@ -5,3 +5,25 @@
     state: restarted
     daemon_reload: true
   when: not ansible_check_mode
+
+- name: Restart Docker after nftables
+  ansible.builtin.systemd:
+    name: docker
+    state: restarted
+  when: not ansible_check_mode
+
+- name: Refresh Komodo Periphery socket after Docker restart
+  listen: Restart Docker after nftables
+  ansible.builtin.stat:
+    path: /usr/local/sbin/komodo-periphery-socket-check
+  register: public_crowdsec_bouncer_periphery_socket_script
+
+- name: Run Komodo Periphery socket check after Docker restart
+  listen: Restart Docker after nftables
+  ansible.builtin.command:
+    cmd: /usr/local/sbin/komodo-periphery-socket-check
+  register: public_crowdsec_bouncer_periphery_socket_refresh
+  changed_when: "'RESTARTED' in public_crowdsec_bouncer_periphery_socket_refresh.stdout"
+  when:
+    - not ansible_check_mode
+    - public_crowdsec_bouncer_periphery_socket_script.stat.exists | default(false)

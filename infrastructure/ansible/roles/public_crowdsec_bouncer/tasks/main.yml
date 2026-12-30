@@ -134,15 +134,93 @@
       no_log: true
       notify: Restart crowdsec-firewall-bouncer
 
-- name: CrowdSec Firewall Bouncer - nftables und Bouncer-Dienst aktivieren und starten
+- name: CrowdSec Firewall Bouncer - nftables aktivieren und starten
   ansible.builtin.systemd:
-    name: "{{ item }}"
+    name: nftables
     enabled: true
     state: started
     daemon_reload: true
-  loop:
-    - nftables
-    - crowdsec-firewall-bouncer
+  when:
+    - public_crowdsec_bouncer_enabled | bool
+    - not ansible_check_mode
+
+- name: CrowdSec Firewall Bouncer - Bouncer-Dienst aktivieren und starten
+  ansible.builtin.systemd:
+    name: crowdsec-firewall-bouncer
+    enabled: true
+    state: started
+    daemon_reload: true
+  when:
+    - public_crowdsec_bouncer_enabled | bool
+    - not ansible_check_mode
+
+- name: CrowdSec Firewall Bouncer - Drop-in-Verzeichnis für Docker-Startreihenfolge sicherstellen
+  ansible.builtin.file:
+    path: /etc/systemd/system/docker.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when:
+    - public_crowdsec_bouncer_enabled | bool
+    - "'docker_hosts' in group_names"
+
+- name: CrowdSec Firewall Bouncer - Docker-Start nach nftables erzwingen
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/docker.service.d/15-nftables.conf
+    content: |
+      [Unit]
+      After=nftables.service
+      Wants=nftables.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: public_crowdsec_bouncer_docker_dropin
+  when:
+    - public_crowdsec_bouncer_enabled | bool
+    - "'docker_hosts' in group_names"
+
+- name: CrowdSec Firewall Bouncer - Systemd Daemon nach Docker-Drop-in neu laden
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when:
+    - public_crowdsec_bouncer_enabled | bool
+    - "'docker_hosts' in group_names"
+    - public_crowdsec_bouncer_docker_dropin.changed | default(false)
+    - not ansible_check_mode
+
+- name: CrowdSec Firewall Bouncer - Aktive Systemd-Dienste für Docker-Check einlesen
+  ansible.builtin.service_facts:
+  when:
+    - public_crowdsec_bouncer_enabled | bool
+    - "'docker_hosts' in group_names"
+
+- name: CrowdSec Firewall Bouncer - Prüfen ob Docker NAT-Chain in iptables vorhanden ist
+  ansible.builtin.command:
+    cmd: iptables -t nat -L DOCKER -n
+  register: public_crowdsec_bouncer_docker_nat
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when:
+    - public_crowdsec_bouncer_enabled | bool
+    - "'docker_hosts' in group_names"
+    - ((ansible_facts.services | default({}))['docker.service'] | default({})).state | default('') == 'running'
+
+- name: CrowdSec Firewall Bouncer - Docker-Neustart bei fehlender NAT-Chain anfordern
+  ansible.builtin.debug:
+    msg: "Docker NAT-Chain fehlt nach nftables-Start/Reload – Docker-Neustart wird eingeplant."
+  changed_when: true
+  notify: Restart Docker after nftables
+  when:
+    - public_crowdsec_bouncer_enabled | bool
+    - "'docker_hosts' in group_names"
+    - not ansible_check_mode
+    - ((ansible_facts.services | default({}))['docker.service'] | default({})).state | default('') == 'running'
+    - (public_crowdsec_bouncer_docker_nat.rc | default(0)) != 0
+
+- name: CrowdSec Firewall Bouncer - Ausstehende Handler sofort ausführen
+  ansible.builtin.meta: flush_handlers
   when:
     - public_crowdsec_bouncer_enabled | bool
     - not ansible_check_mode
