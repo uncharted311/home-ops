@@ -9,9 +9,10 @@ Ersetzt `crowdsec-cloudflare-worker` auf `oc-arm2` (`130.162.231.88`), da der Wo
 - **Cloudflare Free-Tier-Limit:** `1` Custom IP List mit max. `10.000` Einträgen Account-weit, **0 KV-Reads pro Request**.
 - **Priorisierung (90/10-Regel):**
   1. `PRIORITY_ORIGINS` (`cscli,crowdsec`) werden immer zuerst übernommen und dürfen bis **100 %** (`10.000`) belegen.
-  2. `FILL_ORIGINS` (`CAPI,lists,blocklist-import`) füllen nur bis `CF_LIST_FILL_PERCENT` (**90 % = `9.000`**), sodass **10 % (`1.000` Slots)** für manuelle (`cscli`) und automatisierte (`crowdsec`) Sperren frei bleiben.
+  2. `FILL_ORIGINS` (`CAPI,lists`) füllen nur bis `CF_LIST_FILL_PERCENT` (**90 % = `9.000`**), sodass **10 % (`1.000` Slots)** für manuelle (`cscli`) und automatisierte (`crowdsec`) Sperren frei bleiben. (`blocklist-import` wird bewusst ausgespart, um das 157k-JSON nicht in den `256M`-Container zu laden; `CAPI` + `lists` liefern bereits ~20k Einträge.)
 - **Normalisierung & Security:**
-  - Private/Loopback/Link-Local/Multicast/Reserved-Netze sowie `ALLOWLIST` werden verworfen.
+  - Private/Loopback/Link-Local/Multicast/Reserved-Netze sowie `ALLOWLIST` (inkl. eigener `PUBLIC_IPv4_*`/`PUBLIC_IPv6_*` und `DNS_ADMIN_*` per `overlaps()`-Prüfung gegen IPv6-`/64`-Kollisionen) werden verworfen.
+  - `FILL_ORIGINS` werden deterministisch nach `id` absteigend sortiert, um unnötige Cloudflare-`PUT`s zu vermeiden.
   - IPv4 `/32` → Einzel-IP; IPv4-CIDR `< /8` werden übersprungen.
   - IPv6-Hostadressen / Präfixe `> /64` → `/64` (Cloudflare IP Lists akzeptieren nur `/4`–`/64`); Präfixe `< /16` werden übersprungen.
   - **Fail-Closed:** Bei LAPI- oder API-Fehlern wird die bestehende Cloudflare-Liste **nicht** überschrieben oder geleert.

@@ -84,7 +84,7 @@ def _is_allowlisted(
     allowlist: list[ipaddress.IPv4Network | ipaddress.IPv6Network],
 ) -> bool:
     for allowed in allowlist:
-        if net.version == allowed.version and net.subnet_of(allowed):
+        if net.version == allowed.version and net.overlaps(allowed):
             return True
     return False
 
@@ -239,6 +239,7 @@ def build_ip_list(
         if len(entries) >= fill_cap:
             break
         decisions = fetch_lapi_decisions(lapi_url, lapi_key, origin, decision_type, timeout)
+        decisions.sort(key=_decision_sort_key, reverse=True)
         added = 0
         for d in decisions:
             if len(entries) >= fill_cap:
@@ -256,6 +257,14 @@ def build_ip_list(
     return entries, stats
 
 
+def _decision_sort_key(decision: dict[str, Any]) -> tuple[int, str]:
+    raw_id = decision.get("id")
+    try:
+        dec_id = int(raw_id) if raw_id is not None else 0
+    except (TypeError, ValueError):
+        dec_id = 0
+    raw_val = decision.get("value")
+    return (dec_id, raw_val if isinstance(raw_val, str) else "")
 def _cf_headers(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
