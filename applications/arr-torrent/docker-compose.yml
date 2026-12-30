@@ -107,7 +107,7 @@ services:
       - VPN_TYPE=wireguard
       - WIREGUARD_PRIVATE_KEY=${QBIT_PROTON_PRIVATE_KEY:-}
       - WIREGUARD_PERSISTENT_KEEPALIVE_INTERVAL=25s
-      - SERVER_COUNTRIES=Netherlands
+      - SERVER_COUNTRIES=Germany
       - UPDATER_PROTONVPN_EMAIL=${PROTON_VPN_EMAIL:-}
       - UPDATER_PROTONVPN_PASSWORD=${PROTON_VPN_PASSWORD:-}
       - UPDATER_PERIOD=24h
@@ -145,6 +145,7 @@ services:
     depends_on:
       qbittorrent-vpn:
         condition: service_healthy
+        restart: true
     network_mode: "service:qbittorrent-vpn"
     security_opt:
       - no-new-privileges:true
