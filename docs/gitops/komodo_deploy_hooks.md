@@ -3,8 +3,8 @@
 Generisches `Pre-Deploy`/`Post-Deploy`-Setup und UI-Konvention für `applications/`-Stacks.
 
 ## Stack-Konvention
-- **Core:** `komodo.srv.<domain>` (Version in [all.yml](../../infrastructure/ansible/inventory/group_vars/all.yml)), zentraler GitHub-Listener `https://cicd.<domain>/listener/github/...`.
-- **Standard-Felder je Stack:** Server `<host>.srv.<domain>` laut [hosts.yml](../../infrastructure/ansible/inventory/hosts.yml) · Repo `uncharted311/home-ops` (`Reclone: DISABLED`) · Run Directory `applications/<stack>` · File Paths `docker-compose.yml` · Config Files leer (durch Hooks verwaltet) · Einzel-Webhooks `DISABLED` (inkl. `truenas-sync`; Auslösung zentral über Procedure `GitHub-Deploy` / [komodo_gitops_dispatcher.md](komodo_gitops_dispatcher.md)).
+- **Core:** `komodo.srv.${SECRET_DOMAIN}` (Version in [all.yml](../../infrastructure/ansible/inventory/group_vars/all.yml)), zentraler GitHub-Listener `https://cicd.${SECRET_DOMAIN}/listener/github/...`.
+- **Standard-Felder je Stack:** Server `<host>.srv.${SECRET_DOMAIN}` laut [hosts.yml](../../infrastructure/ansible/inventory/hosts.yml) · Repo `uncharted311/home-ops` (`Reclone: DISABLED`) · Run Directory `applications/<stack>` · File Paths `docker-compose.yml` · Config Files leer (durch Hooks verwaltet) · Einzel-Webhooks `DISABLED` (inkl. `truenas-sync`; Auslösung zentral über Procedure `GitHub-Deploy` / [komodo_gitops_dispatcher.md](komodo_gitops_dispatcher.md)).
 - **Tags & Stages:** `gitopsFirstStage` (Stage 1) → `gitops` (Stage 2).
 - **Sonderfälle:** `victoriametrics` → `applications/victoriaMetrics` (Komodo-Lowercase, via `run_directory` aufgelöst) · `changeme` = Template · `honeypot64` = im Repo, nicht in Komodo angelegt · `sops exec-env secrets.sops.env '[[COMPOSE_COMMAND]]'` Wrapper bei Stacks mit `secrets.sops.env`.
 

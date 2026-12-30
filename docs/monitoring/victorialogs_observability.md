@@ -1,10 +1,10 @@
 # VictoriaLogs Tiered Storage, Filterung & Grafana Read-Only
 
 ## 1. Two-Tier Architektur (`victoriaMetrics` `172.16.10.251`)
-- **Warm (`victorialogs-warm`):** SSD `/opt/docker/victoria/vldata` (UID `3003:3003`), `--retentionPeriod=4d`, `--retention.maxDiskUsagePercent=85`; Ziel aller Ingests (`victorialogs.srv.seifert.dev/insert/` & `vl-ingest.seifert.dev`).
+- **Warm (`victorialogs-warm`):** SSD `/opt/docker/victoria/vldata` (UID `3003:3003`), `--retentionPeriod=4d`, `--retention.maxDiskUsagePercent=85`; Ziel aller Ingests (`victorialogs.srv.${SECRET_DOMAIN}/insert/` & `vl-ingest.${SECRET_DOMAIN}`).
 - **Cold (`victorialogs-cold`):** TrueNAS-NFS `172.16.10.5:/mnt/hddstore/systeme/victorialogs` → `/mnt/logs` (UID `3003:3003`, 2 TiB Quote, via [victoriaMetrics.yml](../../infrastructure/ansible/inventory/host_vars/victoriaMetrics.yml) `bootstrap_nfs_mounts`), `--retentionPeriod=30d`, `--retention.maxDiskSpaceUsageBytes=1800GiB`.
 - **Archiver (`victorialogs-archiver`):** [archive-victorialogs.py](../../applications/victoriaMetrics/scripts/archive-victorialogs.py) läuft stündlich für UTC-Tagespartitionen `<= today_utc - 3 Tage` (>48h), prüft *Fail-Closed* `/proc/mounts` auf NFS (`/victoria-logs-cold`), snapshottet Warm (`/internal/partition/snapshot/create`), kopiert atomar ins NFS, löscht Warm-Snapshot, attach auf Cold, detach auf Warm.
-- **Query (`victorialogs-select`):** `--storageNode=victorialogs-warm:9428,victorialogs-cold:9428 --search.allowPartialResponse`; Nginx (`victorialogs.srv.seifert.dev`) proxyt `location /` und blockt `/internal/` mit `403`.
+- **Query (`victorialogs-select`):** `--storageNode=victorialogs-warm:9428,victorialogs-cold:9428 --search.allowPartialResponse`; Nginx (`victorialogs.srv.${SECRET_DOMAIN}`) proxyt `location /` und blockt `/internal/` mit `403`.
 
 ## 2. Vector-Pipeline & Suppression
 - **Ziele:** `docker_hosts` (`onprem_docker`, `public_docker`), `public_generic` (`mail`), `nas` ([truenas-sync](../../applications/truenas-sync/truenas/docker-compose.yml)). LXC (`onprem_generic` / `virtualization_type == lxc`) & Proxmox-Hosts ausgenommen.
@@ -18,5 +18,5 @@
 ```powershell
 $token = $env:GRAFANA_VIEWER_TOKEN; if (-not $token) { $token = [Environment]::GetEnvironmentVariable("GRAFANA_VIEWER_TOKEN", "User") }
 $body = '{"queries":[{"refId":"A","datasource":{"type":"victoriametrics-logs-datasource","uid":"victorialogs"},"editorMode":"code","queryType":"instant","expr":"* | sort by (_time desc) | limit 20"}],"from":"now-1h","to":"now"}'
-Invoke-RestMethod -Method Post -Uri "https://grafana.srv.seifert.dev/api/ds/query" -Headers @{ Authorization = "Bearer $token" } -ContentType "application/json" -Body $body
+Invoke-RestMethod -Method Post -Uri "https://grafana.srv.${SECRET_DOMAIN}/api/ds/query" -Headers @{ Authorization = "Bearer $token" } -ContentType "application/json" -Body $body
 ```

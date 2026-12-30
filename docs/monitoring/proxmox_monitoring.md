@@ -1,6 +1,6 @@
 # Proxmox VE Monitoring
 
-- **Hosts:** `pve-hpe.srv.seifert.dev` (`172.16.10.11`) · `pve-msa2.srv.seifert.dev` (`172.16.10.12`) · Monitoring `victoriaMetrics` (`172.16.10.251`)
+- **Hosts:** `pve-hpe.srv.${SECRET_DOMAIN}` (`172.16.10.11`) · `pve-msa2.srv.${SECRET_DOMAIN}` (`172.16.10.12`) · Monitoring `victoriaMetrics` (`172.16.10.251`)
 - **Architektur (keine Container auf PVEs):**
   - `prometheus-pve-exporter:3.12.0` zentral auf `victoriaMetrics` ([docker-compose.yml](../../applications/victoriaMetrics/docker-compose.yml)) scrapt PVE API (`https://<IP>:8006`).
   - Nativ auf PVEs (systemd, an Management-IP gebunden): `prometheus-node-exporter` (`9100`) + `smartctl_exporter` `v0.14.0` (`9633`; `v0.15.0` wegen SAS/SCSI PedanticRegistry-Bug ausgelassen).

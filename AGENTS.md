@@ -14,6 +14,7 @@
 
 ## 3. Dokumentation & Abschluss
 - **Dokumentationsstandard:** Neue oder angepasste Doku unter `docs/<gebiet>/` (`ansible/`, `applications/`, `gitops/`, `infrastructure/`, `monitoring/`) ablegen und in [`docs/README.md`](docs/README.md) verlinken – **kurz, strukturiert (Listen/Tabellen) und mit den nötigen technischen Details** (Hosts, IPs, Ports, Befehle, Pfade).
+- **Keine Secrets/Domains in Doku:** Niemals Klartext-Secrets, Keys, Tokens, E-Mails oder reale Domains in `docs/` ablegen – immer Container-Platzhalter nutzen (z. B. `qbit.srv.${SECRET_DOMAIN}` statt realer Domain).
 - Generelle Regeln direkt in `AGENTS.md`, Detailabläufe/-skripte unter `docs/` vor Kontext-Komprimierung festhalten.
 - Commit-Message am Antwortende **nur** bei uncommitteten Änderungen (`git status`/`git diff`) als Einzeiler `<type>(<scope>): <subject>` (ohne Body) ausgeben.
 
