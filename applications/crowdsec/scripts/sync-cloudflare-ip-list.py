@@ -637,15 +637,20 @@ def main() -> int:
     rl_backoff_seconds = 0
     while not _STOP:
         sleep_seconds = cfg["interval"]
+        healthy_sleep = False
         try:
             sync_once(cfg, state)
             rl_backoff_seconds = 0
+            healthy_sleep = True
         except RateLimitError as exc:
             # Invalidate remote cache so the next attempt re-diffs cleanly.
             state["remote_items"] = None
             rl_backoff_seconds = min(21600, max(900, rl_backoff_seconds * 2))
             wait_for = max(rl_backoff_seconds, exc.retry_after or 0)
             sleep_seconds = wait_for
+            # Intentional Cloudflare 429 cooldown with existing list intact is healthy.
+            healthy_sleep = True
+            HEALTH_FILE.write_text(str(int(time.time())), encoding="utf-8")
             _log(
                 f"Cloudflare rate limit hit (fail-closed, backing off {wait_for}s): {exc}",
                 "WARNING",
@@ -661,8 +666,12 @@ def main() -> int:
         if run_once or _STOP:
             break
         sleep_until = time.monotonic() + sleep_seconds
+        last_heartbeat = time.monotonic()
         while not _STOP and time.monotonic() < sleep_until:
             time.sleep(min(1.0, sleep_until - time.monotonic()))
+            if healthy_sleep and (time.monotonic() - last_heartbeat) >= 30:
+                HEALTH_FILE.write_text(str(int(time.time())), encoding="utf-8")
+                last_heartbeat = time.monotonic()
     return 0
 
 

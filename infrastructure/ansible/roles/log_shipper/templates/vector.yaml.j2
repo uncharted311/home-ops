@@ -47,11 +47,12 @@ transforms:
       prio = to_string(.PRIORITY) ?? "6"
       unit = to_string(._SYSTEMD_UNIT) ?? ""
       ident = to_string(.SYSLOG_IDENTIFIER) ?? ""
+      transport = to_string(._TRANSPORT) ?? ""
       msg = to_string(.message) ?? ""
 
       is_important_prio = includes(["0", "1", "2", "3", "4"], prio)
       is_security_source = includes(["sshd", "sshd-session", "sudo", "su", "login", "systemd-logind", "crowdsec", "crowdsec-firewall-bouncer", "nftables", "auditd"], ident) || includes(["ssh.service", "sshd.service", "crowdsec.service", "crowdsec-firewall-bouncer.service", "tailscaled.service"], unit)
-      is_kernel_alert = (ident == "kernel" || to_string(._TRANSPORT) ?? "" == "kernel") && match(msg, r'(?i)(oom|out of memory|killed process|segfault|panic|call trace|nfs:.*not responding|i/o error|read-only file system)')
+      is_kernel_alert = (ident == "kernel" || transport == "kernel") && match(msg, r'(?i)(oom|out of memory|killed process|segfault|panic|call trace|nfs:.*not responding|i/o error|read-only file system)')
       is_noisy_pam = match(msg, r'(?i)^(pam_unix\(cron:|Started session \d+|Removed session \d+|Created slice |Removed slice )')
 
       (is_important_prio || is_security_source || is_kernel_alert) && !is_noisy_pam
