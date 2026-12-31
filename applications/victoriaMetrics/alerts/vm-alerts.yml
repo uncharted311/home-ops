@@ -69,13 +69,23 @@ groups:
 
       - alert: HostHighIoWait
         expr: >
-          (avg by (host, instance) (rate(node_cpu_seconds_total{job="node_exporter",mode="iowait"}[5m])) * 100) > 25
+          (avg by (host, instance) (rate(node_cpu_seconds_total{job="node_exporter",mode="iowait",host!~"arr-torrent|arr-usenet|nas"}[5m])) * 100) > 25
         for: 15m
         labels:
           severity: warning
         annotations:
           summary: "Hoher I/O-Wait auf {{ $labels.host }} ({{ printf \"%.1f\" $value }}%)"
           description: "CPU-I/O-Wait auf {{ $labels.host }} ({{ $labels.instance }}) liegt seit 15 Minuten über 25%."
+
+      - alert: HostHighIoWait
+        expr: >
+          (avg by (host, instance) (rate(node_cpu_seconds_total{job="node_exporter",mode="iowait",host=~"arr-torrent|arr-usenet|nas"}[5m])) * 100) > 65
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Anhaltend hoher I/O-Wait auf {{ $labels.host }} ({{ printf \"%.1f\" $value }}%)"
+          description: "CPU-I/O-Wait auf dem Storage-/Downloader-Host {{ $labels.host }} ({{ $labels.instance }}) liegt seit 30 Minuten über 65%."
 
       - alert: HostHighMemoryUsage
         expr: >
