@@ -9,6 +9,13 @@
       changelogUrl: "https://github.com/uncharted311/charts/releases",
     },
     {
+      description: "Changelog & Release Notes for Vansmak Episeerr",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["vansmak/episeerr"],
+      sourceUrl: "https://github.com/Vansmak/episeerr",
+      changelogUrl: "https://github.com/Vansmak/episeerr/releases",
+    },
+    {
       description: "Changelog & Release Notes for qBittorrent (strips version-/release- prefix from LinuxServer/Hotio/Binhex tags)",
       matchDatasources: ["docker"],
       matchPackageNames: [

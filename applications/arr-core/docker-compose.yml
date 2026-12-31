@@ -395,6 +395,57 @@ services:
         limits:
           memory: 512M
 
+  # Episeerr - https://github.com/vansmak/episeerr
+  episeerr:
+    image: vansmak/episeerr:4.2.2
+    container_name: episeerr
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    depends_on:
+      - "sonarr"
+    environment:
+      - TZ=Europe/Berlin
+      - SONARR_URL=http://sonarr:8989
+      - SONARR_API_KEY=${SONARR_API_KEY:-}
+      - TMDB_API_KEY=${TMDB_API_KEY:-}
+      - JELLYSEERR_URL=http://seerr:5055
+      - JELLYSEERR_API_KEY=${JELLYSEERR_API_KEY:-}
+      - EMBY_URL=https://emby.srv.${SECRET_DOMAIN:-}
+      - EMBY_API_KEY=${EPISEERR_EMBY_API_KEY:-}
+      - EMBY_USER_ID=
+      - CUSTOMAPP_URL=https://sabnzbd.srv.${SECRET_DOMAIN:-}
+      - CUSTOMAPP_NAME=SABNZBD
+      - CUSTOMAPP_ICON=fas fa-cog
+    volumes:
+      - /opt/docker/episeerr/config:/app/config
+      - /opt/docker/episeerr/logs:/app/logs
+      - /opt/docker/episeerr/data:/app/data
+      - /opt/docker/episeerr/temp:/app/temp
+    expose:
+      - 5002
+    networks:
+      - arr_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:5002/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+
   flaresolverr:
     image: ghcr.io/flaresolverr/flaresolverr:v3.5.2
     container_name: flaresolverr
