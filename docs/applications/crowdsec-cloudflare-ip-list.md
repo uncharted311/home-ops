@@ -15,8 +15,10 @@ Ersetzt `crowdsec-cloudflare-worker` auf `oc-arm2` (`130.162.231.88`), da der Wo
   - `FILL_ORIGINS` werden deterministisch nach `id` absteigend sortiert, um unnötige Cloudflare-`PUT`s zu vermeiden.
   - IPv4 `/32` → Einzel-IP; IPv4-CIDR `< /8` werden übersprungen.
   - IPv6-Hostadressen / Präfixe `> /64` → `/64` (Cloudflare IP Lists akzeptieren nur `/4`–`/64`); Präfixe `< /16` werden übersprungen.
-  - **Fail-Closed:** Bei LAPI- oder API-Fehlern wird die bestehende Cloudflare-Liste **nicht** überschrieben oder geleert.
-  - SHA-256-Change-Detection unter `/tmp/.cf-sync-sha256` vermeidet unnötige Cloudflare-`PUT`-Calls.
+  - **Fail-Closed & Rate-Limit-Schutz:** Bei LAPI- oder API-Fehlern wird die bestehende Cloudflare-Liste **nicht** überschrieben oder geleert. Updates laufen **inkrementell per Diff** (`DELETE` entfernter Item-IDs vor `POST` neuer IPs; volles `PUT` nur bei leerer Liste), um Cloudflare-Error `10040` (`HTTP 429`) zu vermeiden.
+  - **Zweistufiges Intervall:** `PRIORITY_ORIGINS` (`cscli,crowdsec`) werden alle `SYNC_INTERVAL_SECONDS=300` (5 min) geprüft; `FILL_ORIGINS` (`CAPI,lists`) nur alle `FILL_REFRESH_SECONDS=21600` (6 h) aktualisiert.
+  - **429-Backoff:** Exponentielles Backoff (`15m → 30m → 1h → 2h → max. 6h`, beachtet `Retry-After`) statt alle 5 min gegen das Rate-Limit zu laufen.
+  - SHA-256-Change-Detection unter `/tmp/.cf-sync-sha256` vermeidet unnötige API-Writes.
 
 ## Benötigte Secrets (`applications/crowdsec/secrets.sops.env`)
 | Variable | Beschreibung |

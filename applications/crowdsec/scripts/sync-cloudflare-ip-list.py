@@ -3,12 +3,14 @@
 
 Enforces a priority-first budget for Cloudflare's Free Tier (10,000 items max):
   1. PRIORITY_ORIGINS (default: cscli,crowdsec) are always included first and
-     may use up to 100% of CF_LIST_CAPACITY.
-  2. FILL_ORIGINS (default: CAPI,lists,blocklist-import) only fill the list up
-     to CF_LIST_FILL_PERCENT (default: 90%, reserving 10% for priority bans).
+     may use up to 100% of CF_LIST_CAPACITY. Checked every SYNC_INTERVAL_SECONDS.
+  2. FILL_ORIGINS (default: CAPI,lists) only fill the list up to
+     CF_LIST_FILL_PERCENT (default: 90%, reserving 10% for priority bans).
+     Refreshed every FILL_REFRESH_SECONDS to avoid needless bulk churn.
 
-Zero external dependencies (Python stdlib only). Fails closed: on LAPI or API
-errors, the existing Cloudflare IP List is never cleared or overwritten.
+Uses incremental diff updates (DELETE removed IDs, then POST added IPs) instead
+of full 9,000-item PUT replacements to avoid Cloudflare error 10040 (HTTP 429).
+Zero external dependencies (Python stdlib only). Fails closed on errors.
 """
 
 from __future__ import annotations
@@ -30,9 +32,17 @@ from typing import Any
 CF_API_BASE = "https://api.cloudflare.com/client/v4"
 HEALTH_FILE = Path("/tmp/.cf-sync-ok")
 STATE_FILE = Path("/tmp/.cf-sync-sha256")
-USER_AGENT = "crowdsec-cf-ip-list-sync/1.0"
+USER_AGENT = "crowdsec-cf-ip-list-sync/2.0"
 
 _STOP = False
+
+
+class RateLimitError(RuntimeError):
+    """Raised when Cloudflare returns HTTP 429."""
+
+    def __init__(self, message: str, retry_after: int | None = None) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
 
 
 def _handle_stop(signum: int, _frame: Any) -> None:
@@ -196,6 +206,14 @@ def _http_json(
             return json.loads(body) if body else None
     except urllib.error.HTTPError as exc:
         err_body = exc.read().decode("utf-8", errors="replace")[:400]
+        if exc.code == 429:
+            retry_after: int | None = None
+            raw_ra = exc.headers.get("Retry-After") if exc.headers else None
+            if raw_ra and raw_ra.strip().isdigit():
+                retry_after = int(raw_ra.strip())
+            raise RateLimitError(
+                f"HTTP 429 for {method} {url}: {err_body}", retry_after=retry_after
+            ) from exc
         raise RuntimeError(f"HTTP {exc.code} for {method} {url}: {err_body}") from exc
     except urllib.error.URLError as exc:
         raise RuntimeError(f"Network error for {method} {url}: {exc.reason}") from exc
@@ -224,63 +242,40 @@ def fetch_lapi_decisions(
     return data
 
 
-def build_ip_list(
+def _decision_sort_key(decision: dict[str, Any]) -> tuple[int, str]:
+    raw_id = decision.get("id")
+    try:
+        dec_id = int(raw_id) if raw_id is not None else 0
+    except (TypeError, ValueError):
+        dec_id = 0
+    raw_val = decision.get("value")
+    return (dec_id, raw_val if isinstance(raw_val, str) else "")
+
+
+def fetch_origin_entries(
     lapi_url: str,
     lapi_key: str,
-    priority_origins: list[str],
-    fill_origins: list[str],
+    origins: list[str],
     decision_type: str,
-    capacity: int,
-    fill_percent: int,
     ipv6_prefix: int,
     allowlist: list[ipaddress.IPv4Network | ipaddress.IPv6Network],
     timeout: int,
+    sort_desc: bool = False,
+    limit: int | None = None,
 ) -> tuple[list[str], dict[str, int]]:
-    fill_cap = max(0, (capacity * fill_percent) // 100)
     seen: set[str] = set()
     entries: list[str] = []
     stats: dict[str, int] = {}
 
-    # 1. Priority origins (always included first, up to 100% of capacity).
-    for origin in priority_origins:
-        decisions = fetch_lapi_decisions(lapi_url, lapi_key, origin, decision_type, timeout)
-        added = 0
-        for d in decisions:
-            if len(entries) >= capacity:
-                break
-            raw_val = d.get("value")
-            if not isinstance(raw_val, str):
-                continue
-            normalized = normalize_entry(raw_val, ipv6_prefix, allowlist)
-            if normalized and normalized not in seen:
-                seen.add(normalized)
-                entries.append(normalized)
-                added += 1
-        stats[origin] = added
-        if len(entries) >= capacity:
-            _log(
-                f"Priority origins reached full capacity ({capacity}); no room for fill origins.",
-                "WARNING",
-            )
-            return entries, stats
-
-    priority_total = len(entries)
-    if priority_total >= fill_cap:
-        _log(
-            f"Priority entries ({priority_total}) >= fill cap ({fill_cap}); skipping fill origins.",
-            "INFO",
-        )
-        return entries, stats
-
-    # 2. Fill origins (strictly capped at fill_cap to preserve 10% headroom).
-    for origin in fill_origins:
-        if len(entries) >= fill_cap:
+    for origin in origins:
+        if limit is not None and len(entries) >= limit:
             break
         decisions = fetch_lapi_decisions(lapi_url, lapi_key, origin, decision_type, timeout)
-        decisions.sort(key=_decision_sort_key, reverse=True)
+        if sort_desc:
+            decisions.sort(key=_decision_sort_key, reverse=True)
         added = 0
         for d in decisions:
-            if len(entries) >= fill_cap:
+            if limit is not None and len(entries) >= limit:
                 break
             raw_val = d.get("value")
             if not isinstance(raw_val, str):
@@ -295,16 +290,58 @@ def build_ip_list(
     return entries, stats
 
 
-def _decision_sort_key(decision: dict[str, Any]) -> tuple[int, str]:
-    raw_id = decision.get("id")
-    try:
-        dec_id = int(raw_id) if raw_id is not None else 0
-    except (TypeError, ValueError):
-        dec_id = 0
-    raw_val = decision.get("value")
-    return (dec_id, raw_val if isinstance(raw_val, str) else "")
+def combine_priority_and_fill(
+    priority_entries: list[str],
+    fill_entries: list[str],
+    capacity: int,
+    fill_percent: int,
+    allowlist: list[ipaddress.IPv4Network | ipaddress.IPv6Network],
+    ipv6_prefix: int,
+) -> tuple[list[str], int, int]:
+    fill_cap = max(0, (capacity * fill_percent) // 100)
+    seen: set[str] = set()
+    result: list[str] = []
+
+    for entry in priority_entries:
+        if len(result) >= capacity:
+            break
+        if entry not in seen:
+            seen.add(entry)
+            result.append(entry)
+    priority_count = len(result)
+
+    fill_count = 0
+    if priority_count < fill_cap:
+        for entry in fill_entries:
+            if len(result) >= fill_cap:
+                break
+            # Re-validate against latest allowlist (in case DynDNS IP changed).
+            normalized = normalize_entry(entry, ipv6_prefix, allowlist)
+            if normalized and normalized not in seen:
+                seen.add(normalized)
+                result.append(normalized)
+                fill_count += 1
+
+    return result, priority_count, fill_count
+
+
 def _cf_headers(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
+
+
+def _cf_poll_operation(account_id: str, token: str, operation_id: str, timeout: int) -> None:
+    poll_url = f"{CF_API_BASE}/accounts/{account_id}/rules/lists/bulk_operations/{operation_id}"
+    deadline = time.monotonic() + 180
+    while time.monotonic() < deadline:
+        op_resp = _http_json("GET", poll_url, _cf_headers(token), timeout=timeout)
+        status = ((op_resp or {}).get("result") or {}).get("status")
+        if status == "completed":
+            return
+        if status == "failed":
+            err = ((op_resp or {}).get("result") or {}).get("error", "unknown error")
+            raise RuntimeError(f"Cloudflare bulk operation {operation_id} failed: {err}")
+        time.sleep(2)
+    raise RuntimeError(f"Timed out waiting for Cloudflare bulk operation {operation_id}")
 
 
 def cf_get_or_create_list(
@@ -339,6 +376,38 @@ def cf_get_or_create_list(
     return list_id
 
 
+def cf_fetch_list_items(
+    account_id: str,
+    token: str,
+    list_id: str,
+    timeout: int,
+) -> dict[str, str]:
+    """Return mapping {ip: item_id} for all items currently in the list."""
+    items: dict[str, str] = {}
+    cursor: str | None = None
+    while True:
+        params: dict[str, str] = {"per_page": "500"}
+        if cursor:
+            params["cursor"] = cursor
+        url = (
+            f"{CF_API_BASE}/accounts/{account_id}/rules/lists/{list_id}/items?"
+            + urllib.parse.urlencode(params)
+        )
+        resp = _http_json("GET", url, _cf_headers(token), timeout=timeout)
+        if not resp or not resp.get("success"):
+            raise RuntimeError(f"Failed to fetch items for Cloudflare list {list_id}: {resp}")
+        for entry in resp.get("result") or []:
+            ip_val = entry.get("ip")
+            item_id = entry.get("id")
+            if isinstance(ip_val, str) and isinstance(item_id, str):
+                items[ip_val] = item_id
+        after = ((resp.get("result_info") or {}).get("cursors") or {}).get("after")
+        if not after or after == cursor:
+            break
+        cursor = str(after)
+    return items
+
+
 def cf_replace_list_items(
     account_id: str,
     token: str,
@@ -351,79 +420,163 @@ def cf_replace_list_items(
     resp = _http_json("PUT", url, _cf_headers(token), payload=payload, timeout=timeout)
     if not resp or not resp.get("success"):
         raise RuntimeError(f"Failed to replace items in Cloudflare list {list_id}: {resp}")
-
     operation_id = (resp.get("result") or {}).get("operation_id")
-    if not operation_id:
-        return
-
-    poll_url = f"{CF_API_BASE}/accounts/{account_id}/rules/lists/bulk_operations/{operation_id}"
-    deadline = time.monotonic() + 180
-    while time.monotonic() < deadline:
-        op_resp = _http_json("GET", poll_url, _cf_headers(token), timeout=timeout)
-        status = ((op_resp or {}).get("result") or {}).get("status")
-        if status == "completed":
-            return
-        if status == "failed":
-            err = ((op_resp or {}).get("result") or {}).get("error", "unknown error")
-            raise RuntimeError(f"Cloudflare bulk operation {operation_id} failed: {err}")
-        time.sleep(2)
-    raise RuntimeError(f"Timed out waiting for Cloudflare bulk operation {operation_id}")
+    if operation_id:
+        _cf_poll_operation(account_id, token, str(operation_id), timeout)
 
 
-def sync_once(
-    cfg: dict[str, Any],
-    list_id_cache: list[str | None],
-    allowlist_host_cache: dict[str, list[ipaddress.IPv4Network | ipaddress.IPv6Network]],
+def cf_delete_list_items(
+    account_id: str,
+    token: str,
+    list_id: str,
+    item_ids: list[str],
+    timeout: int,
 ) -> None:
+    url = f"{CF_API_BASE}/accounts/{account_id}/rules/lists/{list_id}/items"
+    payload = {"items": [{"id": item_id} for item_id in item_ids]}
+    resp = _http_json("DELETE", url, _cf_headers(token), payload=payload, timeout=timeout)
+    if not resp or not resp.get("success"):
+        raise RuntimeError(f"Failed to delete {len(item_ids)} items from Cloudflare list {list_id}: {resp}")
+    operation_id = (resp.get("result") or {}).get("operation_id")
+    if operation_id:
+        _cf_poll_operation(account_id, token, str(operation_id), timeout)
+
+
+def cf_add_list_items(
+    account_id: str,
+    token: str,
+    list_id: str,
+    ips: list[str],
+    timeout: int,
+) -> None:
+    url = f"{CF_API_BASE}/accounts/{account_id}/rules/lists/{list_id}/items"
+    payload = [{"ip": ip} for ip in ips]
+    resp = _http_json("POST", url, _cf_headers(token), payload=payload, timeout=timeout)
+    if not resp or not resp.get("success"):
+        raise RuntimeError(f"Failed to add {len(ips)} items to Cloudflare list {list_id}: {resp}")
+    operation_id = (resp.get("result") or {}).get("operation_id")
+    if operation_id:
+        _cf_poll_operation(account_id, token, str(operation_id), timeout)
+
+
+def sync_once(cfg: dict[str, Any], state: dict[str, Any]) -> None:
     allowlist = _resolve_allowlist(
-        cfg["allowlist_nets"], cfg["allowlist_hosts"], allowlist_host_cache
+        cfg["allowlist_nets"], cfg["allowlist_hosts"], state["allowlist_host_cache"]
     )
-    entries, stats = build_ip_list(
+    priority_entries, prio_stats = fetch_origin_entries(
         lapi_url=cfg["lapi_url"],
         lapi_key=cfg["lapi_key"],
-        priority_origins=cfg["priority_origins"],
-        fill_origins=cfg["fill_origins"],
+        origins=cfg["priority_origins"],
         decision_type=cfg["decision_type"],
-        capacity=cfg["capacity"],
-        fill_percent=cfg["fill_percent"],
         ipv6_prefix=cfg["ipv6_prefix"],
         allowlist=allowlist,
         timeout=cfg["timeout"],
+        sort_desc=False,
+        limit=cfg["capacity"],
+    )
+
+    now = time.monotonic()
+    need_fill_refresh = (
+        state["fill_entries"] is None
+        or (now - state["fill_refreshed_at"]) >= cfg["fill_refresh_seconds"]
+    )
+    if need_fill_refresh and cfg["fill_origins"]:
+        fill_cap = max(0, (cfg["capacity"] * cfg["fill_percent"]) // 100)
+        fill_entries, fill_stats = fetch_origin_entries(
+            lapi_url=cfg["lapi_url"],
+            lapi_key=cfg["lapi_key"],
+            origins=cfg["fill_origins"],
+            decision_type=cfg["decision_type"],
+            ipv6_prefix=cfg["ipv6_prefix"],
+            allowlist=allowlist,
+            timeout=cfg["timeout"],
+            sort_desc=True,
+            limit=fill_cap,
+        )
+        state["fill_entries"] = fill_entries
+        state["fill_stats"] = fill_stats
+        state["fill_refreshed_at"] = now
+
+    entries, prio_count, fill_count = combine_priority_and_fill(
+        priority_entries=priority_entries,
+        fill_entries=state["fill_entries"] or [],
+        capacity=cfg["capacity"],
+        fill_percent=cfg["fill_percent"],
+        allowlist=allowlist,
+        ipv6_prefix=cfg["ipv6_prefix"],
     )
 
     digest = hashlib.sha256("\n".join(sorted(entries)).encode("utf-8")).hexdigest()
-    stats_str = ", ".join(f"{k}={v}" for k, v in stats.items()) or "none"
     fill_cap = (cfg["capacity"] * cfg["fill_percent"]) // 100
+    prio_str = ", ".join(f"{k}={v}" for k, v in prio_stats.items()) or "none"
+    summary = (
+        f"{len(entries)}/{cfg['capacity']} entries (fill_cap={fill_cap}; "
+        f"priority={prio_count} [{prio_str}], fill={fill_count})"
+    )
 
     prev_digest = STATE_FILE.read_text(encoding="utf-8").strip() if STATE_FILE.exists() else ""
     if digest == prev_digest:
-        _log(
-            f"No changes ({len(entries)}/{cfg['capacity']} entries, fill_cap={fill_cap}; {stats_str}); skipping Cloudflare update."
-        )
+        _log(f"No changes ({summary}); skipping Cloudflare update.")
         HEALTH_FILE.write_text(str(int(time.time())), encoding="utf-8")
         return
 
     if cfg["dry_run"]:
-        _log(
-            f"DRY_RUN: would sync {len(entries)}/{cfg['capacity']} entries (fill_cap={fill_cap}; {stats_str}, sha256={digest[:12]})."
-        )
+        _log(f"DRY_RUN: would sync {summary}, sha256={digest[:12]}.")
         STATE_FILE.write_text(digest, encoding="utf-8")
         HEALTH_FILE.write_text(str(int(time.time())), encoding="utf-8")
         return
 
-    list_id = list_id_cache[0]
+    list_id = state["list_id"]
     if not list_id:
         list_id = cf_get_or_create_list(
             cfg["account_id"], cfg["cf_token"], cfg["list_name"], cfg["timeout"]
         )
-        list_id_cache[0] = list_id
+        state["list_id"] = list_id
 
-    cf_replace_list_items(cfg["account_id"], cfg["cf_token"], list_id, entries, cfg["timeout"])
+    remote_items: dict[str, str] | None = state["remote_items"]
+    if remote_items is None:
+        remote_items = cf_fetch_list_items(
+            cfg["account_id"], cfg["cf_token"], list_id, cfg["timeout"]
+        )
+        state["remote_items"] = remote_items
+
+    desired_set = set(entries)
+    if not remote_items and desired_set:
+        cf_replace_list_items(cfg["account_id"], cfg["cf_token"], list_id, entries, cfg["timeout"])
+        state["remote_items"] = cf_fetch_list_items(
+            cfg["account_id"], cfg["cf_token"], list_id, cfg["timeout"]
+        )
+        _log(f"Initialized empty list {cfg['list_name']!r} with {summary} (sha256={digest[:12]}).")
+    else:
+        to_delete_ids = [item_id for ip, item_id in remote_items.items() if ip not in desired_set]
+        to_add = sorted(ip for ip in desired_set if ip not in remote_items)
+
+        if not to_delete_ids and not to_add:
+            _log(f"Remote already matches desired ({summary}); skipping Cloudflare write.")
+        else:
+            # Always delete first so total count never exceeds capacity during swaps.
+            if to_delete_ids:
+                cf_delete_list_items(
+                    cfg["account_id"], cfg["cf_token"], list_id, to_delete_ids, cfg["timeout"]
+                )
+                deleted_set = set(to_delete_ids)
+                state["remote_items"] = {
+                    ip: item_id for ip, item_id in remote_items.items() if item_id not in deleted_set
+                }
+            if to_add:
+                cf_add_list_items(
+                    cfg["account_id"], cfg["cf_token"], list_id, to_add, cfg["timeout"]
+                )
+                state["remote_items"] = cf_fetch_list_items(
+                    cfg["account_id"], cfg["cf_token"], list_id, cfg["timeout"]
+                )
+            _log(
+                f"Diff-synced {cfg['list_name']!r}: -{len(to_delete_ids)} +{len(to_add)} "
+                f"({summary}, sha256={digest[:12]})."
+            )
+
     STATE_FILE.write_text(digest, encoding="utf-8")
     HEALTH_FILE.write_text(str(int(time.time())), encoding="utf-8")
-    _log(
-        f"Synced {len(entries)}/{cfg['capacity']} entries to Cloudflare list {cfg['list_name']!r} (fill_cap={fill_cap}; {stats_str}, sha256={digest[:12]})."
-    )
 
 
 def main() -> int:
@@ -434,7 +587,7 @@ def main() -> int:
     lapi_key = os.environ.get("CROWDSEC_LAPI_KEY", "").strip()
     cf_token = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
     account_id = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
-    list_name = os.environ.get("CLOUDFLARE_LIST_NAME", "crowdsec_blocklist").strip()
+    list_name = os.environ.get("CLOUDFLARE_LIST_NAME", "crowdsec_managed_challenge").strip()
     dry_run = _env_bool("DRY_RUN", False)
 
     if not lapi_key:
@@ -453,13 +606,14 @@ def main() -> int:
         "list_name": list_name,
         "decision_type": os.environ.get("CROWDSEC_DECISION_TYPE", "ban").strip(),
         "priority_origins": _parse_csv(os.environ.get("PRIORITY_ORIGINS", "cscli,crowdsec")),
-        "fill_origins": _parse_csv(os.environ.get("FILL_ORIGINS", "CAPI,lists,blocklist-import")),
+        "fill_origins": _parse_csv(os.environ.get("FILL_ORIGINS", "CAPI,lists")),
         "capacity": _env_int("CF_LIST_CAPACITY", 10000, 100, 1000000),
         "fill_percent": _env_int("CF_LIST_FILL_PERCENT", 90, 0, 100),
         "ipv6_prefix": _env_int("NORMALIZE_IPV6_PREFIX", 64, 16, 64),
         "allowlist_nets": allowlist_nets,
         "allowlist_hosts": allowlist_hosts,
         "interval": _env_int("SYNC_INTERVAL_SECONDS", 300, 60, 86400),
+        "fill_refresh_seconds": _env_int("FILL_REFRESH_SECONDS", 21600, 300, 86400),
         "timeout": _env_int("HTTP_TIMEOUT_SECONDS", 60, 10, 300),
         "dry_run": dry_run,
     }
@@ -468,24 +622,45 @@ def main() -> int:
     _log(
         f"Starting Cloudflare IP List sync (list={list_name!r}, capacity={cfg['capacity']}, "
         f"fill_percent={cfg['fill_percent']}%, interval={cfg['interval']}s, "
-        f"priority={cfg['priority_origins']}, fill={cfg['fill_origins']}, "
-        f"allowlist_hosts={allowlist_hosts}, dry_run={dry_run})."
+        f"fill_refresh={cfg['fill_refresh_seconds']}s, priority={cfg['priority_origins']}, "
+        f"fill={cfg['fill_origins']}, allowlist_hosts={allowlist_hosts}, dry_run={dry_run})."
     )
 
-    list_id_cache: list[str | None] = [None]
-    allowlist_host_cache: dict[str, list[ipaddress.IPv4Network | ipaddress.IPv6Network]] = {}
+    state: dict[str, Any] = {
+        "list_id": None,
+        "remote_items": None,
+        "fill_entries": None,
+        "fill_stats": {},
+        "fill_refreshed_at": 0.0,
+        "allowlist_host_cache": {},
+    }
+    rl_backoff_seconds = 0
     while not _STOP:
+        sleep_seconds = cfg["interval"]
         try:
-            sync_once(cfg, list_id_cache, allowlist_host_cache)
+            sync_once(cfg, state)
+            rl_backoff_seconds = 0
+        except RateLimitError as exc:
+            # Invalidate remote cache so the next attempt re-diffs cleanly.
+            state["remote_items"] = None
+            rl_backoff_seconds = min(21600, max(900, rl_backoff_seconds * 2))
+            wait_for = max(rl_backoff_seconds, exc.retry_after or 0)
+            sleep_seconds = wait_for
+            _log(
+                f"Cloudflare rate limit hit (fail-closed, backing off {wait_for}s): {exc}",
+                "WARNING",
+            )
+            if run_once:
+                return 1
         except Exception as exc:
-            # Invalidate list ID cache in case the list was recreated externally.
-            list_id_cache[0] = None
+            state["list_id"] = None
+            state["remote_items"] = None
             _log(f"Sync failed (fail-closed, existing list unchanged): {exc}", "ERROR")
             if run_once:
                 return 1
         if run_once or _STOP:
             break
-        sleep_until = time.monotonic() + cfg["interval"]
+        sleep_until = time.monotonic() + sleep_seconds
         while not _STOP and time.monotonic() < sleep_until:
             time.sleep(min(1.0, sleep_until - time.monotonic()))
     return 0
