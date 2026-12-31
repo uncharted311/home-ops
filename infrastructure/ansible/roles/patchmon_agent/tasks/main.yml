@@ -153,6 +153,33 @@
     - patchmon_agent_enabled | bool
     - not ansible_check_mode
 
+- name: PatchMon - Prüfen ob systemd-Unit-Datei vorhanden ist
+  ansible.builtin.stat:
+    path: /etc/systemd/system/patchmon-agent.service
+  register: patchmon_agent_unit_stat
+  when: patchmon_agent_enabled | bool
+
+- name: PatchMon - Rechte der systemd-Unit-Datei korrigieren (vermeidet world-inaccessible Warnung)
+  ansible.builtin.file:
+    path: /etc/systemd/system/patchmon-agent.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: patchmon_agent_unit_mode
+  when:
+    - patchmon_agent_enabled | bool
+    - not ansible_check_mode
+    - patchmon_agent_unit_stat.stat.exists | default(false)
+
+- name: PatchMon - systemd daemon-reload nach Unit-Rechteänderung
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when:
+    - patchmon_agent_enabled | bool
+    - not ansible_check_mode
+    - patchmon_agent_unit_mode is defined
+    - patchmon_agent_unit_mode.changed | default(false)
+
 - name: PatchMon - Agent-Dienst sicherstellen
   ansible.builtin.service:
     name: patchmon-agent

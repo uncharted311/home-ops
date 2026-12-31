@@ -565,7 +565,7 @@ services:
 
   # source: https://github.com/akpw/mktxp
   mikrotik-mktxp:
-    image: ghcr.io/akpw/mktxp:1.2.20
+    image: ghcr.io/akpw/mktxp:2.2.0
     container_name: mikrotik-mktxp
     depends_on:
       monitoring-config-generator:
@@ -573,7 +573,7 @@ services:
     environment:
       - TZ=Europe/Berlin
     volumes:
-      - mktxp-config:/home/mktxp/mktxp/
+      - mktxp-config:/etc/mktxp
     expose:
       - 49090
     networks:
