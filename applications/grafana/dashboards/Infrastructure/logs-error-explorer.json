@@ -374,7 +374,7 @@
         "showCommonLabels": false,
         "showLabels": true,
         "showTime": true,
-        "sortOrder": "Descending",
+        "sortOrder": "Ascending",
         "wrapLogMessage": true
       },
       "targets": [
