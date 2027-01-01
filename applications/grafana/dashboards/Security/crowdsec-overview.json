@@ -22,27 +22,6 @@
   "links": [],
   "panels": [
     {
-      "gridPos": {
-        "h": 2,
-        "w": 24,
-        "x": 0,
-        "y": 0
-      },
-      "id": 20,
-      "options": {
-        "code": {
-          "language": "plaintext",
-          "showLineNumbers": false,
-          "showMiniMap": false
-        },
-        "content": "**IP-Check (ersetzt `crowdsec-webui`):** Oben unter **IP / Szenario / Pfad (Regex)** eine IP eintragen (z. B. `80.94.95.40`) und den Zeitraum auf **7d / 30d** stellen. Datenquelle ist **VictoriaLogs** (Log-Historie inkl. `ban on Ip` und `external/blocklist`, bis 30d Cold-Tier) – für den sekundengenauen Live-Stand in `crowdsec-db` (z. B. nach manuellem `cscli decisions delete` oder bei `CAPI`-Einträgen) gilt weiterhin `cscli decisions list -i <IP>` auf `oc-arm2`.",
-        "mode": "markdown"
-      },
-      "title": "",
-      "transparent": true,
-      "type": "text"
-    },
-    {
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"
@@ -73,7 +52,7 @@
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 2
+        "y": 0
       },
       "id": 1,
       "options": {
@@ -133,7 +112,7 @@
         "h": 4,
         "w": 4,
         "x": 4,
-        "y": 2
+        "y": 0
       },
       "id": 10,
       "options": {
@@ -193,7 +172,7 @@
         "h": 4,
         "w": 4,
         "x": 8,
-        "y": 2
+        "y": 0
       },
       "id": 11,
       "options": {
@@ -249,7 +228,7 @@
         "h": 4,
         "w": 4,
         "x": 12,
-        "y": 2
+        "y": 0
       },
       "id": 12,
       "options": {
@@ -309,7 +288,7 @@
         "h": 4,
         "w": 4,
         "x": 16,
-        "y": 2
+        "y": 0
       },
       "id": 2,
       "options": {
@@ -369,7 +348,7 @@
         "h": 4,
         "w": 4,
         "x": 20,
-        "y": 2
+        "y": 0
       },
       "id": 4,
       "options": {
@@ -496,7 +475,7 @@
         "h": 10,
         "w": 16,
         "x": 0,
-        "y": 6
+        "y": 4
       },
       "id": 13,
       "options": {
@@ -615,7 +594,7 @@
         "h": 5,
         "w": 8,
         "x": 16,
-        "y": 6
+        "y": 4
       },
       "id": 14,
       "options": {
@@ -688,7 +667,7 @@
         "h": 5,
         "w": 8,
         "x": 16,
-        "y": 11
+        "y": 9
       },
       "id": 15,
       "options": {
@@ -750,7 +729,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 16
+        "y": 14
       },
       "id": 5,
       "options": {
@@ -801,7 +780,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 16
+        "y": 14
       },
       "id": 6,
       "options": {
@@ -838,7 +817,7 @@
         "h": 10,
         "w": 12,
         "x": 0,
-        "y": 23
+        "y": 21
       },
       "id": 7,
       "options": {
@@ -875,7 +854,7 @@
         "h": 10,
         "w": 12,
         "x": 12,
-        "y": 23
+        "y": 21
       },
       "id": 8,
       "options": {
@@ -912,7 +891,7 @@
         "h": 11,
         "w": 24,
         "x": 0,
-        "y": 33
+        "y": 31
       },
       "id": 9,
       "options": {
@@ -946,7 +925,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 44
+        "y": 42
       },
       "id": 16,
       "panels": [
