@@ -16,9 +16,8 @@ Ersetzt `crowdsec-cloudflare-worker` auf `oc-arm2` (`130.162.231.88`), da der Wo
   - IPv4 `/32` → Einzel-IP; IPv4-CIDR `< /8` werden übersprungen.
   - IPv6-Hostadressen / Präfixe `> /64` → `/64` (Cloudflare IP Lists akzeptieren nur `/4`–`/64`); Präfixe `< /16` werden übersprungen.
   - **Fail-Closed & Rate-Limit-Schutz:** Bei LAPI- oder API-Fehlern wird die bestehende Cloudflare-Liste **nicht** überschrieben oder geleert. Updates laufen **inkrementell per Diff** (`DELETE` entfernter Item-IDs vor `POST` neuer IPs; volles `PUT` nur bei leerer Liste), um Cloudflare-Error `10040` (`HTTP 429`) zu vermeiden.
-  - **Zweistufiges Intervall:** `PRIORITY_ORIGINS` (`cscli,crowdsec`) werden alle `SYNC_INTERVAL_SECONDS=300` (5 min) geprüft; `FILL_ORIGINS` (`CAPI,lists`) nur alle `FILL_REFRESH_SECONDS=21600` (6 h) aktualisiert.
-  - **429-Backoff:** Exponentielles Backoff (`15m → 30m → 1h → 2h → max. 6h`, beachtet `Retry-After`) statt alle 5 min gegen das Rate-Limit zu laufen.
-  - SHA-256-Change-Detection unter `/tmp/.cf-sync-sha256` vermeidet unnötige API-Writes.
+  - **Zweistufiges Intervall & Churn-Schutz:** `PRIORITY_ORIGINS` (`cscli,crowdsec`) werden alle `SYNC_INTERVAL_SECONDS=300` (5 min) geprüft; `FILL_ORIGINS` (`CAPI,lists`) nur alle `FILL_REFRESH_SECONDS=43200` (12 h) und ab mindestens `FILL_MIN_DIFF=50` geänderten Fill-IPs aktualisiert (mit `WRITE_STEP_PAUSE_SECONDS=5` Pause zwischen `DELETE` und `POST`).
+  - **Persistenter State & 429-Backoff:** Zustand (`digest`, `priority_digest`, `last_fill_entries`, `backoff_seconds`, `backoff_until`) liegt persistent unter `/opt/docker/crowdsec/cf-sync` (`/state/cf-sync-state.json`, UID `65532`), sodass Container-Neustarts keinen aktiven `HTTP 429`-Cooldown zurücksetzen (`15m → 30m → 1h → 2h → max. 6h`, beachtet `Retry-After` und loggt `CF-Ray`).
 
 ## Benötigte Secrets (`applications/crowdsec/secrets.sops.env`)
 | Variable | Beschreibung |
@@ -41,5 +40,5 @@ Ersetzt `crowdsec-cloudflare-worker` auf `oc-arm2` (`130.162.231.88`), da der Wo
 
 ## Betrieb & Prüfung
 - **Logs prüfen:** `docker logs -f crowdsec-cf-ip-list-sync`
-- **Trockenlauf (ohne Cloudflare-Write):** `DRY_RUN=true RUN_ONCE=true` setzen.
+- **Trockenlauf / Cooldown (ohne Cloudflare-Write):** `CF_SYNC_DRY_RUN=true` in SOPS (bzw. Container pausieren), z. B. um bei feststeckendem Cloudflare Error `10040` den 24–48h-Write-Lock abklingen zu lassen.
 - **Healthcheck:** Prüft `/tmp/.cf-sync-ok` (`-mmin -20`, Aktualisierung nach jedem erfolgreichen Sync/No-Op alle `300s`).

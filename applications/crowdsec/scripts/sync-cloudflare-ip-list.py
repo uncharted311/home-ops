@@ -31,10 +31,35 @@ from typing import Any
 
 CF_API_BASE = "https://api.cloudflare.com/client/v4"
 HEALTH_FILE = Path("/tmp/.cf-sync-ok")
-STATE_FILE = Path("/tmp/.cf-sync-sha256")
-USER_AGENT = "crowdsec-cf-ip-list-sync/2.0"
+USER_AGENT = "crowdsec-cf-ip-list-sync/2.1"
 
 _STOP = False
+
+
+def _state_file_path() -> Path:
+    state_dir = Path(os.environ.get("STATE_DIR", "/tmp").strip() or "/tmp")
+    return state_dir / "cf-sync-state.json"
+
+
+def _load_persistent_state(path: Path) -> dict[str, Any]:
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, json.JSONDecodeError) as exc:
+        _log(f"Ignoring unreadable persistent state file {path}: {exc}", "WARNING")
+        return {}
+
+
+def _save_persistent_state(path: Path, data: dict[str, Any]) -> None:
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = path.with_name(f".{path.name}.tmp.{os.getpid()}")
+        tmp_path.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+        os.replace(tmp_path, path)
+    except OSError as exc:
+        _log(f"Failed to persist state to {path}: {exc}", "WARNING")
 
 
 class RateLimitError(RuntimeError):
@@ -205,16 +230,19 @@ def _http_json(
             body = resp.read().decode("utf-8")
             return json.loads(body) if body else None
     except urllib.error.HTTPError as exc:
-        err_body = exc.read().decode("utf-8", errors="replace")[:400]
+        raw_err = exc.read().decode("utf-8", errors="replace")[:400]
+        err_body = " ".join(raw_err.split())
+        cf_ray = exc.headers.get("CF-Ray") if exc.headers else None
+        ray_info = f" (CF-Ray={cf_ray.strip()})" if cf_ray and cf_ray.strip() else ""
         if exc.code == 429:
             retry_after: int | None = None
             raw_ra = exc.headers.get("Retry-After") if exc.headers else None
             if raw_ra and raw_ra.strip().isdigit():
                 retry_after = int(raw_ra.strip())
             raise RateLimitError(
-                f"HTTP 429 for {method} {url}: {err_body}", retry_after=retry_after
+                f"HTTP 429{ray_info} for {method} {url}: {err_body}", retry_after=retry_after
             ) from exc
-        raise RuntimeError(f"HTTP {exc.code} for {method} {url}: {err_body}") from exc
+        raise RuntimeError(f"HTTP {exc.code}{ray_info} for {method} {url}: {err_body}") from exc
     except urllib.error.URLError as exc:
         raise RuntimeError(f"Network error for {method} {url}: {exc.reason}") from exc
 
@@ -506,7 +534,10 @@ def sync_once(cfg: dict[str, Any], state: dict[str, Any]) -> None:
         ipv6_prefix=cfg["ipv6_prefix"],
     )
 
-    digest = hashlib.sha256("\n".join(sorted(entries)).encode("utf-8")).hexdigest()
+    sorted_entries = sorted(entries)
+    digest = hashlib.sha256("\n".join(sorted_entries).encode("utf-8")).hexdigest()
+    priority_digest = hashlib.sha256("\n".join(sorted(priority_entries)).encode("utf-8")).hexdigest()
+    fill_entries_active = sorted(set(entries) - set(priority_entries))
     fill_cap = (cfg["capacity"] * cfg["fill_percent"]) // 100
     prio_str = ", ".join(f"{k}={v}" for k, v in prio_stats.items()) or "none"
     summary = (
@@ -514,15 +545,40 @@ def sync_once(cfg: dict[str, Any], state: dict[str, Any]) -> None:
         f"priority={prio_count} [{prio_str}], fill={fill_count})"
     )
 
-    prev_digest = STATE_FILE.read_text(encoding="utf-8").strip() if STATE_FILE.exists() else ""
+    pstate: dict[str, Any] = state["persistent"]
+    prev_digest = str(pstate.get("digest") or "")
     if digest == prev_digest:
         _log(f"No changes ({summary}); skipping Cloudflare update.")
         HEALTH_FILE.write_text(str(int(time.time())), encoding="utf-8")
         return
 
+    prev_prio_digest = str(pstate.get("priority_digest") or "")
+    prev_fill_list = pstate.get("last_fill_entries")
+    if (
+        cfg["fill_min_diff"] > 0
+        and prev_prio_digest == priority_digest
+        and isinstance(prev_fill_list, list)
+    ):
+        fill_delta = len(set(prev_fill_list) ^ set(fill_entries_active))
+        if fill_delta < cfg["fill_min_diff"]:
+            _log(
+                f"Fill delta below threshold ({fill_delta} < {cfg['fill_min_diff']}, priority unchanged; {summary}); skipping Cloudflare update."
+            )
+            HEALTH_FILE.write_text(str(int(time.time())), encoding="utf-8")
+            return
+
     if cfg["dry_run"]:
         _log(f"DRY_RUN: would sync {summary}, sha256={digest[:12]}.")
-        STATE_FILE.write_text(digest, encoding="utf-8")
+        pstate.update(
+            {
+                "digest": digest,
+                "priority_digest": priority_digest,
+                "last_fill_entries": fill_entries_active,
+                "backoff_seconds": 0,
+                "backoff_until": 0,
+            }
+        )
+        _save_persistent_state(cfg["state_file"], pstate)
         HEALTH_FILE.write_text(str(int(time.time())), encoding="utf-8")
         return
 
@@ -563,7 +619,9 @@ def sync_once(cfg: dict[str, Any], state: dict[str, Any]) -> None:
                 state["remote_items"] = {
                     ip: item_id for ip, item_id in remote_items.items() if item_id not in deleted_set
                 }
-            if to_add:
+                if to_add and cfg["write_step_pause"] > 0 and not _STOP:
+                    time.sleep(cfg["write_step_pause"])
+            if to_add and not _STOP:
                 cf_add_list_items(
                     cfg["account_id"], cfg["cf_token"], list_id, to_add, cfg["timeout"]
                 )
@@ -575,7 +633,16 @@ def sync_once(cfg: dict[str, Any], state: dict[str, Any]) -> None:
                 f"({summary}, sha256={digest[:12]})."
             )
 
-    STATE_FILE.write_text(digest, encoding="utf-8")
+    pstate.update(
+        {
+            "digest": digest,
+            "priority_digest": priority_digest,
+            "last_fill_entries": fill_entries_active,
+            "backoff_seconds": 0,
+            "backoff_until": 0,
+        }
+    )
+    _save_persistent_state(cfg["state_file"], pstate)
     HEALTH_FILE.write_text(str(int(time.time())), encoding="utf-8")
 
 
@@ -598,6 +665,8 @@ def main() -> int:
         return 1
 
     allowlist_nets, allowlist_hosts = _parse_allowlist(os.environ.get("ALLOWLIST", ""))
+    state_file = _state_file_path()
+    persistent_state = _load_persistent_state(state_file)
     cfg: dict[str, Any] = {
         "lapi_url": lapi_url,
         "lapi_key": lapi_key,
@@ -613,17 +682,21 @@ def main() -> int:
         "allowlist_nets": allowlist_nets,
         "allowlist_hosts": allowlist_hosts,
         "interval": _env_int("SYNC_INTERVAL_SECONDS", 300, 60, 86400),
-        "fill_refresh_seconds": _env_int("FILL_REFRESH_SECONDS", 21600, 300, 86400),
+        "fill_refresh_seconds": _env_int("FILL_REFRESH_SECONDS", 43200, 300, 86400),
+        "fill_min_diff": _env_int("FILL_MIN_DIFF", 50, 0, 10000),
+        "write_step_pause": _env_int("WRITE_STEP_PAUSE_SECONDS", 5, 0, 120),
         "timeout": _env_int("HTTP_TIMEOUT_SECONDS", 60, 10, 300),
         "dry_run": dry_run,
+        "state_file": state_file,
     }
 
     run_once = _env_bool("RUN_ONCE", False)
     _log(
         f"Starting Cloudflare IP List sync (list={list_name!r}, capacity={cfg['capacity']}, "
         f"fill_percent={cfg['fill_percent']}%, interval={cfg['interval']}s, "
-        f"fill_refresh={cfg['fill_refresh_seconds']}s, priority={cfg['priority_origins']}, "
-        f"fill={cfg['fill_origins']}, allowlist_hosts={allowlist_hosts}, dry_run={dry_run})."
+        f"fill_refresh={cfg['fill_refresh_seconds']}s, fill_min_diff={cfg['fill_min_diff']}, "
+        f"priority={cfg['priority_origins']}, fill={cfg['fill_origins']}, "
+        f"allowlist_hosts={allowlist_hosts}, state_file={state_file}, dry_run={dry_run})."
     )
 
     state: dict[str, Any] = {
@@ -633,36 +706,53 @@ def main() -> int:
         "fill_stats": {},
         "fill_refreshed_at": 0.0,
         "allowlist_host_cache": {},
+        "persistent": persistent_state,
     }
-    rl_backoff_seconds = 0
+    rl_backoff_seconds = int(persistent_state.get("backoff_seconds") or 0)
     while not _STOP:
         sleep_seconds = cfg["interval"]
         healthy_sleep = False
-        try:
-            sync_once(cfg, state)
-            rl_backoff_seconds = 0
+        now_epoch = int(time.time())
+        backoff_until = int(persistent_state.get("backoff_until") or 0)
+        if not cfg["dry_run"] and backoff_until > now_epoch:
+            sleep_seconds = backoff_until - now_epoch
             healthy_sleep = True
-        except RateLimitError as exc:
-            # Invalidate remote cache so the next attempt re-diffs cleanly.
-            state["remote_items"] = None
-            rl_backoff_seconds = min(21600, max(900, rl_backoff_seconds * 2))
-            wait_for = max(rl_backoff_seconds, exc.retry_after or 0)
-            sleep_seconds = wait_for
-            # Intentional Cloudflare 429 cooldown with existing list intact is healthy.
-            healthy_sleep = True
-            HEALTH_FILE.write_text(str(int(time.time())), encoding="utf-8")
+            HEALTH_FILE.write_text(str(now_epoch), encoding="utf-8")
             _log(
-                f"Cloudflare rate limit hit (fail-closed, backing off {wait_for}s): {exc}",
-                "WARNING",
+                f"Honoring persisted Cloudflare rate-limit cooldown ({sleep_seconds}s remaining).",
+                "INFO",
             )
             if run_once:
-                return 1
-        except Exception as exc:
-            state["list_id"] = None
-            state["remote_items"] = None
-            _log(f"Sync failed (fail-closed, existing list unchanged): {exc}", "ERROR")
-            if run_once:
-                return 1
+                return 0
+        else:
+            try:
+                sync_once(cfg, state)
+                rl_backoff_seconds = 0
+                healthy_sleep = True
+            except RateLimitError as exc:
+                # Invalidate remote cache so the next attempt re-diffs cleanly.
+                state["remote_items"] = None
+                rl_backoff_seconds = min(21600, max(900, rl_backoff_seconds * 2))
+                wait_for = max(rl_backoff_seconds, exc.retry_after or 0)
+                sleep_seconds = wait_for
+                persistent_state["backoff_seconds"] = rl_backoff_seconds
+                persistent_state["backoff_until"] = int(time.time()) + wait_for
+                _save_persistent_state(state_file, persistent_state)
+                # Intentional Cloudflare 429 cooldown with existing list intact is healthy.
+                healthy_sleep = True
+                HEALTH_FILE.write_text(str(int(time.time())), encoding="utf-8")
+                _log(
+                    f"Cloudflare rate limit hit (fail-closed, backing off {wait_for}s): {exc}",
+                    "WARNING",
+                )
+                if run_once:
+                    return 1
+            except Exception as exc:
+                state["list_id"] = None
+                state["remote_items"] = None
+                _log(f"Sync failed (fail-closed, existing list unchanged): {exc}", "ERROR")
+                if run_once:
+                    return 1
         if run_once or _STOP:
             break
         sleep_until = time.monotonic() + sleep_seconds

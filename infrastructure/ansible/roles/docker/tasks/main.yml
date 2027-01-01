@@ -53,3 +53,13 @@
   retries: 10
   delay: 2
   when: not ansible_check_mode
+
+- name: Docker - Wöchentliches Image-Prune per Cronjob einrichten (älter als 7 Tage)
+  ansible.builtin.cron:
+    name: "Docker image prune (unused >7d)"
+    user: root
+    minute: "15"
+    hour: "4"
+    weekday: "0"
+    job: "/bin/sh -c 'docker image prune -af --filter until=168h >/dev/null 2>&1'"
+    state: present

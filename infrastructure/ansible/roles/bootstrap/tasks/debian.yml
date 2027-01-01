@@ -271,3 +271,25 @@
     - /etc/apt/restart-services.list
     - /usr/local/sbin/apt-restart-updated-services
   when: (bootstrap_restart_services_on_apt_upgrade | default([]) | length) == 0
+
+- name: Bootstrap - Debian - Verzeichnis für journald-Drop-in sicherstellen
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: ansible_facts['service_mgr'] == "systemd"
+
+- name: Bootstrap - Debian - Journald-Speicherlimit (500M) setzen
+  ansible.builtin.copy:
+    dest: /etc/systemd/journald.conf.d/99-home-ops.conf
+    content: |
+      [Journal]
+      SystemMaxUse=500M
+      SystemKeepFree=1G
+    owner: root
+    group: root
+    mode: "0644"
+  when: ansible_facts['service_mgr'] == "systemd"
+  notify: Restart systemd-journald

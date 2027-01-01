@@ -53,9 +53,10 @@ transforms:
       is_important_prio = includes(["0", "1", "2", "3", "4"], prio)
       is_security_source = includes(["sshd", "sshd-session", "sudo", "su", "login", "systemd-logind", "crowdsec", "crowdsec-firewall-bouncer", "nftables", "auditd"], ident) || includes(["ssh.service", "sshd.service", "crowdsec.service", "crowdsec-firewall-bouncer.service", "tailscaled.service"], unit)
       is_kernel_alert = (ident == "kernel" || transport == "kernel") && match(msg, r'(?i)(oom|out of memory|killed process|segfault|panic|call trace|nfs:.*not responding|i/o error|read-only file system)')
+      is_noisy_kernel = (ident == "kernel" || transport == "kernel") && match(msg, r'(?i)(IPv4: martian source .*172\.(?:1[6-9]|2[0-9]|3[01])\.|ll header: 00000000: ff ff ff ff ff ff)')
       is_noisy_pam = match(msg, r'(?i)^(pam_unix\(cron:|Started session \d+|Removed session \d+|Created slice |Removed slice )')
 
-      (is_important_prio || is_security_source || is_kernel_alert) && !is_noisy_pam
+      (is_important_prio || is_security_source || is_kernel_alert) && !is_noisy_pam && !is_noisy_kernel
 {% else %}
     condition: |
       file_path = to_string(.file) ?? ""
@@ -227,6 +228,8 @@ transforms:
           s = replace(s, r'(?i)("(?:password|passwd|passphrase|secret|client_secret|api_?key|api_?secret|access_?token|refresh_?token|id_?token|private_?key|auth_?token|token|bot_token|webhook_url|request_Cookie|request_Authorization|request_X-Api-Key|request_X-Emby-Token)"\s*:\s*")([^"\\]*(?:\\.[^"\\]*)*)(")', "$$1[REDACTED]$$3")
           # Basic-Auth in URLs (https://user:pass@host)
           s = replace(s, r'(https?://)([^:@/\s]+:[^@/\s]+)(@)', "$$1[REDACTED]$$3")
+          # Pfad-Tokens in Blocklist-/Feed-URLs (z. B. ipv64.net)
+          s = replace(s, r'(?i)(https?://(?:[^/\s]+\.)?ipv64\.net/blocklists/live/)([^/\s"\x27\\,;]+)(/[^\s"\x27\\,;]*)', "$$1[REDACTED]$$3")
           # Standalone Tokens, Private Keys, Age/SOPS/JWT/Webhooks
           s = redact(s, filters: [
             r'-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----',

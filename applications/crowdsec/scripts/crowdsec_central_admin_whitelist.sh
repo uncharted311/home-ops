@@ -75,17 +75,22 @@ query_doh() {
     return 1
 }
 
+is_valid_ip() {
+    local candidate="$1"
+    [[ "$candidate" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ || "$candidate" =~ ^[0-9A-Fa-f:]+$ ]]
+}
+
 # Hilfsfunktion: Löst A und AAAA für einen Host auf und nutzt bei DNS-Ausfall den lokalen Cache
 resolve_host_ips() {
     local host=$1
     local ips=()
 
     while IFS= read -r ip4; do
-        [[ -n "$ip4" ]] && ips+=("$ip4")
+        is_valid_ip "$ip4" && ips+=("$ip4")
     done < <(query_doh "$host" "A")
 
     while IFS= read -r ip6; do
-        [[ -n "$ip6" ]] && ips+=("$ip6")
+        is_valid_ip "$ip6" && ips+=("$ip6")
     done < <(query_doh "$host" "AAAA")
 
     local cache_file="$CACHE_DIR/${host}.cache"
@@ -93,7 +98,9 @@ resolve_host_ips() {
         printf "%s\n" "${ips[@]}" > "$cache_file"
     elif [[ -f "$cache_file" ]]; then
         echo "[!] Warnung: DNS-Auflösung für $host fehlgeschlagen. Nutze letzten bekannten Cache-Wert." >&2
-        mapfile -t ips < "$cache_file"
+        while IFS= read -r cached_ip; do
+            is_valid_ip "$cached_ip" && ips+=("$cached_ip")
+        done < "$cache_file"
     fi
 
     printf "%s\n" "${ips[@]}"
@@ -240,13 +247,13 @@ echo "[*] Änderung erkannt. Synchronisiere Central LAPI ($CS_CONTAINER)..."
 
 if [[ ${#IPS_TO_REMOVE[@]} -gt 0 ]]; then
     echo "    -> Entferne veraltete IP(s): ${IPS_TO_REMOVE[*]}"
-    docker exec "$CS_CONTAINER" cscli allowlists remove "$ALLOWLIST_NAME" "${IPS_TO_REMOVE[@]}" >/dev/null 2>&1
+    docker exec "$CS_CONTAINER" cscli allowlists remove "$ALLOWLIST_NAME" "${IPS_TO_REMOVE[@]}" >/dev/null
 fi
 
 for ip in "${IPS_TO_ADD[@]}"; do
     host_comment="${DESIRED_CS_IPS[$ip]}"
     echo "    -> Füge hinzu: $ip ($host_comment)"
-    docker exec "$CS_CONTAINER" cscli allowlists add "$ALLOWLIST_NAME" "$ip" -d "$host_comment" >/dev/null 2>&1
+    docker exec "$CS_CONTAINER" cscli allowlists add "$ALLOWLIST_NAME" "$ip" -d "$host_comment" >/dev/null
     docker exec "$CS_CONTAINER" cscli decisions delete --ip "$ip" >/dev/null 2>&1 || true
 done
 
