@@ -22,8 +22,9 @@ server {
     client_max_body_size 0;
 
     location / {
-        limit_conn proxy_connlimit 100;
-        limit_req zone=proxy_ratelimit burst=150 nodelay;
+        set $crowdsec_disable_botmode 1;
+        limit_conn proxy_connlimit 200;
+        limit_req zone=emby_ratelimit burst=500 nodelay;
 
         set $upstream_emby https://emby.srv.${SECRET_DOMAIN}:443;
         proxy_pass $upstream_emby;
