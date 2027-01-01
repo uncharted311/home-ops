@@ -1,0 +1,76 @@
+---
+- name: Bootstrap - Swap - Prüfen ob Swapfile bereits existiert
+  ansible.builtin.stat:
+    path: "{{ bootstrap_swap_file }}"
+  register: bootstrap_swap_stat
+
+- name: Bootstrap - Swap - Swapfile anlegen
+  ansible.builtin.command:
+    cmd: "fallocate -l {{ bootstrap_swap_size_mb }}M {{ bootstrap_swap_file }}"
+  register: bootstrap_swap_fallocate
+  changed_when: true
+  failed_when: false
+  when:
+    - not (bootstrap_swap_stat.stat.exists | default(false))
+    - not ansible_check_mode
+
+- name: Bootstrap - Swap - Swapfile per dd anlegen (Fallback)
+  ansible.builtin.command:
+    cmd: "dd if=/dev/zero of={{ bootstrap_swap_file }} bs=1M count={{ bootstrap_swap_size_mb }} status=none"
+  changed_when: true
+  when:
+    - not (bootstrap_swap_stat.stat.exists | default(false))
+    - (bootstrap_swap_fallocate.rc | default(0)) != 0
+    - not ansible_check_mode
+
+- name: Bootstrap - Swap - Berechtigungen auf 0600 setzen
+  ansible.builtin.file:
+    path: "{{ bootstrap_swap_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  when:
+    - not ansible_check_mode
+
+- name: Bootstrap - Swap - Aktive Swap-Bereiche prüfen
+  ansible.builtin.command:
+    cmd: swapon --show=NAME --noheadings
+  register: bootstrap_swap_active
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Bootstrap - Swap - Swapfile formatieren
+  ansible.builtin.command:
+    cmd: "mkswap {{ bootstrap_swap_file }}"
+  changed_when: true
+  when:
+    - not ansible_check_mode
+    - not (bootstrap_swap_stat.stat.exists | default(false))
+    - bootstrap_swap_file not in (bootstrap_swap_active.stdout_lines | default([]))
+
+- name: Bootstrap - Swap - Swapfile aktivieren
+  ansible.builtin.command:
+    cmd: "swapon {{ bootstrap_swap_file }}"
+  changed_when: true
+  when:
+    - not ansible_check_mode
+    - bootstrap_swap_file not in (bootstrap_swap_active.stdout_lines | default([]))
+
+- name: Bootstrap - Swap - Swapfile dauerhaft in /etc/fstab eintragen
+  ansible.posix.mount:
+    path: none
+    src: "{{ bootstrap_swap_file }}"
+    fstype: swap
+    opts: sw
+    passno: "0"
+    dump: "0"
+    state: present
+
+- name: Bootstrap - Swap - vm.swappiness setzen
+  ansible.posix.sysctl:
+    name: vm.swappiness
+    value: "{{ bootstrap_swap_swappiness | string }}"
+    sysctl_set: true
+    state: present
+    reload: true

@@ -104,6 +104,8 @@
       line: "mode: {{ public_crowdsec_bouncer_mode }}"
     - regexp: '^api_url:'
       line: "api_url: {{ public_crowdsec_bouncer_api_url }}"
+    - regexp: '^update_frequency:'
+      line: "update_frequency: {{ public_crowdsec_bouncer_update_frequency }}"
   notify: Restart crowdsec-firewall-bouncer
   when:
     - public_crowdsec_bouncer_enabled | bool
@@ -224,3 +226,161 @@
   when:
     - public_crowdsec_bouncer_enabled | bool
     - not ansible_check_mode
+
+- name: CrowdSec Agent - Vorhandene Dienste prüfen (Low-Memory-Drop-in / Collections / Acquis)
+  ansible.builtin.service_facts:
+  when:
+    - (public_crowdsec_bouncer_agent_lowmem_enabled | bool)
+      or ((public_crowdsec_bouncer_agent_collections | default([])) | length > 0)
+      or ((public_crowdsec_bouncer_agent_acquis | default([])) | length > 0)
+      or (public_crowdsec_bouncer_agent_docker_acquis_sync_enabled | bool)
+
+- name: CrowdSec Agent - Low-Memory-Tuning & Acquis für lokalen crowdsec.service anwenden
+  when:
+    - "'crowdsec.service' in (ansible_facts.services | default({}))"
+    - (public_crowdsec_bouncer_agent_lowmem_enabled | bool)
+      or ((public_crowdsec_bouncer_agent_collections | default([])) | length > 0)
+      or ((public_crowdsec_bouncer_agent_acquis | default([])) | length > 0)
+      or (public_crowdsec_bouncer_agent_docker_acquis_sync_enabled | bool)
+  block:
+    - name: CrowdSec Agent - Drop-in-Verzeichnis für Low-Memory-Tuning anlegen
+      ansible.builtin.file:
+        path: /etc/systemd/system/crowdsec.service.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      when: public_crowdsec_bouncer_agent_lowmem_enabled | bool
+
+    - name: CrowdSec Agent - Low-Memory-Drop-in ausrollen
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/crowdsec.service.d/99-home-ops-lowmem.conf
+        content: |
+          [Service]
+          Environment="GOGC={{ public_crowdsec_bouncer_agent_gogc }}"
+          Environment="GOMEMLIMIT={{ public_crowdsec_bouncer_agent_gomemlimit }}"
+          Nice={{ public_crowdsec_bouncer_agent_nice }}
+          MemoryHigh={{ public_crowdsec_bouncer_agent_memory_high }}
+          MemoryMax={{ public_crowdsec_bouncer_agent_memory_max }}
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart crowdsec agent
+      when: public_crowdsec_bouncer_agent_lowmem_enabled | bool
+
+    - name: CrowdSec Agent - Installierte Collections ermitteln
+      ansible.builtin.command:
+        cmd: cscli collections list -o raw
+      register: public_crowdsec_bouncer_agent_installed_collections
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: (public_crowdsec_bouncer_agent_collections | default([])) | length > 0
+
+    - name: CrowdSec Agent - Fehlende Collections installieren
+      ansible.builtin.command:
+        cmd: "cscli collections install {{ item }}"
+      loop: "{{ public_crowdsec_bouncer_agent_collections | default([]) }}"
+      register: public_crowdsec_bouncer_agent_collection_install
+      changed_when: true
+      notify: Restart crowdsec agent
+      when:
+        - (public_crowdsec_bouncer_agent_collections | default([])) | length > 0
+        - (public_crowdsec_bouncer_agent_installed_collections.rc | default(1)) == 0
+        - item not in (public_crowdsec_bouncer_agent_installed_collections.stdout | default(''))
+        - not ansible_check_mode
+
+    - name: CrowdSec Agent - Bestehende acquis.yaml auf SSH-Quelle prüfen (Doppelerfassung vermeiden)
+      ansible.builtin.command:
+        cmd: "grep -Eq 'auth\\.log|sshd?\\.service' /etc/crowdsec/acquis.yaml"
+      register: public_crowdsec_bouncer_agent_ssh_present
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: (public_crowdsec_bouncer_agent_acquis | default([])) | length > 0
+
+    - name: CrowdSec Agent - Verzeichnis /etc/crowdsec/acquis.d sicherstellen
+      ansible.builtin.file:
+        path: /etc/crowdsec/acquis.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      when: (public_crowdsec_bouncer_agent_acquis | default([])) | length > 0
+
+    - name: CrowdSec Agent - Zusätzliche acquis.d-Dateien ausrollen
+      ansible.builtin.copy:
+        dest: "/etc/crowdsec/acquis.d/{{ item.filename }}"
+        content: "{{ item.content }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop: "{{ public_crowdsec_bouncer_agent_acquis | default([]) }}"
+      notify: Restart crowdsec agent
+      when:
+        - (public_crowdsec_bouncer_agent_acquis | default([])) | length > 0
+        - not (item.skip_if_ssh_present | default(false) | bool)
+          or (public_crowdsec_bouncer_agent_ssh_present.rc | default(1)) != 0
+
+    - name: CrowdSec Agent - GitOps-acquis.d-Sync-Skript ausrollen
+      ansible.builtin.copy:
+        src: sync-crowdsec-docker-acquis.sh
+        dest: /usr/local/sbin/sync-crowdsec-docker-acquis
+        owner: root
+        group: root
+        mode: "0755"
+      when: public_crowdsec_bouncer_agent_docker_acquis_sync_enabled | bool
+
+    - name: CrowdSec Agent - Quellverzeichnis für GitOps-acquis.d sicherstellen
+      ansible.builtin.file:
+        path: "{{ public_crowdsec_bouncer_agent_docker_acquis_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      when: public_crowdsec_bouncer_agent_docker_acquis_sync_enabled | bool
+
+    - name: CrowdSec Agent - Systemd-Units für GitOps-acquis.d-Sync ausrollen
+      ansible.builtin.template:
+        src: "{{ item.src }}"
+        dest: "/etc/systemd/system/{{ item.dest }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - src: crowdsec-docker-acquis.service.j2
+          dest: crowdsec-docker-acquis.service
+        - src: crowdsec-docker-acquis.path.j2
+          dest: crowdsec-docker-acquis.path
+      register: public_crowdsec_bouncer_agent_sync_units
+      when: public_crowdsec_bouncer_agent_docker_acquis_sync_enabled | bool
+
+    - name: CrowdSec Agent - Systemd Daemon nach Sync-Units neu laden
+      ansible.builtin.systemd:
+        daemon_reload: true
+      when:
+        - public_crowdsec_bouncer_agent_docker_acquis_sync_enabled | bool
+        - public_crowdsec_bouncer_agent_sync_units.changed | default(false)
+        - not ansible_check_mode
+
+    - name: CrowdSec Agent - Path-Watcher für GitOps-acquis.d aktivieren
+      ansible.builtin.systemd:
+        name: crowdsec-docker-acquis.path
+        enabled: true
+        state: started
+      when:
+        - public_crowdsec_bouncer_agent_docker_acquis_sync_enabled | bool
+        - not ansible_check_mode
+
+    - name: CrowdSec Agent - Ausstehende Agent-Neustarts sofort ausführen
+      ansible.builtin.meta: flush_handlers
+      when: not ansible_check_mode
+
+    - name: CrowdSec Agent - Initialen GitOps-acquis.d-Sync ausführen
+      ansible.builtin.command:
+        cmd: "/usr/local/sbin/sync-crowdsec-docker-acquis {{ public_crowdsec_bouncer_agent_docker_acquis_dir }}"
+      register: public_crowdsec_bouncer_agent_initial_sync
+      changed_when: false
+      when:
+        - public_crowdsec_bouncer_agent_docker_acquis_sync_enabled | bool
+        - not ansible_check_mode

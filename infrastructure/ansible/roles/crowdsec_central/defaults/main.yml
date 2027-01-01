@@ -1,0 +1,6 @@
+---
+crowdsec_central_enabled: false
+crowdsec_central_scripts_dir: "/opt/docker/crowdsec-central"
+crowdsec_central_allowlist_on_unit_active: "5min"
+crowdsec_central_housekeeping_on_unit_active: "12h"
+crowdsec_central_report_on_calendar: "*-*-* 08:00:00"

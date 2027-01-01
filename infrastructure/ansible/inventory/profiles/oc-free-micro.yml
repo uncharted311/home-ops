@@ -1,0 +1,106 @@
+---
+# Wiederverwendbares OS-Profil für Oracle Free Tier (AMD E2.1.Micro: 1/8 OCPU, ~1 GiB RAM)
+# Aktivierung pro Host in inventory/hosts.yml über: guest_type: oc-free-micro
+# Enthält ausschließlich OS- und Basis-Agent-Tuning (keine app-spezifische Konfiguration).
+
+# 2 GiB Swapfile gegen OOM-Freezes und Major-Page-Fault-Stalls
+bootstrap_swap_enabled: true
+bootstrap_swap_file: "/swapfile"
+bootstrap_swap_size_mb: 2048
+bootstrap_swap_swappiness: 10
+
+# Journald kompakt halten
+bootstrap_journald_max_use: "100M"
+bootstrap_journald_keep_free: "500M"
+
+# node_exporter ohne schweren systemd-Collector und ungenutzte Hardware-Collectoren
+bootstrap_node_exporter_extra_args: >-
+  --no-collector.systemd
+  --no-collector.hwmon
+  --no-collector.thermal_zone
+  --no-collector.mdadm
+  --no-collector.nfs
+  --no-collector.nfsd
+  --no-collector.zfs
+  --no-collector.btrfs
+  --no-collector.arp
+  --no-collector.infiniband
+  --no-collector.edac
+  --no-collector.nvme
+  --no-collector.fibrechannel
+  --no-collector.powersupplyclass
+bootstrap_node_exporter_disable_timers:
+  - prometheus-node-exporter-apt.timer
+  - prometheus-node-exporter-nvme.timer
+  - prometheus-node-exporter-smartmon.timer
+
+# Nicht benötigte Ubuntu-/Cloud-Dienste deaktivieren
+# Bewusst aktiv bleiben: docker, ssh, cron, crowdsec, crowdsec-hubupdate.timer,
+# crowdsec-firewall-bouncer, systemd-timesyncd, unattended-upgrades, auditd
+bootstrap_disable_services:
+  - snapd.service
+  - snapd.socket
+  - snapd.seeded.service
+  - snap.canonical-livepatch.canonical-livepatchd.service
+  - ModemManager.service
+  - udisks2.service
+  - fwupd.service
+  - fwupd-refresh.timer
+  - packagekit.service
+  - apport.service
+  - openipmi.service
+  - rpcbind.service
+  - rpcbind.socket
+  - rpc-statd-notify.service
+  - iscsid.service
+  - iscsid.socket
+  - lxd-installer.socket
+
+# Kompakter Vector-Log-Shipper (mit voller Secret-Redaction, kleinem Buffer & Limits)
+log_shipper_enabled: true
+log_shipper_threads: 1
+log_shipper_buffer_max_bytes: 33554432
+log_shipper_batch_max_events: 100
+log_shipper_batch_timeout_secs: 10
+log_shipper_request_concurrency: 1
+log_shipper_memory_high: "112M"
+log_shipper_memory_max: "160M"
+log_shipper_nice: 10
+log_shipper_cpu_quota: "30%"
+
+# Monitoring & Timer drosseln
+public_vmagent_scrape_interval: "60s"
+public_vmagent_memory_max: "128M"
+public_vmagent_nice: 10
+fw_mgmt_timer_interval: "10min"
+public_crowdsec_bouncer_update_frequency: "60s"
+
+# Lokaler CrowdSec-Agent: Low-Memory-Drop-in + nur OS-Collections/SSH + generischer GitOps-Acquis-Sync
+public_crowdsec_bouncer_agent_lowmem_enabled: true
+public_crowdsec_bouncer_agent_gogc: 50
+public_crowdsec_bouncer_agent_gomemlimit: "140MiB"
+public_crowdsec_bouncer_agent_nice: 5
+public_crowdsec_bouncer_agent_memory_high: "160M"
+public_crowdsec_bouncer_agent_memory_max: "220M"
+public_crowdsec_bouncer_agent_collections:
+  - crowdsecurity/linux
+  - crowdsecurity/sshd
+public_crowdsec_bouncer_agent_acquis:
+  - filename: "90-home-ops-ssh.yaml"
+    skip_if_ssh_present: true
+    content: |
+      source: journalctl
+      journalctl_filter:
+        - "_SYSTEMD_UNIT=ssh.service"
+        - "_SYSTEMD_UNIT=sshd.service"
+      labels:
+        type: syslog
+      ---
+public_crowdsec_bouncer_agent_docker_acquis_sync_enabled: true
+
+# PatchMon ohne OpenSCAP (sprengt 1 GiB RAM)
+patchmon_agent_manage_integrations: true
+patchmon_agent_integration_docker: true
+patchmon_agent_integration_compliance: "on-demand"
+patchmon_agent_integration_docker_bench: false
+patchmon_agent_integration_openscap: false

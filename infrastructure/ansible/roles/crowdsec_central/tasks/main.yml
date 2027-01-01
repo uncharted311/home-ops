@@ -1,0 +1,127 @@
+---
+- name: CrowdSec Central - Debian/Ubuntu mit systemd prüfen
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == "Debian"
+      - ansible_facts['service_mgr'] == "systemd"
+    fail_msg: "Die Rolle crowdsec_central erfordert Debian/Ubuntu mit systemd."
+  when: crowdsec_central_enabled | bool
+
+- name: CrowdSec Central - Voraussetzungen (jq, curl) sicherstellen
+  ansible.builtin.apt:
+    name:
+      - curl
+      - jq
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when: crowdsec_central_enabled | bool
+
+- name: CrowdSec Central - Veraltete Host-Skripte unter /usr/local/bin entfernen
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /usr/local/bin/crowdsec_central_admin_whitelist.sh
+    - /usr/local/bin/crowdsec_housekeeping.sh
+    - /usr/local/bin/crowdsec_report.sh
+  when: crowdsec_central_enabled | bool
+
+- name: CrowdSec Central - Systemd Service-Units ausrollen
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.name }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [Unit]
+      Description={{ item.description }}
+      After=docker.service
+      Requires=docker.service
+      ConditionFileIsExecutable={{ item.script }}
+
+      [Service]
+      Type=oneshot
+      ExecStart={{ item.exec_start }}
+  loop:
+    - name: crowdsec-allowlist
+      description: Update CrowdSec Central Allowlist via DNS
+      script: "{{ crowdsec_central_scripts_dir }}/crowdsec_central_admin_whitelist.sh"
+      exec_start: >-
+        {{ crowdsec_central_scripts_dir }}/run-with-sops.sh
+        {{ crowdsec_central_scripts_dir }}/crowdsec_central_admin_whitelist.sh
+    - name: crowdsec-housekeeping
+      description: CrowdSec Central Database Housekeeping
+      script: "{{ crowdsec_central_scripts_dir }}/crowdsec_housekeeping.sh"
+      exec_start: "{{ crowdsec_central_scripts_dir }}/crowdsec_housekeeping.sh"
+    - name: crowdsec-report
+      description: CrowdSec Central Daily Discord Report
+      script: "{{ crowdsec_central_scripts_dir }}/crowdsec_report.sh"
+      exec_start: >-
+        {{ crowdsec_central_scripts_dir }}/run-with-sops.sh
+        {{ crowdsec_central_scripts_dir }}/crowdsec_report.sh
+  notify: Reload systemd for crowdsec_central
+  when: crowdsec_central_enabled | bool
+
+- name: CrowdSec Central - Systemd Timer-Units ausrollen
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.name }}.timer"
+    owner: root
+    group: root
+    mode: "0644"
+    content: "{{ item.content }}"
+  loop:
+    - name: crowdsec-allowlist
+      content: |
+        [Unit]
+        Description=Run CrowdSec Allowlist Update every {{ crowdsec_central_allowlist_on_unit_active }}
+
+        [Timer]
+        OnBootSec=1min
+        OnUnitActiveSec={{ crowdsec_central_allowlist_on_unit_active }}
+        AccuracySec=10s
+
+        [Install]
+        WantedBy=timers.target
+    - name: crowdsec-housekeeping
+      content: |
+        [Unit]
+        Description=Run CrowdSec Housekeeping every {{ crowdsec_central_housekeeping_on_unit_active }}
+
+        [Timer]
+        OnBootSec=15min
+        OnUnitActiveSec={{ crowdsec_central_housekeeping_on_unit_active }}
+        AccuracySec=1m
+
+        [Install]
+        WantedBy=timers.target
+    - name: crowdsec-report
+      content: |
+        [Unit]
+        Description=Run CrowdSec Daily Status Report
+
+        [Timer]
+        OnCalendar={{ crowdsec_central_report_on_calendar }}
+        Persistent=true
+
+        [Install]
+        WantedBy=timers.target
+  notify: Restart crowdsec_central timers
+  when: crowdsec_central_enabled | bool
+
+- name: CrowdSec Central - Ausstehende Systemd-Handler sofort ausführen
+  ansible.builtin.meta: flush_handlers
+  when: crowdsec_central_enabled | bool
+
+- name: CrowdSec Central - Systemd Timer aktivieren und starten
+  ansible.builtin.systemd:
+    name: "{{ item }}.timer"
+    enabled: true
+    state: started
+  loop:
+    - crowdsec-allowlist
+    - crowdsec-housekeeping
+    - crowdsec-report
+  when:
+    - crowdsec_central_enabled | bool
+    - not ansible_check_mode

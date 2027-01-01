@@ -3,6 +3,15 @@ bootstrap_proxmox_guest: "{{ proxmox_guest | default(false) }}"
 bootstrap_is_lxc: "{{ (proxmox_type | default('') | string | lower) == 'lxc' or (ansible_facts['virtualization_type'] | default('') | string | lower) == 'lxc' }}"
 bootstrap_node_exporter_enabled: "{{ not (bootstrap_is_lxc | bool) }}"
 bootstrap_node_exporter_listen_address: "{{ '127.0.0.1:9100' if ('public' in group_names) else ':9100' }}"
+bootstrap_node_exporter_extra_args: ""
+bootstrap_node_exporter_disable_timers: []
+bootstrap_disable_services: []
+bootstrap_journald_max_use: "500M"
+bootstrap_journald_keep_free: "1G"
+bootstrap_swap_enabled: false
+bootstrap_swap_file: "/swapfile"
+bootstrap_swap_size_mb: 2048
+bootstrap_swap_swappiness: 10
 bootstrap_hostname_domain: ""
 bootstrap_restart_services_on_apt_upgrade: []
 bootstrap_hardware_watchdog_enabled: true

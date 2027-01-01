@@ -5,3 +5,15 @@ public_crowdsec_bouncer_api_url: "https://crowdsec.seifert.dev:8443"
 public_crowdsec_bouncer_api_key: ""
 public_crowdsec_bouncer_update_frequency: "10s"
 public_crowdsec_bouncer_apt_suite: "{{ ansible_facts['distribution_release'] }}"
+
+# Optionales Low-Memory-Tuning & Acquis-Pflege für lokalen Host-crowdsec.service (falls vorhanden)
+public_crowdsec_bouncer_agent_lowmem_enabled: false
+public_crowdsec_bouncer_agent_gogc: 50
+public_crowdsec_bouncer_agent_gomemlimit: "140MiB"
+public_crowdsec_bouncer_agent_nice: 5
+public_crowdsec_bouncer_agent_memory_high: "160M"
+public_crowdsec_bouncer_agent_memory_max: "220M"
+public_crowdsec_bouncer_agent_collections: []
+public_crowdsec_bouncer_agent_acquis: []
+public_crowdsec_bouncer_agent_docker_acquis_sync_enabled: false
+public_crowdsec_bouncer_agent_docker_acquis_dir: "/opt/docker/crowdsec/acquis.d"

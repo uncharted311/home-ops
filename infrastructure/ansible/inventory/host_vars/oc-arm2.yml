@@ -4,3 +4,6 @@
 bootstrap_auto_reboot_cron_hour: "6"
 bootstrap_auto_reboot_cron_minute: "30"
 bootstrap_auto_reboot_max_delay_seconds: 180
+
+# Systemd-Timer für /opt/docker/crowdsec-central/ verwalten
+crowdsec_central_enabled: true

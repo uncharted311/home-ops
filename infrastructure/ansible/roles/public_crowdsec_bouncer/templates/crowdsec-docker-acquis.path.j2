@@ -1,0 +1,10 @@
+[Unit]
+Description=Watch GitOps CrowdSec acquis.d directory ({{ public_crowdsec_bouncer_agent_docker_acquis_dir }})
+
+[Path]
+PathChanged={{ public_crowdsec_bouncer_agent_docker_acquis_dir }}
+PathModified={{ public_crowdsec_bouncer_agent_docker_acquis_dir }}
+Unit=crowdsec-docker-acquis.service
+
+[Install]
+WantedBy=multi-user.target

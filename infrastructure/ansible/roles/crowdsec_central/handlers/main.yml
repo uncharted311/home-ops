@@ -1,0 +1,16 @@
+---
+- name: Reload systemd for crowdsec_central
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: not ansible_check_mode
+
+- name: Restart crowdsec_central timers
+  ansible.builtin.systemd:
+    name: "{{ item }}.timer"
+    daemon_reload: true
+    state: restarted
+  loop:
+    - crowdsec-allowlist
+    - crowdsec-housekeeping
+    - crowdsec-report
+  when: not ansible_check_mode

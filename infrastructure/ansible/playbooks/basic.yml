@@ -305,6 +305,22 @@
   hosts: bootstrap_ready_hosts
   become: true
   gather_facts: false
+  pre_tasks:
+    - name: Host-Profilname (guest_type) validieren
+      ansible.builtin.assert:
+        that:
+          - guest_type is match('^[a-z0-9][a-z0-9_-]*$')
+        fail_msg: "Ungültiger guest_type '{{ guest_type }}' auf '{{ inventory_hostname }}' (erlaubt: a-z, 0-9, _, -)."
+      when: (guest_type | default('') | string | length) > 0
+      tags:
+        - always
+
+    - name: Host-Profil aus inventory/profiles laden (falls guest_type gesetzt)
+      ansible.builtin.include_vars:
+        file: "{{ inventory_dir }}/profiles/{{ guest_type }}.yml"
+      when: (guest_type | default('') | string | length) > 0
+      tags:
+        - always
   roles:
     - role: bootstrap
       tags:

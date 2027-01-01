@@ -152,6 +152,15 @@
   ansible.builtin.include_tasks: debian.yml
   when: ansible_facts['os_family'] == "Debian"
 
+- name: Bootstrap - Swapfile einrichten (falls für Host aktiviert)
+  ansible.builtin.include_tasks: swap.yml
+  when:
+    - bootstrap_swap_enabled | bool
+    - ansible_facts['os_family'] == "Debian"
+    - not (bootstrap_is_lxc | bool)
+  tags:
+    - swap
+
 - name: Bootstrap - Alpine - OS-spezifische Pakete & Dienste einrichten
   ansible.builtin.include_tasks: alpine.yml
   when: ansible_facts['os_family'] == "Alpine"

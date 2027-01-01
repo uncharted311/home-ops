@@ -5,9 +5,21 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=/usr/local/bin/vector --config /etc/vector/vector.yaml
+ExecStart=/usr/local/bin/vector{% if (log_shipper_threads | int) > 0 %} --threads {{ log_shipper_threads | int }}{% endif %} --config /etc/vector/vector.yaml
 Restart=always
 RestartSec=10
+{% if (log_shipper_nice | string | length) > 0 %}
+Nice={{ log_shipper_nice }}
+{% endif %}
+{% if (log_shipper_cpu_quota | string | length) > 0 %}
+CPUQuota={{ log_shipper_cpu_quota }}
+{% endif %}
+{% if (log_shipper_memory_high | string | length) > 0 %}
+MemoryHigh={{ log_shipper_memory_high }}
+{% endif %}
+{% if (log_shipper_memory_max | string | length) > 0 %}
+MemoryMax={{ log_shipper_memory_max }}
+{% endif %}
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict

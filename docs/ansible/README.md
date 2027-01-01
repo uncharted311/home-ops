@@ -22,4 +22,4 @@ Quelle für Hostnamen, IPs und Virtualisierung ist ausschließlich [`hosts.yml`]
 ## Playbooks, Tags & Role-Tasks
 Vor Aussagen zu OS, Pfaden, Paketen oder Diensten jeweilige Role-Tasks unter [`infrastructure/ansible/roles/`](../../infrastructure/ansible/roles/) prüfen:
 - [`basic.yml`](../../infrastructure/ansible/playbooks/basic.yml): `bootstrap` (`alpine.yml`, `debian.yml`, `alpine_gpu.yml`, `network.yml`, `nfs.yml`, `sops.yml`, `tun.yml`, `watchdog.yml`, `auto_reboot.yml`), `patchmon_agent`, `public_firewall` (`firewall`), `public_crowdsec_bouncer` (`crowdsec`), `public_vmagent` (`vmagent`, `monitoring`), `log_shipper` (`logging`; `cleanup_lxc.yml` auf LXC), `public_backup` (`backup`), `reboot`.
-- [`docker_hosts.yml`](../../infrastructure/ansible/playbooks/docker_hosts.yml): `docker` (`alpine.yml`, `debian.yml`), `komodo_core` (`komodo`), `komodo_periphery`.
+- [`docker_hosts.yml`](../../infrastructure/ansible/playbooks/docker_hosts.yml): `docker` (`alpine.yml`, `debian.yml`), `komodo_core` (`komodo`), `komodo_periphery`, `crowdsec_central` (`oc-arm2`-Timer unter `/opt/docker/crowdsec-central/`).

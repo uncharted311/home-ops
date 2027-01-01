@@ -22,3 +22,11 @@
     - role: komodo_periphery
       tags:
         - komodo_periphery
+
+- name: CrowdSec-Central Host-Timer ausrollen
+  hosts: docker_hosts
+  become: true
+  roles:
+    - role: crowdsec_central
+      tags:
+        - crowdsec_central

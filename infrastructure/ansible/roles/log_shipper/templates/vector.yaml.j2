@@ -273,6 +273,19 @@ sinks:
       strategy: basic
       user: "{{ log_shipper_username }}"
       password: "SECRET[local.vl_ingest_password]"
+{% if (log_shipper_batch_max_events | int) > 0 or (log_shipper_batch_timeout_secs | int) > 0 %}
+    batch:
+{% if (log_shipper_batch_max_events | int) > 0 %}
+      max_events: {{ log_shipper_batch_max_events | int }}
+{% endif %}
+{% if (log_shipper_batch_timeout_secs | int) > 0 %}
+      timeout_secs: {{ log_shipper_batch_timeout_secs | int }}
+{% endif %}
+{% endif %}
+{% if (log_shipper_request_concurrency | int) > 0 %}
+    request:
+      concurrency: {{ log_shipper_request_concurrency | int }}
+{% endif %}
     buffer:
       type: disk
       max_size: {{ log_shipper_buffer_max_bytes }}

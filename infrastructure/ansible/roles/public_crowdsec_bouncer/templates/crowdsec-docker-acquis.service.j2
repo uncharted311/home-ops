@@ -1,0 +1,7 @@
+[Unit]
+Description=Sync GitOps CrowdSec acquis.d files into /etc/crowdsec/acquis.d
+After=crowdsec.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/sync-crowdsec-docker-acquis {{ public_crowdsec_bouncer_agent_docker_acquis_dir }}

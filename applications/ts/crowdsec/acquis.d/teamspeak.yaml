@@ -1,0 +1,5 @@
+filenames:
+  - /opt/docker/teamspeak/logs/ts3server_*.log
+labels:
+  type: teamspeak3
+---

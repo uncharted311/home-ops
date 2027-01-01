@@ -15,6 +15,15 @@ ExecStart=/usr/local/bin/vmagent \
   -memory.allowedPercent=10
 Restart=always
 RestartSec=10
+{% if (public_vmagent_nice | string | length) > 0 %}
+Nice={{ public_vmagent_nice }}
+{% endif %}
+{% if (public_vmagent_cpu_quota | string | length) > 0 %}
+CPUQuota={{ public_vmagent_cpu_quota }}
+{% endif %}
+{% if (public_vmagent_memory_max | string | length) > 0 %}
+MemoryMax={{ public_vmagent_memory_max }}
+{% endif %}
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict

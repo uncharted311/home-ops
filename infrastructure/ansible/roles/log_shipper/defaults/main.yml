@@ -13,3 +13,11 @@ log_shipper_username: "{{ (vl_ingest_user | default('')) if ('public' in group_n
 log_shipper_password: "{{ (vl_ingest_password | default('')) if ('public' in group_names) else (vl_ingest_onprem_password | default('')) }}"
 log_shipper_docker_socket: "/var/run/docker.sock"
 log_shipper_buffer_max_bytes: 268435488
+log_shipper_threads: 0
+log_shipper_batch_max_events: 0
+log_shipper_batch_timeout_secs: 0
+log_shipper_request_concurrency: 0
+log_shipper_memory_high: ""
+log_shipper_memory_max: ""
+log_shipper_nice: ""
+log_shipper_cpu_quota: ""
