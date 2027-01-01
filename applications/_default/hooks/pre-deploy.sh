@@ -9,6 +9,13 @@ has_compose_match() {
   [ -f "$COMPOSE_FILE" ] && grep -qE "$1" "$COMPOSE_FILE" 2>/dev/null
 }
 
+clean_dir_files() {
+  _dir="$1"
+  _pat="${2:-*}"
+  [ -d "$_dir" ] || return 0
+  find "$_dir" -maxdepth 1 -name "$_pat" \( -type f -o -type l \) -exec rm -f {} +
+}
+
 # 1. Host-Basisverzeichnis & leere .env bei Erst-Deployment
 mkdir -p /opt/docker
 if [ ! -f /opt/docker/.env ]; then
@@ -19,7 +26,9 @@ fi
 # 2. Nginx-Configs (/opt/docker/nginx)
 if has_compose_match 'image:[[:space:]]*.*nginx|/opt/docker/nginx/'; then
   mkdir -p /opt/docker/nginx/includes /opt/docker/nginx/templates
-  rm -f /opt/docker/nginx/*.conf /opt/docker/nginx/includes/* /opt/docker/nginx/templates/*
+  clean_dir_files /opt/docker/nginx '*.conf'
+  clean_dir_files /opt/docker/nginx/includes
+  clean_dir_files /opt/docker/nginx/templates
 
   if [ -f "./nginx/nginx.conf" ]; then
     cp -fL "./nginx/nginx.conf" /opt/docker/nginx/nginx.conf
@@ -59,7 +68,10 @@ fi
 # 3. OpenResty-Configs (/opt/docker/openresty)
 if [ -d "./openresty" ] || has_compose_match 'image:[[:space:]]*.*openresty|/opt/docker/openresty/'; then
   mkdir -p /opt/docker/openresty/includes /opt/docker/openresty/sites /opt/docker/openresty/templates /opt/docker/openresty/sites-enabled /opt/docker/openresty/logs
-  rm -f /opt/docker/openresty/*.conf /opt/docker/openresty/includes/* /opt/docker/openresty/sites/* /opt/docker/openresty/templates/*
+  clean_dir_files /opt/docker/openresty '*.conf'
+  clean_dir_files /opt/docker/openresty/includes
+  clean_dir_files /opt/docker/openresty/sites
+  clean_dir_files /opt/docker/openresty/templates
   if [ -f "./openresty/nginx.conf" ]; then
     cp -fL "./openresty/nginx.conf" /opt/docker/openresty/nginx.conf
   fi
@@ -89,7 +101,7 @@ fi
 # 5. Host-Skripte (/opt/docker/scripts & /opt/docker/crowdsec-central)
 if [ -d "./scripts" ] && has_compose_match '/opt/docker/scripts([:/]|$)'; then
   mkdir -p /opt/docker/scripts
-  rm -f /opt/docker/scripts/*
+  clean_dir_files /opt/docker/scripts
   for f in ./scripts/*; do
     if [ -f "$f" ]; then
       cp -fL "$f" /opt/docker/scripts/
@@ -100,7 +112,7 @@ fi
 
 if [ -d "./scripts" ] && has_compose_match '/opt/docker/crowdsec-central'; then
   mkdir -p /opt/docker/crowdsec-central
-  rm -f /opt/docker/crowdsec-central/*.sh
+  clean_dir_files /opt/docker/crowdsec-central '*.sh'
   for f in ./scripts/*.sh; do
     if [ -f "$f" ]; then
       cp -fL "$f" /opt/docker/crowdsec-central/
@@ -126,7 +138,9 @@ fi
 if [ -d "./crowdsec" ]; then
   if [ -d "./crowdsec/acquis.d" ] && has_compose_match '/opt/docker/crowdsec/acquis\.d'; then
     mkdir -p /opt/docker/crowdsec/acquis.d
-    rm -f /opt/docker/crowdsec/acquis.d/*.conf /opt/docker/crowdsec/acquis.d/*.yml /opt/docker/crowdsec/acquis.d/*.yaml
+    clean_dir_files /opt/docker/crowdsec/acquis.d '*.conf'
+    clean_dir_files /opt/docker/crowdsec/acquis.d '*.yml'
+    clean_dir_files /opt/docker/crowdsec/acquis.d '*.yaml'
     for f in ./crowdsec/acquis.d/*; do
       if [ -f "$f" ]; then
         cp -fL "$f" /opt/docker/crowdsec/acquis.d/
@@ -136,7 +150,7 @@ if [ -d "./crowdsec" ]; then
 
   if [ -d "./crowdsec/scripts" ] && has_compose_match '/opt/docker/crowdsec/scripts'; then
     mkdir -p /opt/docker/crowdsec/scripts
-    rm -f /opt/docker/crowdsec/scripts/*
+    clean_dir_files /opt/docker/crowdsec/scripts
     for f in ./crowdsec/scripts/*; do
       if [ -f "$f" ]; then
         cp -fL "$f" /opt/docker/crowdsec/scripts/
@@ -155,7 +169,9 @@ if [ -d "./crowdsec" ]; then
     for cs_dir in ./crowdsec/*; do
       [ -d "$cs_dir" ] || continue
       cs_name="$(basename "$cs_dir")"
-      [ "$cs_name" = "scripts" ] && continue
+      if [ "$cs_name" = "scripts" ]; then
+        continue
+      fi
       if [ "$cs_name" = "acquis.d" ] && has_compose_match '/opt/docker/crowdsec/acquis\.d'; then
         continue
       fi
@@ -164,7 +180,9 @@ if [ -d "./crowdsec" ]; then
     done
   elif [ -d "./crowdsec/acquis.d" ] && ! has_compose_match '/opt/docker/crowdsec/acquis\.d'; then
     mkdir -p /opt/docker/crowdsec/acquis.d
-    rm -f /opt/docker/crowdsec/acquis.d/*.conf /opt/docker/crowdsec/acquis.d/*.yml /opt/docker/crowdsec/acquis.d/*.yaml
+    clean_dir_files /opt/docker/crowdsec/acquis.d '*.conf'
+    clean_dir_files /opt/docker/crowdsec/acquis.d '*.yml'
+    clean_dir_files /opt/docker/crowdsec/acquis.d '*.yaml'
     for f in ./crowdsec/acquis.d/*; do
       if [ -f "$f" ]; then
         cp -fL "$f" /opt/docker/crowdsec/acquis.d/

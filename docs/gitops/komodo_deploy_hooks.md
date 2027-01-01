@@ -12,10 +12,10 @@ Zentrale, generische Hook-Skripte für alle `applications/`-Stacks im Repo statt
 
 Komodo führt Hooks direkt im geklonten `Run Directory` (`applications/<stack>`) aus. Daher reicht pro Stack einmalig:
 
-| Hook | Befehl in Komodo-UI | Ausnahmen |
-| --- | --- | --- |
-| **Pre-Deploy** | `sh ../_default/hooks/pre-deploy.sh` | `gitops-dispatcher`: `sh ./scripts/pre-deploy.sh` |
-| **Post-Deploy** | `sh ../_default/hooks/post-deploy.sh` | optional weglassen bei Stacks ohne Bind-Mounts (`ts`, `newt`, `honeypot64`) |
+| Hook | `Path` in Komodo-UI | Befehl in Komodo-UI | Ausnahmen |
+| --- | --- | --- | --- |
+| **Pre-Deploy** | *(leer)* | `sh ../_default/hooks/pre-deploy.sh` | `gitops-dispatcher`: `sh ./scripts/pre-deploy.sh` |
+| **Post-Deploy** | *(leer)* | `sh ../_default/hooks/post-deploy.sh` | optional weglassen bei Stacks ohne Bind-Mounts (`ts`, `newt`, `honeypot64`) |
 
 Änderungen an `applications/_default/hooks/*.sh` wirken automatisch ab dem nächsten Deploy des jeweiligen Stacks (triggern über `gitops-dispatcher` bewusst keinen Massen-Redeploy aller 20+ Stacks; im Gegensatz zu `applications/_default/{nginx,certbot}/`).
 
