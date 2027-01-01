@@ -462,12 +462,12 @@
             "uid": "victorialogs"
           },
           "editorMode": "code",
-          "expr": "host:~\"^(${host:regex})$\" (container_name:~\"^(crowdsec|openresty|traefik|nginx|caddy).*$\" OR _msg:~\"(crowdsec|appsec|banned)\") NOT _msg:~\"blocklist-import\" NOT _msg:~\"allowlisted\" _msg:~\"(?i)${search}\" | sort by (_time desc) | limit 300",
+          "expr": "host:~\"^(${host:regex})$\" ${event_filter} NOT _msg:~\"blocklist-import\" NOT _msg:~\"allowlisted\" _msg:~\"(?i)${search}\" | sort by (_time desc) | limit 300",
           "queryType": "instant",
           "refId": "A"
         }
       ],
-      "title": "Vollständige CrowdSec- & Proxy-Korrelation (nach IP/URL/Host filterbar)",
+      "title": "Gezielte CrowdSec- & WAF-Details (per Event-Filter & Suche)",
       "type": "logs"
     }
   ],
@@ -508,6 +508,48 @@
         "regex": "",
         "sort": 1,
         "type": "query"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": "Alle Security-Events",
+          "value": "(_msg:~\"WAF block:\" OR _msg:~\"performed '\" OR (_msg:~\"ban on Ip\" NOT _msg:~\"blocklist-import\") OR _msg:~\"/crowdsec-internal/challenge\" OR _msg:~\"\\\" 403 \" OR _msg:~\"\\\" 429 \")"
+        },
+        "hide": 0,
+        "includeAll": false,
+        "label": "Event-Filter (Details unten)",
+        "multi": false,
+        "name": "event_filter",
+        "options": [
+          {
+            "selected": true,
+            "text": "Alle Security-Events",
+            "value": "(_msg:~\"WAF block:\" OR _msg:~\"performed '\" OR (_msg:~\"ban on Ip\" NOT _msg:~\"blocklist-import\") OR _msg:~\"/crowdsec-internal/challenge\" OR _msg:~\"\\\" 403 \" OR _msg:~\"\\\" 429 \")"
+          },
+          {
+            "selected": false,
+            "text": "Nur AppSec WAF-Blocks",
+            "value": "(_msg:~\"WAF block:\" OR _msg:~\"appsec-vpatch\")"
+          },
+          {
+            "selected": false,
+            "text": "Nur Bot-Challenges",
+            "value": "_msg:~\"/crowdsec-internal/challenge\""
+          },
+          {
+            "selected": false,
+            "text": "Nur LAPI-Bans & Szenarien",
+            "value": "((host:oc-arm2 container_name:crowdsec _msg:~\"ban on Ip\" NOT _msg:~\"blocklist-import\") OR _msg:~\"performed '\")"
+          },
+          {
+            "selected": false,
+            "text": "Nur HTTP 403 / 429 Blocks",
+            "value": "(_msg:~\"\\\" 403 \" OR _msg:~\"\\\" 429 \")"
+          }
+        ],
+        "query": "Alle Security-Events : (_msg:~\"WAF block:\" OR _msg:~\"performed '\" OR (_msg:~\"ban on Ip\" NOT _msg:~\"blocklist-import\") OR _msg:~\"/crowdsec-internal/challenge\" OR _msg:~\"\\\" 403 \" OR _msg:~\"\\\" 429 \"), Nur AppSec WAF-Blocks : (_msg:~\"WAF block:\" OR _msg:~\"appsec-vpatch\"), Nur Bot-Challenges : _msg:~\"/crowdsec-internal/challenge\", Nur LAPI-Bans & Szenarien : ((host:oc-arm2 container_name:crowdsec _msg:~\"ban on Ip\" NOT _msg:~\"blocklist-import\") OR _msg:~\"performed '\"), Nur HTTP 403 / 429 Blocks : (_msg:~\"\\\" 403 \" OR _msg:~\"\\\" 429 \")",
+        "skipUrlSync": false,
+        "type": "custom"
       },
       {
         "current": {
