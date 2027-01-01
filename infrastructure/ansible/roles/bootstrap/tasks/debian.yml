@@ -272,33 +272,6 @@
     - /usr/local/sbin/apt-restart-updated-services
   when: (bootstrap_restart_services_on_apt_upgrade | default([]) | length) == 0
 
-- name: Bootstrap - Debian - Aktive Dienste für optionale Deaktivierung einlesen
-  ansible.builtin.service_facts:
-  when:
-    - ((bootstrap_node_exporter_disable_timers | default([])) | length > 0) or ((bootstrap_disable_services | default([])) | length > 0)
-
-- name: Bootstrap - Debian - Unnötige Node-Exporter Textfile-Timer deaktivieren
-  ansible.builtin.systemd:
-    name: "{{ item }}"
-    enabled: false
-    state: stopped
-  loop: "{{ bootstrap_node_exporter_disable_timers | default([]) }}"
-  when:
-    - (bootstrap_node_exporter_disable_timers | default([])) | length > 0
-    - item in (ansible_facts.services | default({}))
-    - not ansible_check_mode
-
-- name: Bootstrap - Debian - Unnötige Systemdienste/Sockets auf Low-RAM-Hosts deaktivieren
-  ansible.builtin.systemd:
-    name: "{{ item }}"
-    enabled: false
-    state: stopped
-  loop: "{{ bootstrap_disable_services | default([]) }}"
-  when:
-    - (bootstrap_disable_services | default([])) | length > 0
-    - item in (ansible_facts.services | default({}))
-    - not ansible_check_mode
-
 - name: Bootstrap - Debian - Verzeichnis für journald-Drop-in sicherstellen
   ansible.builtin.file:
     path: /etc/systemd/journald.conf.d

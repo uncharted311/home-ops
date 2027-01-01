@@ -38,22 +38,22 @@ bootstrap_node_exporter_disable_timers:
 # Bewusst aktiv bleiben: docker, ssh, cron, crowdsec, crowdsec-hubupdate.timer,
 # crowdsec-firewall-bouncer, systemd-timesyncd, unattended-upgrades, auditd
 bootstrap_disable_services:
-  - snapd.service
   - snapd.socket
-  - snapd.seeded.service
   - snap.canonical-livepatch.canonical-livepatchd.service
+  - snapd.service
+  - snapd.seeded.service
   - ModemManager.service
   - udisks2.service
-  - fwupd.service
   - fwupd-refresh.timer
+  - fwupd.service
   - packagekit.service
   - apport.service
   - openipmi.service
-  - rpcbind.service
   - rpcbind.socket
   - rpc-statd-notify.service
-  - iscsid.service
+  - rpcbind.service
   - iscsid.socket
+  - iscsid.service
   - lxd-installer.socket
 
 # Kompakter Vector-Log-Shipper (mit voller Secret-Redaction, kleinem Buffer & Limits)

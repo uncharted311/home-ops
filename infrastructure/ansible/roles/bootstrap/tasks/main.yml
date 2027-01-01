@@ -22,6 +22,35 @@
   tags:
     - always
 
+# Swap & Deaktivierung unnötiger Dienste VOR jedem APT-Lauf (verhindert OOM/Freeze auf 1-GiB-Hosts)
+- name: Bootstrap - Swapfile einrichten (falls für Host aktiviert)
+  ansible.builtin.include_tasks:
+    file: swap.yml
+    apply:
+      tags:
+        - swap
+        - lowmem
+  when:
+    - bootstrap_swap_enabled | bool
+    - ansible_facts['os_family'] == "Debian"
+    - not (bootstrap_is_lxc | bool)
+  tags:
+    - swap
+    - lowmem
+
+- name: Bootstrap - Unnötige Dienste/Timer vor Paketoperationen deaktivieren
+  ansible.builtin.include_tasks:
+    file: disable_services.yml
+    apply:
+      tags:
+        - lowmem
+  when:
+    - ansible_facts['os_family'] == "Debian"
+    - ((bootstrap_node_exporter_disable_timers | default([])) | length > 0)
+      or ((bootstrap_disable_services | default([])) | length > 0)
+  tags:
+    - lowmem
+
 - name: Bootstrap - Ziel-FQDN für System-Hostname ermitteln
   ansible.builtin.set_fact:
     bootstrap_target_fqdn: >-
@@ -151,15 +180,6 @@
 - name: Bootstrap - Debian - OS-spezifische Pakete & Dienste einrichten
   ansible.builtin.include_tasks: debian.yml
   when: ansible_facts['os_family'] == "Debian"
-
-- name: Bootstrap - Swapfile einrichten (falls für Host aktiviert)
-  ansible.builtin.include_tasks: swap.yml
-  when:
-    - bootstrap_swap_enabled | bool
-    - ansible_facts['os_family'] == "Debian"
-    - not (bootstrap_is_lxc | bool)
-  tags:
-    - swap
 
 - name: Bootstrap - Alpine - OS-spezifische Pakete & Dienste einrichten
   ansible.builtin.include_tasks: alpine.yml

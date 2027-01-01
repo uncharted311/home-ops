@@ -191,8 +191,13 @@
     - public_crowdsec_bouncer_docker_dropin.changed | default(false)
     - not ansible_check_mode
 
-- name: CrowdSec Firewall Bouncer - Aktive Systemd-Dienste für Docker-Check einlesen
-  ansible.builtin.service_facts:
+- name: CrowdSec Firewall Bouncer - Prüfen ob docker.service aktiv ist
+  ansible.builtin.command: # noqa: command-instead-of-module
+    cmd: systemctl is-active docker.service
+  register: public_crowdsec_bouncer_docker_active
+  changed_when: false
+  failed_when: false
+  check_mode: false
   when:
     - public_crowdsec_bouncer_enabled | bool
     - "'docker_hosts' in group_names"
@@ -207,7 +212,7 @@
   when:
     - public_crowdsec_bouncer_enabled | bool
     - "'docker_hosts' in group_names"
-    - ((ansible_facts.services | default({}))['docker.service'] | default({})).state | default('') == 'running'
+    - (public_crowdsec_bouncer_docker_active.rc | default(1)) == 0
 
 - name: CrowdSec Firewall Bouncer - Docker-Neustart bei fehlender NAT-Chain anfordern
   ansible.builtin.debug:
@@ -218,7 +223,7 @@
     - public_crowdsec_bouncer_enabled | bool
     - "'docker_hosts' in group_names"
     - not ansible_check_mode
-    - ((ansible_facts.services | default({}))['docker.service'] | default({})).state | default('') == 'running'
+    - (public_crowdsec_bouncer_docker_active.rc | default(1)) == 0
     - (public_crowdsec_bouncer_docker_nat.rc | default(0)) != 0
 
 - name: CrowdSec Firewall Bouncer - Ausstehende Handler sofort ausführen
@@ -227,8 +232,13 @@
     - public_crowdsec_bouncer_enabled | bool
     - not ansible_check_mode
 
-- name: CrowdSec Agent - Vorhandene Dienste prüfen (Low-Memory-Drop-in / Collections / Acquis)
-  ansible.builtin.service_facts:
+- name: CrowdSec Agent - Prüfen ob crowdsec.service vorhanden ist
+  ansible.builtin.command: # noqa: command-instead-of-module
+    cmd: systemctl show -p LoadState --value crowdsec.service
+  register: public_crowdsec_bouncer_agent_load_state
+  changed_when: false
+  failed_when: false
+  check_mode: false
   when:
     - (public_crowdsec_bouncer_agent_lowmem_enabled | bool)
       or ((public_crowdsec_bouncer_agent_collections | default([])) | length > 0)
@@ -237,7 +247,7 @@
 
 - name: CrowdSec Agent - Low-Memory-Tuning & Acquis für lokalen crowdsec.service anwenden
   when:
-    - "'crowdsec.service' in (ansible_facts.services | default({}))"
+    - (public_crowdsec_bouncer_agent_load_state.stdout | default('') | trim) == 'loaded'
     - (public_crowdsec_bouncer_agent_lowmem_enabled | bool)
       or ((public_crowdsec_bouncer_agent_collections | default([])) | length > 0)
       or ((public_crowdsec_bouncer_agent_acquis | default([])) | length > 0)

@@ -33,6 +33,10 @@
 
 ## Ausrollen & Prüfen
 ```bash
+# Bei Erst-Rollout / sehr wenig freiem RAM optional zuerst nur Swap + Dienst-Entschlackung:
+task ansible:base -- --limit oc-amd2 --tags lowmem
+
+# Danach (oder direkt, da lowmem jetzt VOR dem ersten APT-Lauf ausgeführt wird):
 task ansible:base -- --limit oc-amd2
 ```
 Nachprüfung auf dem Host:

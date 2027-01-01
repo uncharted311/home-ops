@@ -1,0 +1,32 @@
+---
+# Leichtgewichtige Alternative zu service_facts (vermeidet D-Bus-/Speicher-Last durch 400+ systemd-Units auf 1-GiB-Hosts)
+- name: Bootstrap - Unnötige Dienste, Sockets und Timer stoppen und deaktivieren
+  ansible.builtin.command:
+    argv: >-
+      {{
+        [
+          'sh', '-eu', '-c',
+          'units=$(systemctl list-unit-files --no-legend --no-pager --plain 2>/dev/null | cut -d" " -f1);
+           for u in "$@"; do
+             printf "%s\n" "$units" | grep -Fxq "$u" || continue;
+             en=$(systemctl is-enabled "$u" 2>/dev/null || true);
+             ac=$(systemctl is-active "$u" 2>/dev/null || true);
+             case "$en:$ac" in
+               disabled:inactive|disabled:failed|disabled:unknown|masked:inactive|masked:failed|masked:unknown|static:inactive|static:failed|indirect:inactive|indirect:failed) continue ;;
+             esac;
+             if [ "$en" = "enabled" ] || [ "$en" = "enabled-runtime" ] || [ "$ac" = "active" ] || [ "$ac" = "activating" ] || [ "$ac" = "reloading" ]; then
+               systemctl disable --now "$u" >/dev/null 2>&1 || systemctl stop "$u" >/dev/null 2>&1 || true;
+               echo "DISABLED:$u";
+             fi;
+           done',
+          '--'
+        ]
+        + (bootstrap_node_exporter_disable_timers | default([]))
+        + (bootstrap_disable_services | default([]))
+      }}
+  register: bootstrap_disabled_units
+  changed_when: "'DISABLED:' in (bootstrap_disabled_units.stdout | default(''))"
+  when:
+    - not ansible_check_mode
+    - ((bootstrap_node_exporter_disable_timers | default([])) | length > 0)
+      or ((bootstrap_disable_services | default([])) | length > 0)
