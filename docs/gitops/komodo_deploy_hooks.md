@@ -74,6 +74,15 @@ if [ -d "./scripts" ] && grep -qE '/opt/docker/scripts' docker-compose.yml 2>/de
   find /opt/docker/scripts -type f -name '*.sh' -exec chmod +x {} +
 fi
 
+if [ -d "./scripts" ] && grep -qE '/opt/docker/crowdsec-central' docker-compose.yml 2>/dev/null; then
+  mkdir -p /opt/docker/crowdsec-central
+  rm -f /opt/docker/crowdsec-central/*.sh
+  for f in ./scripts/*.sh; do
+    [ -f "$f" ] && cp -fL "$f" /opt/docker/crowdsec-central/
+  done
+  find /opt/docker/crowdsec-central -maxdepth 1 -type f -name '*.sh' -exec chmod +x {} +
+fi
+
 if [ -d "./crowdsec" ]; then
   if [ -d "./crowdsec/acquis.d" ] && grep -qE '/opt/docker/crowdsec/acquis\.d' docker-compose.yml 2>/dev/null; then
     mkdir -p /opt/docker/crowdsec/acquis.d
@@ -92,6 +101,9 @@ if [ -d "./crowdsec" ]; then
   fi
   if grep -qE '/opt/docker/crowdsec/config' docker-compose.yml 2>/dev/null; then
     mkdir -p /opt/docker/crowdsec/config
+    for cs_file in ./crowdsec/*; do
+      [ -f "$cs_file" ] && cp -fL "$cs_file" /opt/docker/crowdsec/config/
+    done
     for cs_dir in ./crowdsec/*; do
       [ -d "$cs_dir" ] || continue
       cs_name="$(basename "$cs_dir")"
@@ -152,7 +164,7 @@ if [ -d /opt/docker/openresty ] && docker ps --format '{{.Names}}' | grep -qx 'o
 fi
 
 if docker ps --format '{{.Names}}' | grep -qx 'crowdsec'; then
-  CROWDSEC_FILES=$(find /opt/docker/crowdsec/acquis.d /opt/docker/crowdsec/config/acquis.d /opt/docker/crowdsec/scripts -maxdepth 2 -type f \( -name "*.conf" -o -name "*.yml" -o -name "*.yaml" -o -name "*.sh" \) 2>/dev/null | sort)
+  CROWDSEC_FILES=$(find /opt/docker/crowdsec/acquis.d /opt/docker/crowdsec/config/acquis.d /opt/docker/crowdsec/config/notifications /opt/docker/crowdsec/config/profiles.yaml /opt/docker/crowdsec/scripts -maxdepth 2 -type f \( -name "*.conf" -o -name "*.yml" -o -name "*.yaml" -o -name "*.template" -o -name "*.sh" \) 2>/dev/null | sort)
   if [ -n "$CROWDSEC_FILES" ]; then
     CROWDSEC_HASH=$(printf '%s\n' "$CROWDSEC_FILES" | xargs md5sum | md5sum | cut -d' ' -f1)
     if [ "$CROWDSEC_HASH" != "$(cat /tmp/crowdsec_acquis_total.md5 2>/dev/null)" ]; then

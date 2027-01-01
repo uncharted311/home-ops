@@ -14,20 +14,26 @@ NGINX_MAP_FILE="/opt/docker/nginx/admin.conf/map_whitelist.conf"
 CACHE_DIR="/var/lib/crowdsec-allowlist-cache"
 LOCK_FILE="/var/run/crowdsec_allowlist.lock"
 
+DOMAIN="${SECRET_DOMAIN:-}"
+if [[ -z "$DOMAIN" ]]; then
+    echo "[!] FEHLER: SECRET_DOMAIN ist nicht gesetzt (via run-with-sops.sh starten)." >&2
+    exit 1
+fi
+
 # Dynamische Admin-Home-Hosts (für CrowdSec Allowlist UND Nginx-Dateien)
 ADMIN_HOME_HOSTS=(
-    "ipv4.seifert.dev"
-    "ipv6.seifert.dev"
+    "ipv4.${DOMAIN}"
+    "ipv6.${DOMAIN}"
 )
 
 # Statische Infrastruktur-Hosts (nur für CrowdSec Allowlist)
 INFRA_HOSTS=(
-    "ztna.seifert.dev"
-    "mail.seifert.dev"
-    "oc-arm2.seifert.dev"
-    "oc-arm1.seifert.dev"
-    "oc-amd2.seifert.dev"
-    "ts.seifert.dev"
+    "ztna.${DOMAIN}"
+    "mail.${DOMAIN}"
+    "oc-arm2.${DOMAIN}"
+    "oc-arm1.${DOMAIN}"
+    "oc-amd2.${DOMAIN}"
+    "ts.${DOMAIN}"
 )
 # ---------------------
 

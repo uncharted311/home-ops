@@ -1,5 +1,5 @@
 #!/bin/bash
-# Pfad: /usr/local/bin/crowdsec_housekeeping.sh
+# Pfad: /opt/docker/crowdsec-central/crowdsec_housekeeping.sh
 set -uo pipefail
 
 DB_CONTAINER="crowdsec-db"
@@ -7,6 +7,7 @@ CS_CONTAINER="crowdsec"
 DB_USER="crowdsec"
 DB_NAME="crowdsec"
 ALERT_RETENTION_DAYS="3" # Bei großen Listen auf 3 Tage verkürzt, um Ballast zu minimieren
+CROWDSEC_HISTORY_DAYS="180" # Abgelaufene origin='crowdsec'-Decisions für progressive Bans behalten
 LOG_FILE="/var/log/crowdsec_cleanup.log"
 LOCK_FILE="/var/run/crowdsec_housekeeping.lock"
 
@@ -35,12 +36,17 @@ if ! docker ps --format '{{.Names}}' | grep -Fxq "$DB_CONTAINER"; then
 fi
 
 # 1. ABGELAUFENE ENTSCHEIDUNGEN BEREINIGEN
-echo "[1/6] Bereinige abgelaufene Entscheidungen & Alerts..."
-if docker ps --format '{{.Names}}' | grep -Fxq "$CS_CONTAINER"; then
-    docker exec "$CS_CONTAINER" cscli alerts flush --max-age "${ALERT_RETENTION_DAYS}d" >/dev/null 2>&1 || true
-fi
-DEL_DEC=$(exec_sql "WITH deleted AS (DELETE FROM decisions WHERE until < now() - interval '2 hours' RETURNING 1) SELECT count(*) FROM deleted;" | xargs)
-echo "    -> $DEL_DEC abgelaufene Decisions entfernt (inkl. Bouncer-Sync-Puffer)."
+# Hinweis: Kein 'cscli alerts flush', da dieser verknüpfte Decisions per Cascade löscht
+# und die 180d-Wiederholungstäter-Historie zerstören würde. Schritt 3 bereinigt Alerts
+# gezielt nur dann, wenn keine zugehörigen Decisions mehr existieren.
+echo "[1/6] Bereinige abgelaufene Entscheidungen (origin='crowdsec' Historie: ${CROWDSEC_HISTORY_DAYS}d)..."
+DEL_DEC=$(exec_sql "WITH deleted AS (
+    DELETE FROM decisions
+    WHERE (coalesce(origin, '') <> 'crowdsec' AND until < now() - interval '2 hours')
+       OR (origin = 'crowdsec' AND until < now() - interval '${CROWDSEC_HISTORY_DAYS} days')
+    RETURNING 1
+) SELECT count(*) FROM deleted;" | xargs)
+echo "    -> $DEL_DEC abgelaufene Decisions entfernt (inkl. 2h Bouncer-Sync-Puffer für Nicht-CrowdSec-Origins)."
 
 # 2. SCHNELLERE DEDUPLIZIERUNG (In Chunks, um RAM/Locking auf ARM zu schützen)
 echo "[2/6] Entferne IP-Dubletten aus Blocklisten (schrittweise)..."

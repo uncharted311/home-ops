@@ -1,0 +1,110 @@
+name: ignore_bulk_imports
+filters:
+  - |
+    Alert.Scenario matches "^(import).*" ||
+    Alert.Scenario matches "^(external/).*" ||
+    Alert.Scenario contains "Admin Home" ||
+    Alert.Scenario contains "generic-test" ||
+    Alert.Scenario == "manual 'cscli decisions add'" ||
+    Alert.Scenario contains "external/blocklist"
+notifications: []
+on_success: break
+---
+name: silent_block_no_report
+filters:
+  - Alert.GetScenario() matches ".*(netfilter-ban).*"
+decisions:
+  - type: ban
+    duration: 72h
+on_success: break
+---
+# CIDR-Ranges niemals an AbuseIPDB melden (API akzeptiert nur Einzel-IPs)
+name: network_range_ban
+filters:
+  - Alert.Remediation == true
+  - Alert.GetScope() == 'Range'
+decisions:
+  - type: ban
+    duration: 720h
+notifications:
+  - discord_default
+on_success: break
+---
+# Fail-Closed: Private/Loopback/Link-Local/CGNAT/ULA-IPs niemals melden
+name: private_ip_no_report
+filters:
+  - Alert.Remediation == true
+  - Alert.GetScope() == 'Ip'
+  - 'Alert.GetValue() matches "^(10\\.|127\\.|172\\.(1[6-9]|2[0-9]|3[01])\\.|192\\.168\\.|169\\.254\\.|100\\.(6[4-9]|[7-9][0-9]|1[0-1][0-9]|12[0-7])\\.|0\\.|::1$|[fF][cCdD][0-9a-fA-F]{0,2}:|[fF][eE][89aAbB][0-9a-fA-F]{0,2}:)"'
+decisions:
+  - type: ban
+    duration: 1h
+notifications:
+  - discord_default
+on_success: break
+---
+# Weiche Bot-Challenges: Captcha statt Ban, kein AbuseIPDB
+name: web_captcha_remediation
+filters:
+  - Alert.Remediation == true
+  - Alert.GetScenario() matches ".*(appsec-bot-challenge-).*"
+decisions:
+  - type: captcha
+    duration: 24h
+notifications:
+  - discord_default
+on_success: break
+---
+# Höheres False-Positive-Risiko: Ban + Discord, aber kein AbuseIPDB
+name: soft_web_no_report
+filters:
+  - Alert.Remediation == true
+  - Alert.GetScope() == 'Ip'
+  - Alert.GetScenario() matches ".*(http-crawl-non_statics|nginx-req-limit-exceeded|http-bad-user-agent).*"
+decisions:
+  - type: ban
+    duration: 72h
+notifications:
+  - discord_default
+on_success: break
+---
+# Progressive Sperre (generisch auf installierte Collections abgestimmt):
+# 0->72h (3d), 1->168h (7d), 2->720h (30d), 3->2160h (90d), >=4->4320h (180d Cap)
+# 15m-Cooldown schützt vor Fehl-Eskalation & AbuseIPDB HTTP 429 bei Bursts
+name: high_confidence_progressive_report
+filters:
+  - Alert.Remediation == true
+  - Alert.GetScope() == 'Ip'
+  - Alert.GetScenario() matches ".*(ssh-|http-|vpatch-|appsec-vpatch|appsec-native|CVE-|_cve-|-cve-|vmware-|netgear_rce|postfix-|postscreen-|dovecot-|iptables-scan|pocketid-|-bf|_bf|_user_enum).*"
+  - GetDecisionsSinceCount(Alert.GetValue(), "15m") == 0
+decisions:
+  - type: ban
+    duration: 72h
+duration_expr: "Sprintf('%dh', GetDecisionsCount(Alert.GetValue()) == 0 ? 72 : (GetDecisionsCount(Alert.GetValue()) == 1 ? 168 : (GetDecisionsCount(Alert.GetValue()) == 2 ? 720 : (GetDecisionsCount(Alert.GetValue()) == 3 ? 2160 : 4320))))"
+notifications:
+  - discord_default
+  - report_abuse_ip_db
+on_success: break
+---
+# Cooldown-Fenster (<15m seit letzter Decision): Ban erneuern, kein doppelter AbuseIPDB-POST
+name: abuse_report_cooldown
+filters:
+  - Alert.Remediation == true
+  - Alert.GetScope() == 'Ip'
+  - GetDecisionsSinceCount(Alert.GetValue(), "15m") > 0
+decisions:
+  - type: ban
+    duration: 72h
+notifications:
+  - discord_default
+on_success: break
+---
+name: default_remediation
+filters:
+  - Alert.Remediation == true
+decisions:
+  - type: ban
+    duration: 72h
+notifications:
+  - discord_default
+on_success: break

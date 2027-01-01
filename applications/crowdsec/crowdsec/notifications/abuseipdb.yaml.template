@@ -1,0 +1,33 @@
+type: http
+name: report_abuse_ip_db
+log_level: info
+url: https://api.abuseipdb.com/api/v2/report
+method: POST
+headers:
+  Key: __CROWDSEC_ABUSEIPDB_API_KEY__
+  Accept: "application/json"
+  Content-Type: "application/x-www-form-urlencoded"
+
+format: |
+  {{- with index . 0 -}}
+  {{- $c := "15" -}}
+  {{- if contains .Scenario "crowdsecurity/test alert" -}}{{$c = "1"}}
+  {{- else if contains .Scenario "ssh-" -}}{{$c = "18,22"}}
+  {{- else if contains .Scenario "http-open-proxy" -}}{{$c = "9,21"}}
+  {{- else if contains .Scenario "http-sqli" -}}{{$c = "16,21"}}
+  {{- else if or (contains .Scenario "postfix-spam") (contains .Scenario "postscreen-rbl") -}}{{$c = "11"}}
+  {{- else if contains .Scenario "postfix-sasl" -}}{{$c = "11,18"}}
+  {{- else if contains .Scenario "postfix-non-smtp-command" -}}{{$c = "11,15"}}
+  {{- else if contains .Scenario "dovecot" -}}{{$c = "18"}}
+  {{- else if or (contains .Scenario "iptables-scan") (contains .Scenario "pf-scan-multi_ports") -}}{{$c = "14"}}
+  {{- else if or (contains .Scenario "http-bad-user-agent") (contains .Scenario "http-crawl") (contains .Scenario "nginx-req-limit") -}}{{$c = "19,21"}}
+  {{- else if contains .Scenario "CVE-2019-18935" -}}{{$c = "20,21"}}
+  {{- else if or (contains .Scenario "mariadb-bf") (contains .Scenario "mongodb-bf") (contains .Scenario "wireguard-auth") -}}{{$c = "18"}}
+  {{- else if or (contains .Scenario "paperless-ngx-bf") (contains .Scenario "pocketid-error-limit") (contains .Scenario "http-bf-") (contains .Scenario "http-generic-bf") (contains .Scenario "nextcloud-bf") (contains .Scenario "pfsense-gui-bf") (contains .Scenario "vaultwarden-bf") (contains .Scenario "authentik-bf") (contains .Scenario "prowlarr-bf") (contains .Scenario "radarr-bf") (contains .Scenario "sonarr-bf") (contains .Scenario "uptime-kuma-bf") (contains .Scenario "jellyseerr-bf") (contains .Scenario "windows-bf") -}}{{$c = "18,21"}}
+  {{- else if or (contains .Scenario "vpatch-") (contains .Scenario "appsec-vpatch") (contains .Scenario "CVE-") (contains .Scenario "http-cve") (contains .Scenario "http-probing") (contains .Scenario "http-sensitive-files") (contains .Scenario "http-technology-probing") (contains .Scenario "http-admin-interface") (contains .Scenario "http-wordpress") (contains .Scenario "http-backdoors") (contains .Scenario "http-path-traversal") (contains .Scenario "http-xss") (contains .Scenario "http-w00tw00t") (contains .Scenario "apache_log4j2") (contains .Scenario "spring4shell") (contains .Scenario "jira_cve") (contains .Scenario "netgear_rce") (contains .Scenario "thinkphp-cve") (contains .Scenario "vmware-") (contains .Scenario "f5-big-ip") (contains .Scenario "fortinet") (contains .Scenario "grafana") (contains .Scenario "pulse-secure") -}}{{$c = "15,21"}}
+  {{- end -}}
+  ip={{.Source.IP | urlquery}}&categories={{$c}}&comment=CrowdSec+detected+{{.Scenario | urlquery}}{{if .EventsCount}}+({{.EventsCount}}+events){{end}}
+  {{- end -}}
+
+group_wait: 1s
+group_threshold: 1

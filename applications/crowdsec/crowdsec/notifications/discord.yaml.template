@@ -1,0 +1,83 @@
+type: http
+name: discord_default
+
+url: __CROWDSEC_DISCORD_WEBHOOK_URL__
+method: POST
+
+headers:
+  Content-Type: application/json
+
+group_wait: 30s
+group_threshold: 1
+group_timeout: 2m
+
+max_retries: 1
+retry_delay: 10s
+timeout: 10s
+
+filter: |
+  Alert.Remediation == true
+
+format: |
+  {
+    "username": "CrowdSec-Central",
+    "embeds": [
+      {{- range $index, $alert := . }}
+      {{- if $index }},{{ end }}
+      {{- $uris := or (GetMeta $alert "target_uri") (GetMeta $alert "http_path") }}
+      {{- $hosts := GetMeta $alert "target_host" }}
+      {{- $rules := GetMeta $alert "rule_name" }}
+      {{- $verbs := GetMeta $alert "http_verb" }}
+      {{- $statuses := GetMeta $alert "http_status" }}
+      {{- $uas := GetMeta $alert "http_user_agent" }}
+      {
+        "title": "🚨 {{ $alert.Scenario }}",
+        "color": 15158332,
+        "description": "[[ CTI ]](https://app.crowdsec.net/cti/{{ $alert.Source.Value }}) | [[ AbuseIPDB ]](https://www.abuseipdb.com/check/{{ $alert.Source.Value }})\n\n**IP:** `{{ $alert.Source.Value }}`{{ if $alert.Source.Cn }} ({{ $alert.Source.Cn }}){{ end }}\n**AS:** `{{ if $alert.Source.AsName }}{{ $alert.Source.AsName }}{{ else if $alert.Source.AsNumber }}AS{{ $alert.Source.AsNumber }}{{ else }}-{{ end }}`\n**Sensor:** `{{ if $alert.MachineID }}{{ $alert.MachineID }}{{ else }}-{{ end }}`\n**Events:** `{{ $alert.EventsCount }}`",
+        "fields": [
+          {
+            "name": "🔨 Decision",
+            "value": {{ if $alert.Decisions }}"{{ (index $alert.Decisions 0).Type }} ({{ (index $alert.Decisions 0).Duration }} · {{ (index $alert.Decisions 0).Origin }})"{{ else }}"-"{{ end }},
+            "inline": true
+          }
+          {{- if $hosts }},
+          {
+            "name": "🌐 Ziel-Host",
+            "value": {{ ($hosts | uniq | join ", " | trunc 1000) | toJson }},
+            "inline": true
+          }
+          {{- end }}
+          {{- if $statuses }},
+          {
+            "name": "📡 HTTP",
+            "value": {{ (printf "%s %s" ($verbs | uniq | join "/") ($statuses | uniq | join "/")) | trim | trunc 1000 | toJson }},
+            "inline": true
+          }
+          {{- end }}
+          {{- if $rules }},
+          {
+            "name": "🛡️ WAF-Regel",
+            "value": {{ ($rules | uniq | join ", " | trunc 1000) | toJson }},
+            "inline": false
+          }
+          {{- end }}
+          {{- if $uris }},
+          {
+            "name": "🔗 Aufgerufene URLs",
+            "value": {{ ($uris | uniq | join "\n" | trunc 1000) | toJson }},
+            "inline": false
+          }
+          {{- end }}
+          {{- if $uas }},
+          {
+            "name": "🧭 User-Agent",
+            "value": {{ ($uas | uniq | join ", " | trunc 500) | toJson }},
+            "inline": false
+          }
+          {{- end }}
+        ],
+        "footer": { "text": "oc-arm2 | {{ $alert.CreatedAt }}" }
+      }
+      {{- end }}
+    ]
+  }

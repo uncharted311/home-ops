@@ -22,6 +22,27 @@
   "links": [],
   "panels": [
     {
+      "gridPos": {
+        "h": 2,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 20,
+      "options": {
+        "code": {
+          "language": "plaintext",
+          "showLineNumbers": false,
+          "showMiniMap": false
+        },
+        "content": "**IP-Check (ersetzt `crowdsec-webui`):** Oben unter **IP / Szenario / Pfad (Regex)** eine IP eintragen (z. B. `80.94.95.40`) und den Zeitraum auf **7d / 30d** stellen. Datenquelle ist **VictoriaLogs** (Log-Historie inkl. `ban on Ip` und `external/blocklist`, bis 30d Cold-Tier) – für den sekundengenauen Live-Stand in `crowdsec-db` (z. B. nach manuellem `cscli decisions delete` oder bei `CAPI`-Einträgen) gilt weiterhin `cscli decisions list -i <IP>` auf `oc-arm2`.",
+        "mode": "markdown"
+      },
+      "title": "",
+      "transparent": true,
+      "type": "text"
+    },
+    {
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"
@@ -50,9 +71,9 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 6,
+        "w": 4,
         "x": 0,
-        "y": 0
+        "y": 2
       },
       "id": 1,
       "options": {
@@ -101,6 +122,182 @@
               },
               {
                 "color": "red",
+                "value": 50
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 2
+      },
+      "id": 10,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "expr": "host:oc-arm2 container_name:crowdsec _msg:~\"ban on Ip\" NOT _msg:~\"blocklist-import\" _msg:~\"(?i)${search}\" | extract_regexp \"ban on Ip (?P<ip>[0-9a-fA-F.:]+)\" | filter ip:~\"(?i)${search}\" | filter ip:~\".+\" | stats count_uniq(ip) as unique_ips",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ],
+      "title": "Eindeutige gebannte IPs",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 10
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 2
+      },
+      "id": 11,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "expr": "host:oc-arm2 container_name:crowdsec _msg:~\"ban on Ip\" NOT _msg:~\"blocklist-import\" _msg:~\"(?i)${search}\" | extract_regexp \"ban on Ip (?P<ip>[0-9a-fA-F.:]+)\" | filter ip:~\"(?i)${search}\" | filter ip:~\".+\" | stats by (ip) count() as bans | filter bans:>1 | stats count() as repeat_ips",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ],
+      "title": "Wiederholungstäter (>1 Ban)",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 2
+      },
+      "id": 12,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "expr": "host:oc-arm2 container_name:crowdsec _msg:~\"external/blocklist\" _msg:~\"(?i)${search}\" | count()",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ],
+      "title": "Blocklist-Import Treffer",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
                 "value": 25
               }
             ]
@@ -110,9 +307,9 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 6,
-        "x": 6,
-        "y": 0
+        "w": 4,
+        "x": 16,
+        "y": 2
       },
       "id": 2,
       "options": {
@@ -152,62 +349,6 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "blue",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 50
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 4,
-        "w": 6,
-        "x": 12,
-        "y": 0
-      },
-      "id": 3,
-      "options": {
-        "colorMode": "value",
-        "graphMode": "none",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "victoriametrics-logs-datasource",
-            "uid": "victorialogs"
-          },
-          "editorMode": "code",
-          "expr": "host:~\"^(${host:regex})$\" _msg:~\"/crowdsec-internal/challenge/fpscanner\\\\.js\" _msg:~\"(?i)${search}\" | count()",
-          "queryType": "stats",
-          "refId": "A"
-        }
-      ],
-      "title": "Bot-Challenges ausgelöst",
-      "type": "stat"
-    },
-    {
-      "datasource": {
-        "type": "victoriametrics-logs-datasource",
-        "uid": "victorialogs"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
                 "color": "green",
                 "value": null
               },
@@ -226,9 +367,9 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 6,
-        "x": 18,
-        "y": 0
+        "w": 4,
+        "x": 20,
+        "y": 2
       },
       "id": 4,
       "options": {
@@ -262,6 +403,335 @@
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"
       },
+      "description": "Aggregierte Übersicht aller gebannten IPs (ohne Blocklist-Import) sortiert nach Anzahl Bans und letztem Zeitpunkt. Filtert live über das Suchfeld oben.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Bans"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "basic",
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 85
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "blue",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 2
+                    },
+                    {
+                      "color": "red",
+                      "value": 5
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Letzte Dauer"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "IP"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 150
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Letzter Ban"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 180
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 16,
+        "x": 0,
+        "y": 6
+      },
+      "id": 13,
+      "options": {
+        "cellHeight": "sm",
+        "footer": {
+          "countRows": true,
+          "fields": "",
+          "reducer": [
+            "sum"
+          ],
+          "show": true
+        },
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": true,
+            "displayName": "Bans"
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "expr": "host:oc-arm2 container_name:crowdsec _msg:~\"ban on Ip\" NOT _msg:~\"blocklist-import\" _msg:~\"(?i)${search}\" | extract_regexp \"\\\\((?P<source>[^/]+)/crowdsec\\\\) (?P<scenario>[^ ]+) .*? : (?P<duration>\\\\S+) ban on Ip (?P<ip>[0-9a-fA-F.:]+)\" | filter ip:~\"(?i)${search}\" | filter ip:~\".+\" | stats by (ip) count() as bans, max(_time) as last_ban, row_max(_time, duration, scenario, source) as latest | unpack_json from latest | fields last_ban, ip, bans, duration, scenario, source | sort by (bans desc, last_ban desc) | limit 100",
+          "queryType": "instant",
+          "refId": "A"
+        }
+      ],
+      "title": "IP-Lookup & Gebannte IPs (Wiederholungstäter, Dauer & Szenario)",
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "format": "json",
+            "keepTime": false,
+            "replace": true,
+            "source": "labels"
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "conversions": [
+              {
+                "destinationType": "number",
+                "targetField": "bans"
+              },
+              {
+                "destinationType": "time",
+                "targetField": "last_ban"
+              }
+            ],
+            "fields": {}
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "indexByName": {
+              "last_ban": 0,
+              "ip": 1,
+              "bans": 2,
+              "duration": 3,
+              "scenario": 4,
+              "source": 5
+            },
+            "renameByName": {
+              "last_ban": "Letzter Ban",
+              "ip": "IP",
+              "bans": "Bans",
+              "duration": "Letzte Dauer",
+              "scenario": "Letztes Szenario",
+              "source": "Sensor / Quelle"
+            }
+          }
+        }
+      ],
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "continuous-BlYlRd"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 10
+              },
+              {
+                "color": "red",
+                "value": 30
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 8,
+        "x": 16,
+        "y": 6
+      },
+      "id": 14,
+      "options": {
+        "displayMode": "gradient",
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "minVizHeight": 10,
+        "minVizWidth": 0,
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "expr": "host:oc-arm2 container_name:crowdsec _msg:~\"ban on Ip\" NOT _msg:~\"blocklist-import\" _msg:~\"(?i)${search}\" | extract_regexp \"\\\\((?P<source>[^/]+)/crowdsec\\\\) (?P<scenario>[^ ]+)\" | filter scenario:~\".+\" | stats by (scenario) count() as bans | sort by (bans desc) | limit 10",
+          "legendFormat": "{{scenario}}",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ],
+      "title": "Top 10 Szenarien (LAPI Bans)",
+      "type": "bargauge"
+    },
+    {
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 20
+              },
+              {
+                "color": "red",
+                "value": 50
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 8,
+        "x": 16,
+        "y": 11
+      },
+      "id": 15,
+      "options": {
+        "displayMode": "gradient",
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "minVizHeight": 10,
+        "minVizWidth": 0,
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "editorMode": "code",
+          "expr": "host:oc-arm2 container_name:crowdsec _msg:~\"ban on Ip\" NOT _msg:~\"blocklist-import\" _msg:~\"(?i)${search}\" | extract_regexp \"\\\\((?P<source>[^/]+)/crowdsec\\\\)\" | filter source:~\".+\" | stats by (source) count() as bans | sort by (bans desc) | limit 10",
+          "legendFormat": "{{source}}",
+          "queryType": "stats",
+          "refId": "A"
+        }
+      ],
+      "title": "Top Sensoren / Quellen (LAPI Bans)",
+      "type": "bargauge"
+    },
+    {
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -280,7 +750,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 4
+        "y": 16
       },
       "id": 5,
       "options": {
@@ -331,7 +801,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 4
+        "y": 16
       },
       "id": 6,
       "options": {
@@ -368,7 +838,7 @@
         "h": 10,
         "w": 12,
         "x": 0,
-        "y": 11
+        "y": 23
       },
       "id": 7,
       "options": {
@@ -405,7 +875,7 @@
         "h": 10,
         "w": 12,
         "x": 12,
-        "y": 11
+        "y": 23
       },
       "id": 8,
       "options": {
@@ -442,7 +912,7 @@
         "h": 11,
         "w": 24,
         "x": 0,
-        "y": 21
+        "y": 33
       },
       "id": 9,
       "options": {
@@ -462,13 +932,101 @@
             "uid": "victorialogs"
           },
           "editorMode": "code",
-          "expr": "host:~\"^(${host:regex})$\" ${event_filter} NOT _msg:~\"blocklist-import\" NOT _msg:~\"allowlisted\" _msg:~\"(?i)${search}\" | sort by (_time desc) | limit 300",
+          "expr": "host:~\"^(${host:regex})$\" ${event_filter} NOT _msg:~\"allowlisted\" _msg:~\"(?i)${search}\" | sort by (_time desc) | limit 300",
           "queryType": "instant",
           "refId": "A"
         }
       ],
       "title": "Gezielte CrowdSec- & WAF-Details (per Event-Filter & Suche)",
       "type": "logs"
+    },
+    {
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 44
+      },
+      "id": 16,
+      "panels": [
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 45
+          },
+          "id": 17,
+          "options": {
+            "dedupStrategy": "none",
+            "enableLogDetails": true,
+            "prettifyLogMessage": false,
+            "showCommonLabels": false,
+            "showLabels": true,
+            "showTime": true,
+            "sortOrder": "Ascending",
+            "wrapLogMessage": true
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "victoriametrics-logs-datasource",
+                "uid": "victorialogs"
+              },
+              "editorMode": "code",
+              "expr": "host:oc-arm2 container_name:crowdsec _msg:~\"external/blocklist\" _msg:~\"(?i)${search}\" | sort by (_time desc) | limit 100",
+              "queryType": "instant",
+              "refId": "A"
+            }
+          ],
+          "title": "Blocklist-Import Treffer (Log-Suche nach IP)",
+          "type": "logs"
+        },
+        {
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 45
+          },
+          "id": 18,
+          "options": {
+            "dedupStrategy": "none",
+            "enableLogDetails": true,
+            "prettifyLogMessage": false,
+            "showCommonLabels": false,
+            "showLabels": true,
+            "showTime": true,
+            "sortOrder": "Ascending",
+            "wrapLogMessage": true
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "victoriametrics-logs-datasource",
+                "uid": "victorialogs"
+              },
+              "editorMode": "code",
+              "expr": "host:oc-arm2 (container_name:crowdsec-blocklist-import OR container_name:crowdsec-cf-ip-list-sync OR (container_name:crowdsec (_msg:~\"report_abuse_ip_db\" OR _msg:~\"discord_default\" OR _msg:~\"http-plugin\" OR _msg:~\"flushed\"))) | sort by (_time desc) | limit 150",
+              "queryType": "instant",
+              "refId": "A"
+            }
+          ],
+          "title": "Blocklist-Import, Cloudflare-Sync, Notifications & DB-Flush",
+          "type": "logs"
+        }
+      ],
+      "title": "Blocklist-Import, Cloudflare-Sync & Notifications",
+      "type": "row"
     }
   ],
   "refresh": "30s",
@@ -545,9 +1103,14 @@
             "selected": false,
             "text": "Nur HTTP 403 / 429 Blocks",
             "value": "(_msg:~\"\\\" 403 \" OR _msg:~\"\\\" 429 \")"
+          },
+          {
+            "selected": false,
+            "text": "Nur Blocklist-Import",
+            "value": "(host:oc-arm2 container_name:crowdsec _msg:~\"external/blocklist\")"
           }
         ],
-        "query": "Alle Security-Events : (_msg:~\"WAF block:\" OR _msg:~\"performed '\" OR (_msg:~\"ban on Ip\" NOT _msg:~\"blocklist-import\") OR _msg:~\"/crowdsec-internal/challenge\" OR _msg:~\"\\\" 403 \" OR _msg:~\"\\\" 429 \"), Nur AppSec WAF-Blocks : (_msg:~\"WAF block:\" OR _msg:~\"appsec-vpatch\"), Nur Bot-Challenges : _msg:~\"/crowdsec-internal/challenge\", Nur LAPI-Bans & Szenarien : ((host:oc-arm2 container_name:crowdsec _msg:~\"ban on Ip\" NOT _msg:~\"blocklist-import\") OR _msg:~\"performed '\"), Nur HTTP 403 / 429 Blocks : (_msg:~\"\\\" 403 \" OR _msg:~\"\\\" 429 \")",
+        "query": "Alle Security-Events : (_msg:~\"WAF block:\" OR _msg:~\"performed '\" OR (_msg:~\"ban on Ip\" NOT _msg:~\"blocklist-import\") OR _msg:~\"/crowdsec-internal/challenge\" OR _msg:~\"\\\" 403 \" OR _msg:~\"\\\" 429 \"), Nur AppSec WAF-Blocks : (_msg:~\"WAF block:\" OR _msg:~\"appsec-vpatch\"), Nur Bot-Challenges : _msg:~\"/crowdsec-internal/challenge\", Nur LAPI-Bans & Szenarien : ((host:oc-arm2 container_name:crowdsec _msg:~\"ban on Ip\" NOT _msg:~\"blocklist-import\") OR _msg:~\"performed '\"), Nur HTTP 403 / 429 Blocks : (_msg:~\"\\\" 403 \" OR _msg:~\"\\\" 429 \"), Nur Blocklist-Import : (host:oc-arm2 container_name:crowdsec _msg:~\"external/blocklist\")",
         "skipUrlSync": false,
         "type": "custom"
       },
@@ -574,12 +1137,12 @@
     ]
   },
   "time": {
-    "from": "now-6h",
+    "from": "now-24h",
     "to": "now"
   },
   "timepicker": {},
   "timezone": "browser",
   "title": "CrowdSec & AppSec WAF (VictoriaLogs)",
   "uid": "crowdsec-overview",
-  "version": 1
+  "version": 2
 }

@@ -1,3 +1,4 @@
+# host-scripts: /opt/docker/crowdsec-central
 name: crowdsec
 services:
 
@@ -33,7 +34,6 @@ services:
       - /opt/docker/nginx/templates:/etc/nginx/templates:ro
       - /opt/docker/nginx/includes:/etc/nginx/includes:ro
       - /opt/docker/certbot/certs:/etc/letsencrypt:ro
-      - /opt/docker/webui:/etc/nginx/auth
     ports:
       - "8443:8443"
     networks:
@@ -114,6 +114,7 @@ services:
   crowdsec:
     image: crowdsecurity/crowdsec:v1.8.3
     container_name: crowdsec
+    entrypoint: ["/bin/bash", "/custom-scripts/entrypoint.sh"]
     depends_on:
       crowdsec-db:
         condition: service_healthy
@@ -138,7 +139,10 @@ services:
       - DB_HOST=crowdsec-db
       - DB_PORT=5432
       - DB_NAME=crowdsec
+      - CROWDSEC_DISCORD_WEBHOOK_URL=${CROWDSEC_DISCORD_WEBHOOK_URL:-}
+      - CROWDSEC_ABUSEIPDB_API_KEY=${CROWDSEC_ABUSEIPDB_API_KEY:-${BLOCKLIST_IMPORT_CROWDSEC_ABUSEIPDB_API_KEY:-}}
     volumes:
+      - /opt/docker/crowdsec/scripts:/custom-scripts:ro
       - /opt/docker/crowdsec/config:/etc/crowdsec
       - /opt/docker/crowdsec/data:/var/lib/crowdsec/data
     networks:
@@ -212,39 +216,6 @@ services:
           memory: 2048M
         reservations:
           memory: 1024M
-
-  # Crowdsec Webui - https://github.com/TheDuffman85/crowdsec-web-ui
-  crowdsec-webui:
-    image: ghcr.io/theduffman85/crowdsec-web-ui:2026.12.17
-    container_name: crowdsec-webui
-    user: "1000:1000"
-    restart: unless-stopped
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    depends_on:
-      crowdsec:
-        condition: service_healthy
-    environment:
-      - TZ=Europe/Berlin
-      - CROWDSEC_URL=http://crowdsec:8080
-      - CONFIG_INSTANCE_METRICS_URL=http://crowdsec:6060/metrics
-      - CROWDSEC_USER=${CROWDSEC_WEBUI_MACHINE_ID:-}
-      - CROWDSEC_PASSWORD=${CROWDSEC_WEBUI_API_KEY:-}
-      - CONFIG_AUTH_ENABLED=false
-      - CROWDSEC_LOOKBACK_PERIOD=30d
-      - CONFIG_SERVER_BASE_PATH=/ui
-    volumes:
-      - /opt/docker/crowdsec-webui:/app/data
-    networks:
-      crowdsec-net:
-        ipv4_address: 172.28.0.14
-    logging: *default-logging
-    deploy:
-      resources:
-        limits:
-          memory: 512M
 
   # Crowdsec Blocklist Import - https://github.com/wolffcatskyy/crowdsec-blocklist-import
   crowdsec-blocklist-import:
