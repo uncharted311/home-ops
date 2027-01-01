@@ -254,3 +254,8 @@ if [ -n "$LOCAL_MOUNTS" ]; then
     fi
   done
 fi
+
+# 6. Optionalen stack-spezifischen Repo-Post-Deploy mit ausfuehren
+if [ -f "./scripts/post-deploy.sh" ]; then
+  sh ./scripts/post-deploy.sh
+fi

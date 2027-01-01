@@ -13,7 +13,7 @@ Selektiver GitOps-Dispatcher in [`applications/gitops-dispatcher`](../../applica
 ## Setup (Komodo & SOPS)
 - **Service-User `gitops-dispatcher`:** Kein Admin/Write; nur **Base Permissions / Stacks: `Execute`** (+ optional `Logs`).
 - **SOPS (`.sops.yaml` passt bereits für `applications/gitops-dispatcher/secrets.sops.env`):** `KOMODO_API_KEY`, `KOMODO_API_SECRET` → `sops -e -i secrets.sops.env`.
-- **Stack `gitops-dispatcher`:** Server `komodo.srv.${SECRET_DOMAIN}` · Tags: **keins** (`gitops`/`gitopsFirstStage` weglassen!) · Repo `uncharted311/home-ops` (`Reclone: DISABLED`) · Run Dir `applications/gitops-dispatcher` · File `docker-compose.yml` · Webhooks `DISABLED` · Pre-Deploy `sh ./scripts/pre-deploy.sh` · Wrapper `sops exec-env secrets.sops.env '[[COMPOSE_COMMAND]]'` (`Apply To: up`).
+- **Stack `gitops-dispatcher`:** Server `komodo.srv.${SECRET_DOMAIN}` · Tags: **keins** (`gitops`/`gitopsFirstStage` weglassen!) · Repo `uncharted311/home-ops` (`Reclone: DISABLED`) · Run Dir `applications/gitops-dispatcher` · File `docker-compose.yml` · Webhooks `DISABLED` · Pre-Deploy `sh ../_default/hooks/pre-deploy.sh` (ruft `./scripts/pre-deploy.sh` automatisch auf) · Wrapper `sops exec-env secrets.sops.env '[[COMPOSE_COMMAND]]'` (`Apply To: up`).
 - **Procedure `GitHub-Deploy`:** Alte Batch-Stages durch `Deploy Stack → gitops-dispatcher` ersetzen; Produktiv-Webhooks `DISABLED` (auch `truenas-sync` läuft via Tag `gitops` + `Force Recreate: ENABLED`, s. [truenas_monitoring.md](../monitoring/truenas_monitoring.md)).
 
 ## Betrieb & Recovery

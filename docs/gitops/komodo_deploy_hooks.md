@@ -6,16 +6,16 @@ Zentrale, generische Hook-Skripte für alle `applications/`-Stacks im Repo statt
 - **Core:** `komodo.srv.${SECRET_DOMAIN}` (Version in [all.yml](../../infrastructure/ansible/inventory/group_vars/all.yml)), zentraler GitHub-Listener `https://cicd.${SECRET_DOMAIN}/listener/github/...`.
 - **Standard-Felder je Stack:** Server `<host>.srv.${SECRET_DOMAIN}` laut [hosts.yml](../../infrastructure/ansible/inventory/hosts.yml) · Repo `uncharted311/home-ops` (`Reclone: DISABLED`) · Run Directory `applications/<stack>` · File Paths `docker-compose.yml` · Config Files leer (durch Hooks verwaltet) · Einzel-Webhooks `DISABLED` (Auslösung zentral über Procedure `GitHub-Deploy` / [komodo_gitops_dispatcher.md](komodo_gitops_dispatcher.md)).
 - **Tags & Stages:** `gitopsFirstStage` (Stage 1) → `gitops` (Stage 2).
-- **Sonderfälle:** `victoriametrics` → `applications/victoriaMetrics` (Komodo-Lowercase, via `run_directory` aufgelöst) · `changeme` = Template · `honeypot64` = im Repo, nicht in Komodo angelegt · `sops exec-env secrets.sops.env '[[COMPOSE_COMMAND]]'` Wrapper bei Stacks mit `secrets.sops.env` · `gitops-dispatcher` nutzt eigenen Pre-Deploy `sh ./scripts/pre-deploy.sh`.
+- **Sonderfälle:** `victoriametrics` → `applications/victoriaMetrics` (Komodo-Lowercase, via `run_directory` aufgelöst) · `changeme` = Template · `honeypot64` = im Repo, nicht in Komodo angelegt · `sops exec-env secrets.sops.env '[[COMPOSE_COMMAND]]'` Wrapper bei Stacks mit `secrets.sops.env`.
 
 ## Komodo-UI Hooks (Einzeiler für alle Stacks)
 
 Komodo führt Hooks direkt im geklonten `Run Directory` (`applications/<stack>`) aus. Daher reicht pro Stack einmalig:
 
-| Hook | `Path` in Komodo-UI | Befehl in Komodo-UI | Ausnahmen |
+| Hook | `Path` in Komodo-UI | Befehl in Komodo-UI | Hinweise |
 | --- | --- | --- | --- |
-| **Pre-Deploy** | *(leer)* | `sh ../_default/hooks/pre-deploy.sh` | `gitops-dispatcher`: `sh ./scripts/pre-deploy.sh` |
-| **Post-Deploy** | *(leer)* | `sh ../_default/hooks/post-deploy.sh` | optional weglassen bei Stacks ohne Bind-Mounts (`ts`, `newt`, `honeypot64`) |
+| **Pre-Deploy** | *(leer)* | `sh ../_default/hooks/pre-deploy.sh` | führt optional `./scripts/pre-deploy.sh` (z. B. `gitops-dispatcher`) automatisch mit aus |
+| **Post-Deploy** | *(leer)* | `sh ../_default/hooks/post-deploy.sh` | optional weglassen bei Stacks ohne Bind-Mounts (`ts`, `newt`, `honeypot64`, `gitops-dispatcher`) |
 
 Änderungen an `applications/_default/hooks/*.sh` wirken automatisch ab dem nächsten Deploy des jeweiligen Stacks (triggern über `gitops-dispatcher` bewusst keinen Massen-Redeploy aller 20+ Stacks; im Gegensatz zu `applications/_default/{nginx,certbot}/`).
 
@@ -30,6 +30,7 @@ Steuert anhand vorhandener Repo-Ordner und Referenzen in `docker-compose.yml`:
 - **Host-Skripte:** Synct `./scripts/` → `/opt/docker/scripts/` (`chmod +x *.sh`) bzw. `./scripts/*.sh` → `/opt/docker/crowdsec-central/` (`chmod 750`).
 - **CrowdSec (`/opt/docker/crowdsec`):** Legt `data/`, `/opt/docker/crowdsec-db` und ggf. `cf-sync/` (`65532:65532`) an; synct `./crowdsec/acquis.d/`, `./crowdsec/scripts/` und additiv `./crowdsec/*` nach `/opt/docker/crowdsec/config/` (`config.yaml`, Credentials und `hub/` bleiben erhalten).
 - **Grafana:** Stellt `/opt/docker/grafana/data` mit Owner `472:472` sicher.
+- **Stack-Hook:** Führt ein eventuell vorhandenes `./scripts/pre-deploy.sh` (z. B. `gitops-dispatcher`) automatisch mit aus.
 
 ### [`post-deploy.sh`](../../applications/_default/hooks/post-deploy.sh)
 Erkennt Container und Abhängigkeiten direkt aus `docker-compose.yml` und speichert MD5-Prüfsummen persistent unter `/var/tmp/komodo-hooks/<stack>/`:

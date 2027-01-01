@@ -200,3 +200,8 @@ if has_compose_match '/opt/docker/grafana/data'; then
     chown -R 472:472 /opt/docker/grafana/data
   fi
 fi
+
+# 8. Stack-spezifischen Repo-Pre-Deploy automatisch mit ausfuehren (z. B. gitops-dispatcher)
+if [ -f "./scripts/pre-deploy.sh" ]; then
+  sh ./scripts/pre-deploy.sh
+fi
