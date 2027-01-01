@@ -227,7 +227,7 @@ services:
 
   # Qbit Torrent WebUI - Automation
   qui:
-    image: ghcr.io/autobrr/qui:v1.40.0
+    image: ghcr.io/autobrr/qui:v1.41.0
     container_name: qui
     security_opt:
       - no-new-privileges:true
