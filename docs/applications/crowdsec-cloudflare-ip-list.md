@@ -40,5 +40,5 @@ Ersetzt `crowdsec-cloudflare-worker` auf `oc-arm2` (`130.162.231.88`), da der Wo
 
 ## Betrieb & Prüfung
 - **Logs prüfen:** `docker logs -f crowdsec-cf-ip-list-sync`
-- **Trockenlauf / Cooldown (ohne Cloudflare-Write):** `CF_SYNC_DRY_RUN=true` in SOPS (bzw. Container pausieren), z. B. um bei feststeckendem Cloudflare Error `10040` den 24–48h-Write-Lock abklingen zu lassen.
+- **Trockenlauf / Cooldown (ohne Cloudflare-Write):** Standardmäßig temporär über `DRY_RUN=${CF_SYNC_DRY_RUN:-true}` aktiviert, um den Cloudflare Error `10040` über 24–48 h abklingen zu lassen; nach Ablauf in [`docker-compose.yml`](../../applications/crowdsec/docker-compose.yml) wieder auf `false` zurücksetzen (`DRY_RUN` überschreibt den gespeicherten Sync-Digest nicht).
 - **Healthcheck:** Prüft `/tmp/.cf-sync-ok` (`-mmin -20`, Aktualisierung nach jedem erfolgreichen Sync/No-Op alle `300s`).

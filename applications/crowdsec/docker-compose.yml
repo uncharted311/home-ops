@@ -293,7 +293,7 @@ services:
       - FILL_MIN_DIFF=50
       - WRITE_STEP_PAUSE_SECONDS=5
       - STATE_DIR=/state
-      - DRY_RUN=${CF_SYNC_DRY_RUN:-false}
+      - DRY_RUN=${CF_SYNC_DRY_RUN:-true} # Temporär aktiv für 24-48h Cloudflare-10040-Cooldown; danach wieder auf false setzen
     volumes:
       - ./scripts/sync-cloudflare-ip-list.py:/app/sync-cloudflare-ip-list.py:ro
       - /opt/docker/crowdsec/cf-sync:/state:rw

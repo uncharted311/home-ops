@@ -568,17 +568,11 @@ def sync_once(cfg: dict[str, Any], state: dict[str, Any]) -> None:
             return
 
     if cfg["dry_run"]:
-        _log(f"DRY_RUN: would sync {summary}, sha256={digest[:12]}.")
-        pstate.update(
-            {
-                "digest": digest,
-                "priority_digest": priority_digest,
-                "last_fill_entries": fill_entries_active,
-                "backoff_seconds": 0,
-                "backoff_until": 0,
-            }
-        )
-        _save_persistent_state(cfg["state_file"], pstate)
+        _log(f"DRY_RUN: would sync {summary}, sha256={digest[:12]} (state unchanged).")
+        if pstate.get("backoff_seconds") or pstate.get("backoff_until"):
+            pstate["backoff_seconds"] = 0
+            pstate["backoff_until"] = 0
+            _save_persistent_state(cfg["state_file"], pstate)
         HEALTH_FILE.write_text(str(int(time.time())), encoding="utf-8")
         return
 
