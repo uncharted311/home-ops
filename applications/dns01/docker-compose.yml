@@ -101,6 +101,7 @@ services:
     restart: unless-stopped
     environment:
       - TZ=Europe/Berlin
+      - DOTNET_gcServer=0
       - DNS_SERVER_DOMAIN=dns01.seifert.internal
       - DNS_SERVER_ADMIN_PASSWORD=${TECHNITIUM_ADMIN_PASSWORD:-} #DNS web console admin user password.
       # - DNS_SERVER_ADMIN_PASSWORD_FILE=password.txt #The path to a file that contains a plain text password for the DNS web console admin user.
@@ -161,7 +162,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 1024M
+          memory: 2048M
 
 networks:
   dns-net:
